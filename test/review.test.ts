@@ -143,6 +143,29 @@ describe('1. a status list must be signed by the PID provider itself', () => {
     expect(d).toMatchObject({ code: 'STATUS_UNTRUSTED' });
     expect(d.decision === 'DENY' && d.detail).toMatch(/exp/);
   });
+
+  it('checks typ, sub and iat of a status list token', async () => {
+    const a = await createTestPidProvider('https://pid-a.example', { statusList: true });
+    const w = await walletFor(a);
+    const signer = await generateKeyPair('ES256', { extractable: true });
+    const base = JSON.parse(Buffer.from((await a.statusList!.token()).split('.')[1], 'base64url').toString());
+    const { SignJWT } = await import('jose');
+    const m = mandate();
+    const chain = { root: await w.approveMandate(m), delegations: [] };
+    const pidStatusTrust = { trustedIssuers: [{ iss: 'https://pid-a.example', jwk: await exportJWK(signer.publicKey) }] };
+    const run = async (payload: Record<string, unknown>, typ: string) => {
+      const token = await new SignJWT(payload).setProtectedHeader({ alg: 'ES256', typ }).sign(signer.privateKey);
+      return verifyAuthorization(chain, await inv(chain, m), { ...common(), trustedIssuers: [a.trusted], pidStatusTrust, statusFetcher: async () => token });
+    };
+    expect((await run(base, 'statuslist+jwt')).decision).toBe('ALLOW');
+    expect((await run(base, 'application/statuslist+jwt')).decision).toBe('ALLOW');
+    expect(await run(base, 'JWT')).toMatchObject({ code: 'STATUS_UNTRUSTED' });
+    expect(await run({ ...base, sub: 'https://pid-a.example/status/other' }, 'statuslist+jwt')).toMatchObject({ code: 'STATUS_UNTRUSTED' });
+    const { sub: _sub, ...noSub } = base;
+    expect(await run(noSub, 'statuslist+jwt')).toMatchObject({ code: 'STATUS_UNTRUSTED' });
+    const { iat: _iat, ...noIat } = base;
+    expect(await run(noIat, 'statuslist+jwt')).toMatchObject({ code: 'STATUS_UNTRUSTED' });
+  });
 });
 
 describe('2. no fetches to URLs chosen by a delegator', () => {

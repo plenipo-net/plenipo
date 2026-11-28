@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+Dependencies
+- `@owf/token-status-list` 0.9, `@sd-jwt/sd-jwt-vc` 0.25 and, for the tests, `@owf/eudi-lote` 0.8, whose
+  APIs changed, together with the other minor and patch updates of Dependabot's group (#75).
+- Status list tokens are checked as before: `typ` must be `statuslist+jwt`, `sub` must equal the URI the
+  token was fetched from, and `sub`, `iat` and `exp` are required. The checks now use `zStatusListJwtHeader`
+  and `verifyStatusListJwtClaims` with `requiredClaims`, and `StatusListPublisher` builds the token itself
+  instead of calling the removed `createHeaderAndPayload`. A new test pins these checks.
+
 ## 0.7.0 (24 November 2026)
 
 IT-Wallet profile, in preparation for the Italian IT-Wallet System, which opened to citizens on

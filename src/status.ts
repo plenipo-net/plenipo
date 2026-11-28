@@ -5,11 +5,11 @@
  */
 import { signCompactJwt, type SigningKey } from './signer.js';
 import { decodeProtectedHeader, importJWK, jwtVerify } from 'jose';
-import { StatusList, createHeaderAndPayload, verifyStatusListJwtClaims, verifyStatusListJwtHeader } from '@owf/token-status-list';
+import { StatusList, verifyStatusListJwtClaims, zStatusListJwtHeader } from '@owf/token-status-list';
 import { randomInt } from 'node:crypto';
 import { inflateSync } from 'node:zlib';
 import { resolveSigningKeyAsync, type TrustConfig } from './trust.js';
-import { canonicalize, sha256 } from './encoding.js';
+import { base64url, canonicalize, sha256 } from './encoding.js';
 
 export interface StatusReference {
   status_list: { uri: string; idx: number };
@@ -260,14 +260,16 @@ export async function checkStatus(ref: StatusReference, opts: StatusCheckOptions
       throw new StatusUnavailableError((e as Error)?.message ?? String(e));
     }
     const header = decodeProtectedHeader(token) as Record<string, unknown>;
-    verifyStatusListJwtHeader(header);
+    // typ must be statuslist+jwt (or application/statuslist+jwt): a JWT signed for another purpose is not a list.
+    zStatusListJwtHeader.parse(header);
     if (header.alg !== 'ES256') throw new Error('status list token must use ES256');
     const signingKey = await resolveStatusSigner(header, opts);
     const { payload } = await jwtVerify(token, await importJWK(signingKey.jwk, 'ES256'), {
       algorithms: ['ES256'],
       currentDate: new Date(opts.now * 1000),
     });
-    verifyStatusListJwtClaims(payload as any, { uri, now: new Date(opts.now * 1000), requireExpirationTime: true });
+    // sub must equal the uri; sub, iat and exp are required; exp, nbf and iat are checked with 30 s of skew.
+    verifyStatusListJwtClaims(payload as any, { uri, now: new Date(opts.now * 1000), requiredClaims: ['sub', 'iat', 'exp'] });
     list = decodeStatusList((payload as Record<string, unknown>).status_list, maxBytes);
     if (opts.cache) {
       const ttl = typeof payload.ttl === 'number' && payload.ttl >= 0 ? payload.ttl : opts.cache.maxAge;
@@ -345,17 +347,15 @@ export class StatusListPublisher {
 
   /** Signs the current list as a status list token. */
   async token(now = Math.floor(Date.now() / 1000)): Promise<string> {
-    const { header, payload } = createHeaderAndPayload(
-      this.list,
-      {
-        sub: this.opts.uri,
-        iat: now,
-        exp: now + (this.opts.lifetimeSeconds ?? 3600),
-        ttl: this.opts.ttlSeconds ?? DEFAULT_STATUS_TTL_SECONDS,
-        ...(this.opts.iss ? { iss: this.opts.iss } : {}),
-      },
-      { alg: 'ES256', typ: 'statuslist+jwt', ...(this.opts.x5c ? { x5c: this.opts.x5c } : {}) } as any,
-    );
+    const header = { alg: 'ES256', typ: 'statuslist+jwt', ...(this.opts.x5c ? { x5c: this.opts.x5c } : {}) };
+    const payload = {
+      sub: this.opts.uri,
+      iat: now,
+      exp: now + (this.opts.lifetimeSeconds ?? 3600),
+      ttl: this.opts.ttlSeconds ?? DEFAULT_STATUS_TTL_SECONDS,
+      ...(this.opts.iss ? { iss: this.opts.iss } : {}),
+      status_list: { bits: this.list.getBitsPerStatus(), lst: base64url(this.list.compressStatusListToBytes()) },
+    };
     return signCompactJwt(payload as Record<string, unknown>, header as { alg: string }, this.opts.signingKey);
   }
 }

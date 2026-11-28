@@ -3,7 +3,7 @@
  * reviewer's proof of concept and now asserts the safe behaviour.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { SDJwtVcInstance } from '@sd-jwt/sd-jwt-vc';
+import { SdJwtVcInstance } from '@sd-jwt/sd-jwt-vc';
 import { ES256, digest, generateSalt } from '@sd-jwt/crypto-nodejs';
 import {
   createInvocation,
@@ -58,7 +58,7 @@ const EUID = 'ITRM.RM1234567';
 const DAY = 24 * 3600;
 
 /** An issuer that does not follow SD-JWT VC section 3.2.2: it makes protected claims disclosable. */
-class LaxIssuer extends SDJwtVcInstance {
+class LaxIssuer extends SdJwtVcInstance {
   validateDisclosureFrame(): void {}
 }
 

@@ -23,7 +23,7 @@ import {
   id_pkix_ocsp_basic,
   id_pkix_ocsp_nonce,
 } from '@peculiar/asn1-ocsp';
-import { SDJwtVcInstance } from '@sd-jwt/sd-jwt-vc';
+import { SdJwtVcInstance } from '@sd-jwt/sd-jwt-vc';
 import { ES256, digest, generateSalt } from '@sd-jwt/crypto-nodejs';
 import { calculateJwkThumbprint, CompactEncrypt, decodeJwt, decodeProtectedHeader, importJWK, type JWK } from 'jose';
 import { sha256 } from './encoding.js';
@@ -365,7 +365,7 @@ export async function createTestPidProvider(
     ? new StatusListPublisher({ uri: statusUri, signingKey, iss, ...(x5c ? { x5c } : {}) })
     : undefined;
 
-  const sdjwt = new SDJwtVcInstance({
+  const sdjwt = new SdJwtVcInstance({
     signer: await ES256.getSigner(privateJwk),
     signAlg: 'ES256',
     hasher: digest,
@@ -454,7 +454,7 @@ export async function createTestAttestationIssuer(
   }
   const statusUri = `${iss}/status/1`;
   const statusList = opts.statusList ? new StatusListPublisher({ uri: statusUri, signingKey, iss, ...(x5c ? { x5c } : {}) }) : undefined;
-  const sdjwt = new SDJwtVcInstance({
+  const sdjwt = new SdJwtVcInstance({
     signer: await ES256.getSigner(privateJwk),
     signAlg: 'ES256',
     hasher: digest,
@@ -632,7 +632,7 @@ export async function createTestWallet(walletOpts: TestWalletOptions = {}): Prom
   const others: HeldCredential[] = [];
 
   async function presentWith(sdjwtCred: string, privateJwk: JWK, frame: Record<string, unknown>, kb: Record<string, unknown>): Promise<string> {
-    const instance = new SDJwtVcInstance({
+    const instance = new SdJwtVcInstance({
       hasher: digest,
       hashAlg: 'sha-256',
       kbSigner: await ES256.getSigner(privateJwk),

@@ -6,7 +6,7 @@ import * as x509 from '@peculiar/x509';
 import { AsnConvert, OctetString } from '@peculiar/asn1-schema';
 import { GeneralName, GeneralSubtree, GeneralSubtrees, NameConstraints } from '@peculiar/asn1-x509';
 import { OCSPRequest, id_pkix_ocsp_nonce } from '@peculiar/asn1-ocsp';
-import { createLoTE, service, signLoTE, trustedEntity, addTrustedEntity } from '@owf/eudi-lote';
+import { createLote, service, signLote, trustedEntity, addTrustedEntity } from '@owf/eudi-lote';
 import { decodeProtectedHeader } from 'jose';
 import {
   checkCertificateRevocation,
@@ -942,7 +942,7 @@ describe('Lists of Trusted Entities (ETSI TS 119 602)', () => {
   });
 
   it('reads a list made and signed with the OpenWallet Foundation LoTE SDK', async () => {
-    let doc = createLoTE({
+    let doc = createLote({
       SchemeOperatorName: [{ lang: 'en', value: 'Plenipo Test Scheme Operator' }],
       LoTEType: LOTE_TYPE.pidProviders,
       SchemeTerritory: 'EU',
@@ -957,7 +957,7 @@ describe('Lists of Trusted Entities (ETSI TS 119 602)', () => {
         .build(),
     );
     const key = KeyObject.from(op.privateKey as unknown as webcrypto.CryptoKey);
-    const signed = await signLoTE({
+    const signed = await signLote({
       lote: doc,
       keyId: 'test',
       certificates: [op.certificatePem],

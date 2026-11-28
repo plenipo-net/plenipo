@@ -1,4 +1,4 @@
-import { SDJwtVcInstance } from '@sd-jwt/sd-jwt-vc';
+import { SdJwtVcInstance } from '@sd-jwt/sd-jwt-vc';
 import { ES256, digest } from '@sd-jwt/crypto-nodejs';
 import { decodeJwt, decodeProtectedHeader } from 'jose';
 import type { JWK } from 'jose';
@@ -287,7 +287,7 @@ export async function verifyRoot(root: RootAuthorization, opts: RootOptions): Pr
     throw new RootError('ROOT_INVALID', 'presentation has no key binding JWT');
   }
 
-  const sdjwt = new SDJwtVcInstance({
+  const sdjwt = new SdJwtVcInstance({
     hasher: digest,
     hashAlg: 'sha-256',
     verifier: await ES256.getVerifier(key.jwk),

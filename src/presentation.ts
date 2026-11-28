@@ -2,7 +2,7 @@
  * Verification of an SD-JWT VC presentation other than the PID, presented in the same wallet response:
  * the SCA attestation a TS12 e-mandate is bound to, or a representation attestation for a legal person.
  */
-import { SDJwtVcInstance } from '@sd-jwt/sd-jwt-vc';
+import { SdJwtVcInstance } from '@sd-jwt/sd-jwt-vc';
 import { ES256, digest } from '@sd-jwt/crypto-nodejs';
 import { decodeJwt, decodeProtectedHeader, type JWK } from 'jose';
 import { fromBase64url } from './encoding.js';
@@ -128,7 +128,7 @@ export async function verifyAttestationPresentation(
     throw e;
   }
 
-  const sdjwt = new SDJwtVcInstance({
+  const sdjwt = new SdJwtVcInstance({
     hasher: digest,
     hashAlg: 'sha-256',
     verifier: await ES256.getVerifier(key.jwk),
