@@ -74,12 +74,41 @@ export interface MandateRequestOptions {
   /** Representation attestation request, used when the mandate has a legal person `principal`. */
   representation?: { vcts?: string[]; identityClaims?: string[] };
   /**
+   * Authorities whose trust lists the requested credentials must chain to, added to every DCQL credential
+   * query as `trusted_authorities` (OpenID4VP 1.0, section 6.1.1). The EUDIW path of the IT-Wallet
+   * specification 1.5.0 requires `{ type: 'etsi_tl', values: [<trusted list URL>] }`.
+   */
+  trustedAuthorities?: TrustedAuthority[];
+  /**
+   * `verifier_info` for the request object (OpenID4VP 1.0, section 5.1): attestations about the verifier,
+   * such as the registrar dataset and the registration certificate that ETSI TS 119 472-2 requires.
+   * Plenipo carries them as given and does not check their content.
+   */
+  verifierInfo?: VerifierInfo[];
+  /** `aud` of the signed request object. Default `https://self-issued.me/v2` (OpenID4VP 1.0, section 5.8). */
+  requestAudience?: string;
+  /**
    * How long the request can be answered, in seconds. Default 600, the default `maxAgeSeconds` of
    * `handleMandateResponse`. The signed request object carries it as `exp`, so a wallet that checks it
    * refuses an expired request before the person reads and approves it.
    */
   lifetimeSeconds?: number;
 }
+
+/** An entry of DCQL `trusted_authorities`. */
+export interface TrustedAuthority {
+  type: string;
+  values: string[];
+}
+
+/** An entry of `verifier_info`: a format name and its data. */
+export interface VerifierInfo {
+  format: string;
+  data: unknown;
+  credential_ids?: string[];
+}
+
+export const SELF_ISSUED_AUDIENCE = 'https://self-issued.me/v2';
 
 /** What the platform keeps between the request and the response. Contains a private key: keep it server-side. */
 export interface MandateRequestSession {
@@ -125,12 +154,15 @@ export interface MandateRequest {
   requestObject?: string;
   /** When the request expires, in seconds since the epoch: show it to the person, stop serving the request object after it. */
   expiresAt: number;
+  /** `aud` of the signed request object, kept so `signMandateRequestObject` can sign it again. */
+  requestAudience: string;
   session: MandateRequestSession;
 }
 
 /** Builds the OpenID4VP authorization request for a mandate. */
 export async function createMandateRequest(opts: MandateRequestOptions): Promise<MandateRequest> {
-  const nonce = randomBytes(16).toString('base64url');
+  // 32 bytes, 43 characters: the IT-Wallet specification 1.5.0 asks for at least 32 (RPR-93).
+  const nonce = randomBytes(32).toString('base64url');
   const state = randomUUID();
   const lifetime = opts.lifetimeSeconds ?? 600;
   if (!Number.isSafeInteger(lifetime) || lifetime <= 0) throw new Error('lifetimeSeconds must be a positive integer');
@@ -176,6 +208,8 @@ export async function createMandateRequest(opts: MandateRequestOptions): Promise
   if (opts.mandate.principal) {
     for (const c of opts.representation?.identityClaims ?? []) disclosure.push({ credential: REPRESENTATION_QUERY_ID, claim: c, purpose: representationBindingPurpose });
   }
+  const trustedAuthorities = checkTrustedAuthorities(opts.trustedAuthorities);
+  const verifierInfo = checkVerifierInfo(opts.verifierInfo);
   if (opts.requireClaimPurposes) {
     const missing = disclosure.filter((d) => !d.purpose).map((d) => d.claim);
     if (missing.length) throw new Error(`no purpose stated for the requested claims: ${missing.join(', ')}`);
@@ -201,6 +235,7 @@ export async function createMandateRequest(opts: MandateRequestOptions): Promise
     extraQueries.push(REPRESENTATION_QUERY_ID);
     queries.push(representationQuery(opts.representation));
   }
+  if (trustedAuthorities) for (const q of queries) q.trusted_authorities = trustedAuthorities.map((t) => ({ type: t.type, values: [...t.values] }));
   const encrypt = opts.encryptResponse ?? true;
 
   let decryptionKey: CryptoKey | undefined;
@@ -223,17 +258,23 @@ export async function createMandateRequest(opts: MandateRequestOptions): Promise
     transaction_data: [transactionData],
     client_metadata: {
       vp_formats_supported: { 'dc+sd-jwt': { 'sd-jwt_alg_values': ['ES256'], 'kb-jwt_alg_values': ['ES256'] } },
-      ...(encJwk ? { jwks: { keys: [encJwk] }, encrypted_response_enc_values_supported: ['A128GCM'] } : {}),
+      ...(encJwk
+        ? {
+            jwks: { keys: [encJwk] },
+            encrypted_response_alg_values_supported: ['ECDH-ES'],
+            // Both are accepted by handleMandateResponse; ETSI TS 119 472-2 asks verifiers to list both.
+            encrypted_response_enc_values_supported: ['A128GCM', 'A256GCM'],
+          }
+        : {}),
     },
+    ...(verifierInfo ? { verifier_info: verifierInfo } : {}),
   };
+  const requestAudience = opts.requestAudience ?? SELF_ISSUED_AUDIENCE;
+  if (typeof requestAudience !== 'string' || requestAudience.length === 0) throw new Error('requestAudience must be a non-empty string');
 
   let requestObject: string | undefined;
   if (opts.signer) {
-    requestObject = await signCompactJwt(
-      { ...params, aud: 'https://self-issued.me/v2', iat: createdAt, exp: expiresAt },
-      { alg: 'ES256', typ: REQUEST_OBJECT_TYP, ...(opts.signer.x5c ? { x5c: opts.signer.x5c } : {}) },
-      opts.signer.key,
-    );
+    requestObject = await signRequestObject(params, opts.signer, { aud: requestAudience, iat: createdAt, exp: expiresAt });
   }
 
   return {
@@ -241,6 +282,7 @@ export async function createMandateRequest(opts: MandateRequestOptions): Promise
     disclosure,
     requestObject,
     expiresAt,
+    requestAudience,
     session: {
       clientId: opts.clientId,
       nonce,
@@ -255,6 +297,63 @@ export async function createMandateRequest(opts: MandateRequestOptions): Promise
       ...(extraQueries.length ? { extraQueries } : {}),
     },
   };
+}
+
+async function signRequestObject(
+  params: Record<string, unknown>,
+  signer: { key: SigningKey; x5c?: string[] },
+  claims: { aud: string; iat: number; exp: number; wallet_nonce?: string },
+): Promise<string> {
+  // iss is the client identifier with its prefix (RFC 9101; required by the IT-Wallet specification 1.5.0).
+  return signCompactJwt(
+    { ...params, iss: params.client_id, ...claims },
+    { alg: 'ES256', typ: REQUEST_OBJECT_TYP, ...(signer.x5c ? { x5c: signer.x5c } : {}) },
+    signer.key,
+  );
+}
+
+/**
+ * Signs the request object again with the `wallet_nonce` a wallet sent when it fetched the request with
+ * `request_uri_method=post` (OpenID4VP 1.0, section 5.10). Everything else, nonce, state, expiry and the
+ * response key, stays as in the original request, so the session does not change.
+ */
+export async function signMandateRequestObject(
+  request: MandateRequest,
+  signer: { key: SigningKey; x5c?: string[] },
+  opts: { walletNonce?: string } = {},
+): Promise<string> {
+  checkClientId(String(request.params.client_id), signer);
+  if (opts.walletNonce !== undefined && (typeof opts.walletNonce !== 'string' || opts.walletNonce.length === 0 || opts.walletNonce.length > 512)) {
+    throw new Error('wallet_nonce must be a non-empty string of at most 512 characters');
+  }
+  return signRequestObject(request.params, signer, {
+    aud: request.requestAudience,
+    iat: request.session.createdAt,
+    exp: request.expiresAt,
+    ...(opts.walletNonce !== undefined ? { wallet_nonce: opts.walletNonce } : {}),
+  });
+}
+
+function checkTrustedAuthorities(list: TrustedAuthority[] | undefined): TrustedAuthority[] | undefined {
+  if (list === undefined) return undefined;
+  if (!Array.isArray(list) || list.length === 0) throw new Error('trustedAuthorities must be a non-empty list');
+  for (const t of list) {
+    if (typeof t?.type !== 'string' || t.type.length === 0) throw new Error('every trusted authority needs a type');
+    if (!Array.isArray(t.values) || t.values.length === 0 || t.values.some((v) => typeof v !== 'string' || v.length === 0)) {
+      throw new Error('every trusted authority needs a non-empty list of values');
+    }
+  }
+  return list;
+}
+
+function checkVerifierInfo(list: VerifierInfo[] | undefined): VerifierInfo[] | undefined {
+  if (list === undefined) return undefined;
+  if (!Array.isArray(list) || list.length === 0) throw new Error('verifierInfo must be a non-empty list');
+  for (const v of list) {
+    if (typeof v?.format !== 'string' || v.format.length === 0) throw new Error('every verifier_info entry needs a format');
+    if (v.data === undefined || v.data === null) throw new Error('every verifier_info entry needs data');
+  }
+  return structuredClone(list);
 }
 
 /**

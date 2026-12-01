@@ -86,7 +86,7 @@ export class SandboxAgentClient {
   }
 
   /** Creates a mandate request at the platform. */
-  async requestMandate(input: { agentName: string; preset?: string; spec?: MandateSpec; ttlSeconds?: number; emandate?: boolean; agentJwk?: unknown; profile?: 'it-wallet-1' }) {
+  async requestMandate(input: { agentName: string; preset?: string; spec?: MandateSpec; ttlSeconds?: number; emandate?: boolean; agentJwk?: unknown; profile?: 'it-wallet-1' | 'it-wallet-2' }) {
     const extra = {
       ...(input.emandate ? { transaction_data_type: 'emandate' } : {}),
       ...(input.profile ? { profile: input.profile } : {}),
@@ -114,14 +114,19 @@ export class SandboxAgentClient {
   }
 
   /** Plays the person: the wallet fetches the request and the person approves or refuses it. */
-  async walletDecide(requestUri: string, clientId: string, person: string, decision: 'approve' | 'refuse') {
-    const r = await this.walletOpen(requestUri, clientId, person);
+  async walletDecide(requestUri: string, clientId: string, person: string, decision: 'approve' | 'refuse', requestUriMethod?: 'get' | 'post') {
+    const r = await this.walletOpen(requestUri, clientId, person, requestUriMethod);
     return this.walletDecideById(r.id, person, decision);
   }
 
   /** The person opens a request link (or scans its QR code) in the wallet. */
-  async walletOpen(requestUri: string, clientId: string, person: string) {
-    return this.post<{ id: string; state: string }>(`${this.endpoints.wallet}/api/requests`, { client_id: clientId, request_uri: requestUri, person });
+  async walletOpen(requestUri: string, clientId: string, person: string, requestUriMethod?: 'get' | 'post') {
+    return this.post<{ id: string; state: string }>(`${this.endpoints.wallet}/api/requests`, {
+      client_id: clientId,
+      request_uri: requestUri,
+      person,
+      ...(requestUriMethod ? { request_uri_method: requestUriMethod } : {}),
+    });
   }
 
   /** The person answers a request already open in the wallet. */

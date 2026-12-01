@@ -71,14 +71,25 @@ export {
   type VerifiedPresentation,
 } from './presentation.js';
 
-// IT-Wallet profile it-wallet-1 (Italian IT-Wallet System, not yet run against an Italian wallet)
+// IT-Wallet profiles it-wallet-1 (specification 1.4.7) and it-wallet-2 (1.5.0, EUDIW path);
+// not yet run against an Italian wallet
 export {
   IT_WALLET_PROFILE,
+  IT_WALLET_EUDIW_PROFILE,
   IT_WALLET_PID_VCT,
+  IT_WALLET_PID_VCT_TRANSITIONAL,
+  IT_WALLET_EUDIW_SCHEME,
   IT_WALLET_CLIENT_ID_PREFIXES,
   IT_WALLET_DEFAULT_CLAIMS,
+  IT_WALLET_REGISTRAR_DATASET_MEMBERS,
+  IT_WALLET_PRINCIPAL_ID_CLAIMS,
   itWalletRequestOptions,
   itWalletVerifyDefaults,
   itWalletRequestProblems,
+  itWalletIdentityMatch,
+  type ItWalletProfile,
   type ItWalletRequestInput,
+  type ItWalletIdentityMatch,
+  type TrustedAuthority,
+  type VerifierInfo,
 } from './itwallet.js';

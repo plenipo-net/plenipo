@@ -2,6 +2,45 @@
 
 ## Unreleased
 
+IT-Wallet specification 1.5.0, EUDIW path: profile `it-wallet-2` and a test run against the verifier test
+matrix of the specification ([docs/it-wallet.md](docs/it-wallet.md)). Nothing here has run against an
+Italian wallet yet.
+
+OpenID4VP
+- Request nonces are 32 random bytes (43 characters), as 1.5.0 requires (RPR-93); they were 16.
+- Signed request objects carry `iss` equal to the client identifier with its prefix.
+- `client_metadata` lists both `A128GCM` and `A256GCM`, and `encrypted_response_alg_values_supported`
+  `ECDH-ES`. Both encryptions were already accepted.
+- `createMandateRequest({ trustedAuthorities })` adds DCQL `trusted_authorities` to every credential
+  query; `createMandateRequest({ verifierInfo })` adds `verifier_info`, carried as given;
+  `requestAudience` sets the request object `aud` (default `https://self-issued.me/v2`).
+- `signMandateRequestObject(request, signer, { walletNonce })` signs the request object again with the
+  `wallet_nonce` a wallet sent with `request_uri_method=post`. `MandateRequest` has a new member,
+  `requestAudience`, which it needs.
+
+Experimental (`plenipo/experimental`)
+- Profile `it-wallet-2` (`IT_WALLET_EUDIW_PROFILE`): `itWalletRequestOptions({ profile: 'it-wallet-2',
+  verifierInfo, trustedAuthorities })` refuses to build a request without the registrar dataset, the
+  registration certificate and an `etsi_tl` trusted authority; `itWalletRequestProblems(params,
+  requestObject, { profile })` checks the request object as well (iss, aud, iat, exp, x5c without the trust
+  anchor, client_id as the hash of the first certificate, encryption values, key ids).
+- `itWalletIdentityMatch(claims)`: the identity matching key of 1.5.0, from `personal_administrative_number`
+  or `tax_id_code`, or from names, date and place of birth after normalisation; null for a subset that
+  would allow a person swap. `IT_WALLET_PRINCIPAL_ID_CLAIMS` for `principal_id`.
+- `IT_WALLET_EUDIW_SCHEME` (`eu-eaap://`), `IT_WALLET_PID_VCT_TRANSITIONAL` (`urn:it-wallet:pid:1`).
+- `it-wallet-1` is unchanged and stays the profile for 1.4.7.
+
+Testing
+- `WalletRequestPolicy.enc` encrypts a test wallet response with `A256GCM`.
+
+Sandbox
+- Scenario `it-wallet-eudiw` (21 scenarios in all): a request under profile `it-wallet-2`, linked with
+  `eu-eaap://` and `request_uri_method=post`; the wallet posts its metadata with a `wallet_nonce` and
+  accepts only a request that carries it back. The registration certificate is signed by the sandbox
+  itself.
+- The platform answers `POST /request/:id` (OpenID4VP 1.0, 5.10), with errors in JSON (`error`,
+  `error_description`); the API takes `profile: "it-wallet-2"`.
+
 Dependencies
 - `@owf/token-status-list` 0.9, `@sd-jwt/sd-jwt-vc` 0.25 and, for the tests, `@owf/eudi-lote` 0.8, whose
   APIs changed, together with the other minor and patch updates of Dependabot's group (#75).

@@ -44,6 +44,25 @@ describe('scripted scenarios', () => {
   }
 });
 
+describe('request_uri with request_uri_method post (IT-Wallet 1.5.0)', () => {
+  it('answers errors in JSON with error and error_description, and refuses a body that is not form-encoded', async () => {
+    const req = (await env.client.requestMandate({ agentName: 'Errors', preset: 'utilities', profile: 'it-wallet-2' })) as Record<string, any>;
+    const json = await fetch(req.request_uri, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+    expect(json.status).toBe(400);
+    expect(json.headers.get('content-type')).toMatch(/application\/json/);
+    expect(await json.json()).toMatchObject({ error: 'invalid_request', error_description: expect.any(String) });
+    const badMetadata = await fetch(req.request_uri, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ wallet_metadata: 'not json', wallet_nonce: 'n' }).toString(),
+    });
+    expect(badMetadata.status).toBe(400);
+    const unknown = await fetch(`${sb.urls.platform}/request/unknown`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: '' });
+    expect(unknown.status).toBe(404);
+    expect(await unknown.json()).toMatchObject({ error: 'invalid_request' });
+  });
+});
+
 describe('dashboard', () => {
   it('has merged the events of every service', async () => {
     await new Promise((r) => setTimeout(r, 900));

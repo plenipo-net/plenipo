@@ -4,7 +4,7 @@
  * signed by a certificate naming the client_id, refuses transaction data types it does not know, shows
  * the person exactly what the agent will be allowed to do, and on approval posts the OpenID4VP response.
  */
-import { randomUUID, X509Certificate } from 'node:crypto';
+import { randomBytes, randomUUID, X509Certificate } from 'node:crypto';
 import { decodeProtectedHeader, importJWK, jwtVerify } from 'jose';
 import {
   decodeMandateTransactionData,
@@ -86,7 +86,7 @@ interface PendingRequest {
 export interface WalletService extends RunningServer {
   events: EventLog;
   /** Accepts a request as if the person had scanned its QR code. */
-  intake(clientId: string, requestUri: string, personHint?: string): Promise<PendingRequest>;
+  intake(clientId: string, requestUri: string, personHint?: string, requestUriMethod?: string): Promise<PendingRequest>;
   decide(id: string, decision: 'approve' | 'refuse', personId: string): Promise<PendingRequest>;
 }
 
@@ -123,7 +123,9 @@ export async function startWallet(opts: WalletOptions): Promise<WalletService> {
 
   const requests = new Map<string, PendingRequest>();
 
-  async function intake(clientId: string, requestUri: string, personHint?: string): Promise<PendingRequest> {
+  async function intake(clientId: string, requestUri: string, personHint?: string, requestUriMethod?: string): Promise<PendingRequest> {
+    if (requestUriMethod !== undefined && requestUriMethod !== 'get' && requestUriMethod !== 'post') throw new HttpError(400, 'request_uri_method must be get or post');
+    const post = requestUriMethod === 'post';
     // x509_san_dns: the certificate must name the client's DNS name. x509_hash (OpenID4VP 1.0, 5.9.3, the
     // prefix the IT-Wallet specification allows): the client is the certificate whose SHA-256 it carries.
     const hashed = typeof clientId === 'string' && clientId.startsWith('x509_hash:');
@@ -141,8 +143,28 @@ export async function startWallet(opts: WalletOptions): Promise<WalletService> {
       }
     }
     let fetched;
+    // request_uri_method=post: the wallet sends its technical capabilities, no personal data, and a fresh
+    // wallet_nonce that the signed request must carry back (OpenID4VP 1.0, 5.10).
+    const walletNonce = post ? randomBytes(16).toString('base64url') : undefined;
     try {
-      fetched = await boundedFetch(requestUri, { headers: { accept: 'application/oauth-authz-req+jwt' } }, { maxBytes: MAX_REQUEST_OBJECT });
+      fetched = post
+        ? await boundedFetch(
+            requestUri,
+            {
+              method: 'POST',
+              headers: { accept: 'application/oauth-authz-req+jwt', 'content-type': 'application/x-www-form-urlencoded' },
+              body: new URLSearchParams({
+                wallet_metadata: JSON.stringify({
+                  vp_formats_supported: { 'dc+sd-jwt': { 'sd-jwt_alg_values': ['ES256'], 'kb-jwt_alg_values': ['ES256'] } },
+                  client_id_prefixes_supported: ['openid_federation', 'x509_hash', 'x509_san_dns'],
+                  request_object_signing_alg_values_supported: ['ES256'],
+                }),
+                wallet_nonce: walletNonce!,
+              }).toString(),
+            },
+            { maxBytes: MAX_REQUEST_OBJECT },
+          )
+        : await boundedFetch(requestUri, { headers: { accept: 'application/oauth-authz-req+jwt' } }, { maxBytes: MAX_REQUEST_OBJECT });
     } catch {
       throw new HttpError(502, 'the request_uri could not be fetched');
     }
@@ -177,6 +199,8 @@ export async function startWallet(opts: WalletOptions): Promise<WalletService> {
       throw new HttpError(400, 'the request object signature does not verify');
     }
     if (payload.client_id !== clientId) throw new HttpError(400, 'client_id does not match the signed request');
+    if (post && payload.wallet_nonce !== walletNonce) throw new HttpError(400, 'the signed request does not carry the wallet_nonce this wallet sent');
+    if (payload.iss !== undefined && payload.iss !== clientId) throw new HttpError(400, 'iss does not match the client_id');
     if (payload.response_type !== 'vp_token' || !['direct_post', 'direct_post.jwt'].includes(payload.response_mode)) {
       throw new HttpError(400, 'unsupported response type or mode');
     }
@@ -289,7 +313,7 @@ export async function startWallet(opts: WalletOptions): Promise<WalletService> {
   router.post('/api/requests', async (req, res) => {
     const body = await readFields(req);
     const { clientId, requestUri } = parseTarget(body);
-    const r = await intake(clientId, requestUri, typeof body.person === 'string' ? body.person : undefined);
+    const r = await intake(clientId, requestUri, typeof body.person === 'string' ? body.person : undefined, parseMethod(body));
     sendJson(res, 201, view(r));
   });
   router.get('/api/requests/:id', (req, res) => {
@@ -309,7 +333,7 @@ export async function startWallet(opts: WalletOptions): Promise<WalletService> {
   router.get('/authorize', async (req, res) => {
     const { clientId, requestUri } = parseTarget(Object.fromEntries(req.query));
     try {
-      const r = await intake(clientId, requestUri, req.query.get('person') ?? undefined);
+      const r = await intake(clientId, requestUri, req.query.get('person') ?? undefined, req.query.get('request_uri_method') ?? undefined);
       redirect(res, `/requests/${r.id}`);
     } catch (e) {
       if (!(e instanceof HttpError)) throw e;
@@ -452,6 +476,17 @@ ${r.mandateProblems.length ? `<div class="err" style="margin-top:12px">This mand
 }
 
 /** Accepts either an openid4vp:// URL or separate client_id and request_uri. */
+function parseMethod(body: Record<string, unknown>): string | undefined {
+  if (typeof body.url === 'string' && body.url) {
+    try {
+      return new URL(body.url).searchParams.get('request_uri_method') ?? undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  return typeof body.request_uri_method === 'string' ? body.request_uri_method : undefined;
+}
+
 function parseTarget(body: Record<string, unknown>): { clientId: string; requestUri: string } {
   if (typeof body.url === 'string' && body.url) {
     let u: URL;

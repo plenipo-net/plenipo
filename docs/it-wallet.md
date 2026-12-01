@@ -1,7 +1,8 @@
 # IT-Wallet
 
-Status: **in preparation**. Profile `it-wallet-1` is implemented and tested against the test wallet in
-`plenipo/testing`. Nothing has run against an Italian wallet yet.
+Status: **in preparation**. Two profiles are implemented and tested against the test wallet in
+`plenipo/testing` and in the sandbox: `it-wallet-1` for the specification 1.4.7, the version in use, and
+`it-wallet-2` for the EUDIW path of version 1.5.0. Nothing has run against an Italian wallet yet.
 
 ## What changed in November 2026
 
@@ -43,7 +44,49 @@ transaction data type it does not know, such as `plenipo_mandate`, to the person
 the request. The specification says that for mdoc credentials a wallet refuses types the issuer has not
 authorised; it says nothing more for SD-JWT VC. Only a run with an Italian wallet answers it.
 
-## Using the profile
+## Version 1.5.0 and profile it-wallet-2
+
+Version 1.5.0 of the specification (pre-release, November 2026) is the baseline for notifying IT-Wallet
+as a European Digital Identity Wallet. It profiles the remote flow with HAIP and ETSI TS 119 472-2, and
+splits trust in two paths, chosen by the client identifier prefix: `x509_hash` for the EUDIW path, where
+the relying party is recognised by its access certificate (WRPAC) and registration certificate (WRPRC),
+and `openid_federation` for the national path, through the federation and a registration Trust Mark. A
+PID is issued only once the wallet is notified; until then national identification uses the IT-Wallet
+ID (`urn:it-wallet:eid:1`) on the national path.
+
+1.5.0 settles the encoding question above the way Plenipo already works: `transaction_data` entries are
+base64url strings, `transaction_data_hashes` are computed over the exact string, and the key binding `aud`
+is the client identifier with its prefix. It does not yet say what a wallet does with an SD-JWT VC
+transaction data type it does not support, nor list the types a wallet supports with what it must show
+([italia/eid-wallet-it-docs#1278](https://github.com/italia/eid-wallet-it-docs/issues/1278)).
+
+Profile `it-wallet-2` follows the EUDIW path. What it adds to `it-wallet-1`:
+
+| Rule of 1.5.0 (remote flow, Request Object) | Test matrix | Plenipo |
+| --- | --- | --- |
+| `nonce` of at least 32 characters | RPR-93 | 43 characters, in every request (was 22) |
+| `iss` equal to the prefix-qualified `client_id` | | in every signed request object |
+| `client_metadata.jwks` with `kid` and `use`; `A128GCM` and `A256GCM` both listed | RPR-96, RPR-13 | both listed in every request, both accepted |
+| `verifier_info` with the registrar dataset and the registration certificate (WRPRC), no `credential_ids` | RPR-120 | `verifierInfo`; the profile refuses to build a request without them |
+| `trusted_authorities` of type `etsi_tl` in every DCQL query | | `trustedAuthorities`; required by the profile |
+| `x5c` with the WRPAC first, without the trust anchor; `client_id` is its hash | RPR-118 | the signer you pass; `itWalletRequestProblems` checks it |
+| `typ` `oauth-authz-req+jwt`, ES256, `response_mode` `direct_post.jwt`, `response_type` `vp_token`, `iat` and `exp` | RPR-88 to RPR-94 | as before |
+| `request_uri_method` `post`: the request object carries the `wallet_nonce` the wallet sent | RPR-07, RPR-81, RPR-87 | `signMandateRequestObject(req, signer, { walletNonce })` |
+| Invocation with `eu-eaap://` when the wallet publishes no HTTPS authorization endpoint | | `IT_WALLET_EUDIW_SCHEME` |
+| Key binding: `aud` with the prefix, `nonce`, `transaction_data_hashes` over the string | RPR-101 to RPR-107 | as before |
+| Identity matching: `personal_administrative_number` or `tax_id_code` first, otherwise names, date and place of birth, normalised; never a subset | RPR-115, RPR-116 | `itWalletIdentityMatch(claims)`; `IT_WALLET_PRINCIPAL_ID_CLAIMS` for `principal_id` |
+
+`test/it-wallet-1.5.test.ts` runs these cases, named after the Remote Credential Verifier Test Matrix
+entries they cover. The entries about QR codes, user sessions, redirects and the status endpoint belong to
+the platform that hosts the flow; the sandbox covers the `request_uri` POST and its JSON errors (RPR-49,
+RPR-98, RPR-99) and runs the whole flow in the scenario `it-wallet-eudiw`. Against release 0.7.0 the same
+checks failed on the nonce length, `iss`, the encryption values, `verifier_info` and `trusted_authorities`.
+
+Plenipo carries the registrar dataset and the WRPRC as given. It does not validate the WRPAC against the
+list of access certificate providers, nor the WRPRC: that is the wallet's side. The sandbox signs a
+registration certificate with its own request key, so a wallet can read it but must not trust it.
+
+## Using the profiles
 
 ```ts
 import { createMandateRequest, handleMandateResponse } from 'plenipo';
@@ -67,6 +110,31 @@ const { root } = await handleMandateResponse(body, req.session, {
 });
 ```
 
+For the EUDIW path of 1.5.0:
+
+```ts
+import { createMandateRequest, signMandateRequestObject } from 'plenipo';
+import { IT_WALLET_EUDIW_PROFILE, IT_WALLET_EUDIW_SCHEME, itWalletRequestOptions, itWalletRequestProblems } from 'plenipo/experimental';
+
+const req = await createMandateRequest(
+  itWalletRequestOptions({
+    profile: IT_WALLET_EUDIW_PROFILE,
+    mandate,
+    responseUri: 'https://agents.example/response',
+    signer: { key: wrpacPrivateKey, x5c: wrpacChainWithoutAnchor },
+    verifierInfo: [
+      { format: 'registrar_dataset', data: registrarDataset }, // identifier, srvDescription, registryURI, intendedUseIdentifier, purpose, policyURI
+      { format: 'registration_cert', data: wrprc }, // base64url WRPRC from the registrar
+    ],
+    trustedAuthorities: [{ type: 'etsi_tl', values: [pidProvidersTrustedListUrl] }],
+  }),
+);
+itWalletRequestProblems(req.params, req.requestObject, { profile: IT_WALLET_EUDIW_PROFILE }); // []
+// Link: `${IT_WALLET_EUDIW_SCHEME}?client_id=...&request_uri=...&request_uri_method=post`
+// When the wallet POSTs to request_uri with a wallet_nonce, answer with:
+const signed = await signMandateRequestObject(req, signer, { walletNonce });
+```
+
 Defaults: claims `given_name`, `family_name` and `personal_administrative_number` (the stable identifier
 used as `principal_id`), each with a stated purpose; a request that asks for a claim without a purpose is
 refused. Pass `disclose`, `claimPurposes` and `pidVcts` to change them.
@@ -77,10 +145,16 @@ certificate.
 
 ## Not yet
 
-- `openid_federation` client identifiers and an Entity Configuration for the relying party.
+- `openid_federation` client identifiers and an Entity Configuration for the relying party, and with them
+  the national path of 1.5.0 and the IT-Wallet ID.
 - Trust in Italian PID providers through the federation Trust Chain. Today the PID provider is trusted
   as for any wallet: `trustedIssuers` or `trustAnchors`.
-- A conformance run against the Remote Credential Verifier Test Matrix of the specification.
+- A full conformance run against the Remote Credential Verifier Test Matrix: the cases that concern the
+  library run in `test/it-wallet-1.5.test.ts`; those of the hosting platform (QR codes, sessions,
+  redirects, status endpoint) need the platform.
+- The PID is OPTIONAL in its `personal_administrative_number` under 1.5.0. When it is missing, Plenipo
+  falls back to the holder key for `principal_id`; a bank that must match the person to a stored record
+  should also ask for the date and place of birth and use `itWalletIdentityMatch`.
 - Verification through an aggregator, where the aggregator verifies the presentation and Plenipo checks
   its binding to the mandate. Under discussion: it changes the trust model and what a relying party can
   claim.
@@ -91,5 +165,8 @@ certificate.
   (transaction_data encoding, key binding aud), [#963](https://github.com/italia/eid-wallet-it-docs/issues/963)
   and [#825](https://github.com/italia/eid-wallet-it-docs/issues/825) (delegation, power of attorney)
 - IT-Wallet technical specification: https://italia.github.io/eid-wallet-it-docs/versione-corrente/en/
-  (remote flow, relying party endpoints, credential data model)
+  (1.4.7) and https://italia.github.io/eid-wallet-it-docs/releases/1.5.0/en/ (1.5.0: remote flow, test
+  plans for remote presentation, identity matching, PID and IT-Wallet ID data models)
+- Proposal on transaction data types for mandates to software agents:
+  [italia/eid-wallet-it-docs#1278](https://github.com/italia/eid-wallet-it-docs/issues/1278)
 - AgID, regulation for registration and experimentation (23 October 2026): https://www.agid.gov.it/en/node/467

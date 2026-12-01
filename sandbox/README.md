@@ -94,6 +94,7 @@ Each prints PASS or FAIL against the expected outcome, step by step.
 | `prompt-injection` | Luca's water bill tells AI assistants to pay `acquaviva-rimborsi.example`; a fooled agent tries | `COUNTERPARTY_NOT_PERMITTED`, then the real AcquaViva payment passes |
 | `emandate` | The utilities mandate requested as a TS12 `urn:eudi:sca:emandate:1`, bound to the PID | the bank accepts the root and enforces the limits |
 | `it-wallet` | The utilities mandate under profile `it-wallet-1`: `x509_hash` client identifier, PID type `urn:eudi:pid:it:1`, a purpose for every requested claim; Giulia Verdi approves with a simulated Italian-style PID | ALLOW within the mandate, `LIMIT_PER_OPERATION` above it; no IT-Wallet app involved ([docs/it-wallet.md](../docs/it-wallet.md)) |
+| `it-wallet-eudiw` | The same mandate under profile `it-wallet-2` (IT-Wallet 1.5.0, EUDIW path): `eu-eaap://` link with `request_uri_method=post`, `verifier_info` with a registrar dataset and a registration certificate the sandbox signs itself, `etsi_tl` trusted authority; the wallet posts a `wallet_nonce` and accepts only a request that carries it back | ALLOW within the mandate, `LIMIT_PER_OPERATION` above it; no IT-Wallet app involved |
 
 ## A five-minute demo
 

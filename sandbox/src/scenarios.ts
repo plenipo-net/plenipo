@@ -143,6 +143,36 @@ export const SCENARIOS: Scenario[] = [
     },
   },
   {
+    id: 'it-wallet-eudiw',
+    title: 'IT-Wallet 1.5.0, EUDIW path (simulated): verifier_info, trusted list, wallet_nonce',
+    expected:
+      'Under profile it-wallet-2 the request follows the EUDIW path of the IT-Wallet specification 1.5.0: eu-eaap:// link with request_uri_method=post, a signed request with iss, verifier_info (registrar dataset and a registration certificate the sandbox signs itself) and an etsi_tl trusted authority. The wallet posts its metadata with a wallet_nonce and accepts only a request that carries it back; Giulia approves; the bank allows a bill within the mandate and refuses one above its limit. No IT-Wallet app is involved.',
+    async run(c) {
+      const req = (await c.client.requestMandate({ agentName: 'Bill assistant (IT-Wallet 1.5.0)', preset: UTIL, profile: 'it-wallet-2' })) as Record<string, any>;
+      const url = new URL(req.authorization_url);
+      c.check('eu-eaap:// link with request_uri_method=post', url.protocol === 'eu-eaap:' && url.searchParams.get('request_uri_method') === 'post', 'eu-eaap: post', `${url.protocol} ${url.searchParams.get('request_uri_method')}`);
+      const clientId = url.searchParams.get('client_id') ?? '';
+      const refetch = await fetch(req.request_uri, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ wallet_metadata: '{}', wallet_nonce: 'scenario-check-nonce' }).toString(),
+      });
+      const payload = JSON.parse(Buffer.from((await refetch.text()).split('.')[1] ?? '', 'base64url').toString('utf8') || '{}');
+      c.check('the request carries the wallet_nonce and iss', payload.wallet_nonce === 'scenario-check-nonce' && payload.iss === clientId, 'wallet_nonce and iss', `${payload.wallet_nonce} ${payload.iss === clientId}`);
+      const formats = (payload.verifier_info ?? []).map((v: { format: string }) => v.format).sort().join(', ');
+      c.check('verifier_info with registrar_dataset and registration_cert', formats === 'registrar_dataset, registration_cert', 'registrar_dataset, registration_cert', formats);
+      const ta = payload.dcql_query?.credentials?.every((q: any) => q.trusted_authorities?.some((t: any) => t.type === 'etsi_tl'));
+      c.check('every DCQL query names an etsi_tl trusted list', Boolean(ta), 'etsi_tl', String(ta));
+      c.check('nonce of at least 32 characters', String(payload.nonce ?? '').length >= 32, '>= 32', String(String(payload.nonce ?? '').length));
+      await c.client.walletDecide(req.request_uri, clientId, 'giulia', 'approve', 'post');
+      const s = await c.client.waitForApproval(req.request_id, 10_000);
+      c.check('mandate approved', s.state === 'active', 'active', `${s.state} ${s.error ?? ''}`);
+      if (s.state !== 'active') return;
+      c.expect('pay Lumen 84.30', await c.client.callTool(s.mandate_id, 'transfer', { payee: 'lumen-energia.example', amount_cents: 8430, reference: 'Lumen bill' }), 'ALLOW');
+      c.expect('pay AcquaViva 180.00', await c.client.callTool(s.mandate_id, 'transfer', { payee: 'acquaviva.example', amount_cents: 18000, reference: 'AcquaViva' }), 'LIMIT_PER_OPERATION');
+    },
+  },
+  {
     id: 'per-operation-limit',
     title: 'Per-operation limit exceeded',
     expected: 'A 180 euro payment under a 150 euro per-operation limit is denied with LIMIT_PER_OPERATION.',

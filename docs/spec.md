@@ -265,7 +265,12 @@ accepts them only when configured to, and their formats may change in a minor re
   leaf certificate, which signs the request object and is first in its `x5c`), `response_mode`
   `direct_post.jwt`, the PID type `urn:eudi:pid:it:1` unless configured otherwise, and states a purpose
   for every requested claim. The mandate, its transaction data and the root verification are those of
-  sections 2 and 3, unchanged. A verifier under this profile accepts the configured Italian PID types.
+  sections 2 and 3, unchanged. A verifier under this profile accepts the configured Italian PID types;
+- profile `it-wallet-2` for the EUDIW path of the IT-Wallet specification 1.5.0 ([it-wallet.md](it-wallet.md)):
+  `it-wallet-1` plus `verifier_info` with the registrar dataset and the registration certificate, DCQL
+  `trusted_authorities` of type `etsi_tl`, a request object whose `iss` is the client identifier, and a
+  `wallet_nonce` echoed when the wallet fetches the request with `request_uri_method=post`. Mandates and
+  roots are unchanged.
 
 ## 10. Test vectors
 

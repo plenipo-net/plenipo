@@ -542,6 +542,8 @@ export interface WalletRequestPolicy {
   approveTransaction?: (transactionData: Record<string, unknown>) => boolean;
   /** Test hook: changes a key binding JWT payload before signing, to simulate a misbehaving wallet. */
   tamperKeyBinding?: (queryId: string, payload: Record<string, unknown>) => void;
+  /** Content encryption of an encrypted response; default A128GCM. */
+  enc?: 'A128GCM' | 'A256GCM';
 }
 
 export interface TestWalletOptions {
@@ -773,7 +775,7 @@ export async function createTestWallet(walletOpts: TestWalletOptions = {}): Prom
         if (!encJwk) return { error: 'invalid_request', state };
         const key = await importJWK(encJwk, 'ECDH-ES');
         const jwe = await new CompactEncrypt(new TextEncoder().encode(JSON.stringify(result)))
-          .setProtectedHeader({ alg: 'ECDH-ES', enc: 'A128GCM', kid: encJwk.kid })
+          .setProtectedHeader({ alg: 'ECDH-ES', enc: policy.enc ?? 'A128GCM', kid: encJwk.kid })
           .encrypt(key);
         return { response: jwe };
       }

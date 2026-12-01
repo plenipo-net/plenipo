@@ -88,7 +88,7 @@ npm run example:gateway    # a bank's HTTP API behind the Plenipo gateway
 cd sandbox && docker compose up --build   # a bank, a wallet, an agent platform and a live dashboard
 ```
 
-The [sandbox](sandbox/README.md) also runs with Node, has 17 scripted scenarios and an MCP bridge
+The [sandbox](sandbox/README.md) also runs with Node, has 21 scripted scenarios and an MCP bridge
 that lets Claude Desktop or Claude Code act as the agent. More in [examples/](examples/README.md).
 
 The demo prints:
@@ -192,7 +192,8 @@ See [ROADMAP.md](ROADMAP.md). Changes by version are in [CHANGELOG.md](CHANGELOG
 
 - Wallets so far: walt.id Wallet API 2 (server-side) and the EUDI reference wallet on Android and iOS,
   through forks that show the mandate, with test PIDs ([docs/interop.md](docs/interop.md)). IT-Wallet:
-  profile `it-wallet-1` is ready, not yet run against an Italian wallet ([docs/it-wallet.md](docs/it-wallet.md)).
+  profiles `it-wallet-1` (specification 1.4.7) and `it-wallet-2` (1.5.0, EUDIW path) are ready, not yet
+  run against an Italian wallet ([docs/it-wallet.md](docs/it-wallet.md)).
 - With TS12, the e-mandate is approved with a bank's SCA attestation, not the PID. Tying that
   attestation to the PID holder needs the same holder key or identity claims the bank includes;
   see [docs/root.md](docs/root.md).

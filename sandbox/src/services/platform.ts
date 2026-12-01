@@ -15,6 +15,8 @@ import {
   createInvocation,
   createMandate,
   createMandateRequest,
+  signCompactJwt,
+  signMandateRequestObject,
   PID_VCT,
   x509HashClientId,
   delegateMandate,
@@ -39,7 +41,11 @@ import {
   type TrustedIssuer,
 } from 'plenipo';
 import { createTestCertificateAuthority } from 'plenipo/testing';
-import { IT_WALLET_DEFAULT_CLAIMS, IT_WALLET_PID_VCT } from 'plenipo/experimental';
+import { IT_WALLET_DEFAULT_CLAIMS, IT_WALLET_EUDIW_SCHEME, IT_WALLET_PID_VCT, type VerifierInfo } from 'plenipo/experimental';
+
+type ItProfile = 'it-wallet-1' | 'it-wallet-2';
+/** Stands in for the ETSI trusted list of PID providers that profile it-wallet-2 names in the DCQL query (simulated). */
+const SANDBOX_TRUSTED_LIST = 'https://trusted-list.sandbox.plenipo.net/pid-providers';
 import type { ClaimDisclosure } from 'plenipo';
 import { counterpartyLabel, formatEuro, formatTime, PRESETS, scopeLine, type MandateSpec } from '../catalog.js';
 import { EventLog, eventsHandler } from '../events.js';
@@ -96,10 +102,12 @@ interface RequestRecord {
   agentId: string;
   mandate: Mandate;
   emandate: boolean;
-  /** The client identifier the request was made under: x509_san_dns, or x509_hash under profile it-wallet-1. */
+  /** The client identifier the request was made under: x509_san_dns, or x509_hash under the IT-Wallet profiles. */
   clientId: string;
-  /** `it-wallet-1` for requests shaped for the IT-Wallet remote flow (simulated in the sandbox). */
-  profile?: 'it-wallet-1';
+  /** `it-wallet-1` (specification 1.4.7) or `it-wallet-2` (1.5.0, EUDIW path): IT-Wallet remote flow, simulated. */
+  profile?: ItProfile;
+  /** What `signMandateRequestObject` needs to sign the request again with a wallet_nonce. */
+  signing: { requestAudience: string; createdAt: number };
   /** Every claim the request asks for, with its purpose. */
   disclosure: ClaimDisclosure[];
   requestObject: string;
@@ -289,7 +297,7 @@ export async function startPlatform(opts: PlatformOptions): Promise<PlatformServ
   async function createRequest(
     agentName: string,
     spec: MandateSpec,
-    o: { agentJwk?: JWK; emandate?: boolean; disclose?: string[]; profile?: 'it-wallet-1' } = {},
+    o: { agentJwk?: JWK; emandate?: boolean; disclose?: string[]; profile?: ItProfile } = {},
   ): Promise<RequestRecord> {
     const agent = await newAgent(agentName, o.agentJwk);
     const status = publisher.allocate();
@@ -304,7 +312,8 @@ export async function startPlatform(opts: PlatformOptions): Promise<PlatformServ
       status,
     });
     const id = randomUUID();
-    const it = o.profile === 'it-wallet-1';
+    const it = o.profile === 'it-wallet-1' || o.profile === 'it-wallet-2';
+    const it2 = o.profile === 'it-wallet-2';
     const req = await createMandateRequest({
       mandate,
       clientId: it ? itClientId : clientId,
@@ -313,6 +322,9 @@ export async function startPlatform(opts: PlatformOptions): Promise<PlatformServ
       claimPurposes: { birthdate: 'The bank matches the person to the account holder.' },
       // Profile it-wallet-1 (simulated): Italian PID type, encrypted response, a purpose for every claim.
       ...(it ? { pidVcts: [IT_WALLET_PID_VCT], requireClaimPurposes: true, encryptResponse: true } : { encryptResponse: opts.encryptResponse ?? true }),
+      // Profile it-wallet-2 (IT-Wallet 1.5.0, EUDIW path, simulated): verifier_info with a registrar dataset and
+      // a registration certificate the sandbox signs itself, and the trusted list the PID must chain to.
+      ...(it2 ? { verifierInfo: await sandboxVerifierInfo(), trustedAuthorities: [{ type: 'etsi_tl', values: [SANDBOX_TRUSTED_LIST] }] } : {}),
       signer,
       // TS12 e-mandate, bound to the PID: the wallet shows a TS12 summary whose reference_number binds the
       // mandate by hash and whose purpose spells it out. TS12 itself binds e-mandates to an SCA attestation.
@@ -325,7 +337,8 @@ export async function startPlatform(opts: PlatformOptions): Promise<PlatformServ
       mandate,
       emandate: Boolean(o.emandate),
       clientId: it ? itClientId : clientId,
-      ...(it ? { profile: 'it-wallet-1' as const } : {}),
+      ...(it ? { profile: o.profile } : {}),
+      signing: { requestAudience: req.requestAudience, createdAt: req.session.createdAt },
       disclosure: req.disclosure,
       requestObject: req.requestObject!,
       params: req.params,
@@ -341,15 +354,49 @@ export async function startPlatform(opts: PlatformOptions): Promise<PlatformServ
       agent: agent.name,
       scope: scopeLine(mandate),
       purpose: mandate.purpose,
-      ...(it ? { profile: 'it-wallet-1 (simulated)' } : {}),
+      ...(it ? { profile: `${o.profile} (simulated)` } : {}),
       claims: req.disclosure.map((d) => (d.purpose ? `${d.claim}: ${d.purpose}` : d.claim)),
     });
     return record;
   }
   const statusRefs = new Map<string, StatusReference>();
 
+  /**
+   * The registrar dataset and a registration certificate (WRPRC) for profile it-wallet-2. In the IT-Wallet
+   * System both come from the registrar; here the platform signs the certificate with its own request key,
+   * so a wallet can read it but must not trust it.
+   */
+  let verifierInfoCache: VerifierInfo[] | undefined;
+  async function sandboxVerifierInfo(): Promise<VerifierInfo[]> {
+    if (verifierInfoCache) return verifierInfoCache;
+    const dataset = {
+      identifier: publicUrl,
+      srvDescription: [{ lang: 'en', value: 'Plenipo sandbox: mandates for software agents (simulated)' }],
+      registryURI: `${publicUrl}/registrar (simulated)`,
+      intendedUseIdentifier: `${publicUrl}/use/mandate`,
+      purpose: [{ lang: 'en', value: 'Approve a mandate that limits what a software agent may do' }],
+      policyURI: `${publicUrl}/privacy`,
+    };
+    const wrprc = await signCompactJwt(
+      { sub: publicUrl, name: 'Plenipo sandbox platform', simulated: true, iat: nowSeconds(), ...dataset },
+      { alg: 'ES256', typ: 'rc-rp+jwt', x5c: signer!.x5c },
+      signer!.key,
+    );
+    verifierInfoCache = [
+      { format: 'registrar_dataset', data: dataset },
+      { format: 'registration_cert', data: wrprc },
+    ];
+    return verifierInfoCache;
+  }
+
   function requestLinks(r: RequestRecord) {
     const requestUri = `${publicUrl}/request/${r.id}`;
+    if (r.profile === 'it-wallet-2') {
+      // EUDIW path: eu-eaap:// invocation, and request_uri_method=post so the wallet can send its wallet_nonce.
+      const q = { client_id: r.clientId, request_uri: requestUri, request_uri_method: 'post' };
+      const walletLink = opts.walletUrl ? `${opts.walletUrl}/authorize?${new URLSearchParams(q)}` : undefined;
+      return { request_uri: requestUri, request_uri_method: 'post', authorization_url: `${IT_WALLET_EUDIW_SCHEME}?${new URLSearchParams(q)}`, wallet_url: walletLink };
+    }
     const authorizationUrl = authorizationRequestUrl(r.clientId, requestUri);
     // The EUDI reference apps also answer their own scheme; Android matches its intent filter on a host.
     const eudiUrl = authorizationRequestUrl(r.clientId, requestUri, 'eudi-openid4vp://authorize');
@@ -572,6 +619,40 @@ export async function startPlatform(opts: PlatformOptions): Promise<PlatformServ
     events.append('request_fetched', { request_id: r.id });
     sendText(res, 200, r.requestObject, 'application/oauth-authz-req+jwt');
   });
+  // request_uri_method=post (OpenID4VP 1.0, 5.10): the wallet sends its metadata and a wallet_nonce, and gets
+  // the request object signed again with that wallet_nonce. Errors in JSON with error and error_description.
+  router.post('/request/:id', async (req, res) => {
+    const r = requests.get(req.params.id);
+    const fail = (status: number, error: string, description: string) => sendJson(res, status, { error, error_description: description });
+    if (!r) return fail(404, 'invalid_request', 'unknown request');
+    if (r.state === 'active') return fail(410, 'invalid_request', 'request_already_used');
+    if (shownState(r) === 'expired') return fail(410, 'invalid_request', 'request_expired');
+    const type = String(req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase();
+    if (type !== 'application/x-www-form-urlencoded') return fail(400, 'invalid_request', 'the body must be application/x-www-form-urlencoded');
+    let body: Record<string, unknown>;
+    try {
+      body = await readFields(req, 16 * 1024);
+    } catch {
+      return fail(400, 'invalid_request', 'the body could not be read');
+    }
+    if (body.wallet_metadata !== undefined) {
+      try {
+        const md = JSON.parse(String(body.wallet_metadata));
+        if (typeof md !== 'object' || md === null || Array.isArray(md)) throw new Error();
+      } catch {
+        return fail(400, 'invalid_request', 'wallet_metadata must be a JSON object');
+      }
+    }
+    const walletNonce = body.wallet_nonce === undefined ? undefined : String(body.wallet_nonce);
+    if (walletNonce !== undefined && (walletNonce.length === 0 || walletNonce.length > 512)) return fail(400, 'invalid_request', 'invalid wallet_nonce');
+    const jwt = await signMandateRequestObject(
+      { params: r.params, requestAudience: r.signing.requestAudience, expiresAt: r.expiresAt, session: { createdAt: r.signing.createdAt } } as Parameters<typeof signMandateRequestObject>[0],
+      signer!,
+      walletNonce !== undefined ? { walletNonce } : {},
+    );
+    events.append('request_fetched', { request_id: r.id, method: 'post', ...(walletNonce ? { wallet_nonce: true } : {}) });
+    sendText(res, 200, jwt, 'application/oauth-authz-req+jwt');
+  });
   router.post('/response/:id', async (req, res) => {
     const r = requests.get(req.params.id);
     if (!r) throw new HttpError(404, 'unknown request');
@@ -614,12 +695,12 @@ export async function startPlatform(opts: PlatformOptions): Promise<PlatformServ
       if (body.transaction_data_type !== undefined && body.transaction_data_type !== 'plenipo_mandate' && body.transaction_data_type !== 'emandate') {
         throw new HttpError(400, 'transaction_data_type must be plenipo_mandate or emandate');
       }
-      if (body.profile !== undefined && body.profile !== 'it-wallet-1') throw new HttpError(400, 'profile must be it-wallet-1');
-      if (body.profile === 'it-wallet-1' && body.transaction_data_type === 'emandate') throw new HttpError(400, 'profile it-wallet-1 uses plenipo_mandate');
+      if (body.profile !== undefined && body.profile !== 'it-wallet-1' && body.profile !== 'it-wallet-2') throw new HttpError(400, 'profile must be it-wallet-1 or it-wallet-2');
+      if (body.profile !== undefined && body.transaction_data_type === 'emandate') throw new HttpError(400, `profile ${String(body.profile)} uses plenipo_mandate`);
       r = await createRequest(String(body.agent_name ?? 'Assistant'), spec, {
         agentJwk: body.agent_jwk === undefined ? undefined : parseAgentJwk(body.agent_jwk),
         emandate: body.transaction_data_type === 'emandate',
-        ...(body.profile === 'it-wallet-1' ? { profile: 'it-wallet-1' as const } : {}),
+        ...(body.profile === 'it-wallet-1' || body.profile === 'it-wallet-2' ? { profile: body.profile as ItProfile } : {}),
       });
     } catch (e) {
       if (e instanceof HttpError) throw e;
