@@ -1,10 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.8.0 (1 December 2026)
 
 IT-Wallet specification 1.5.0, EUDIW path: profile `it-wallet-2` and a test run against the verifier test
 matrix of the specification ([docs/it-wallet.md](docs/it-wallet.md)). Nothing here has run against an
 Italian wallet yet.
+
+Upgrading: request nonces are longer (43 characters), signed request objects carry `iss`, `client_metadata`
+lists `A256GCM` as well as `A128GCM`, and `MandateRequest` has a new member `requestAudience`. Existing
+callers need no change.
 
 OpenID4VP
 - Request nonces are 32 random bytes (43 characters), as 1.5.0 requires (RPR-93); they were 16.
