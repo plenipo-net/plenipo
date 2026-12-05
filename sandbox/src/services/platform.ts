@@ -219,9 +219,15 @@ export function parseSpec(body: Record<string, unknown>): MandateSpec {
     if (typeof l !== 'object' || l === null || typeof l.currency !== 'string' || !/^[A-Z]{3}$/.test(l.currency)) {
       throw new HttpError(400, 'invalid limits');
     }
-    limits = { currency: l.currency, per_operation: int(l.per_operation, 'per_operation'), total: int(l.total, 'total') };
+    limits = {
+      currency: l.currency,
+      per_operation: int(l.per_operation, 'per_operation'),
+      total: int(l.total, 'total'),
+      max_operations: int(l.max_operations, 'max_operations'),
+    };
     if (limits.per_operation === undefined) delete limits.per_operation;
     if (limits.total === undefined) delete limits.total;
+    if (limits.max_operations === undefined) delete limits.max_operations;
   }
   const purpose = body.purpose === undefined ? undefined : String(body.purpose).slice(0, 300);
   return {
@@ -811,7 +817,7 @@ ${rpAnchorPem ? `<p class="muted" style="font-size:13px">A Plenipo build of the 
     return `<dl class="kv"><dt>Purpose</dt><dd>${escapeHtml(m.purpose ?? '')}</dd>
 <dt>Actions</dt><dd>${m.actions.map((a) => `<code>${escapeHtml(a)}</code>`).join(' ')}</dd>
 <dt>Counterparties</dt><dd>${(m.counterparties ?? ['any']).map((c) => `${escapeHtml(counterpartyLabel(c, bankHost))} <span class="muted mono">${escapeHtml(c)}</span>`).join('<br>')}</dd>
-<dt>Limits</dt><dd>${m.limits ? `${m.limits.per_operation !== undefined ? formatEuro(m.limits.per_operation) + ' per payment' : ''}${m.limits.total !== undefined ? ', ' + formatEuro(m.limits.total) + ' in total' : ''}` : 'none'}</dd>
+<dt>Limits</dt><dd>${m.limits ? `${m.limits.per_operation !== undefined ? formatEuro(m.limits.per_operation) + ' per payment' : ''}${m.limits.total !== undefined ? ', ' + formatEuro(m.limits.total) + ' in total' : ''}${m.limits.max_operations !== undefined ? ', at most ' + m.limits.max_operations + ' payments' : ''}` : 'none'}</dd>
 <dt>Valid</dt><dd>${formatTime(m.nbf)} → ${formatTime(m.exp)}</dd>
 <dt>Sub-delegation</dt><dd>${m.delegation?.max_depth ? `up to ${m.delegation.max_depth} level(s)` : 'not allowed'}</dd></dl>`;
   }

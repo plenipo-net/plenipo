@@ -11,6 +11,8 @@ const CONCRETE_HOST_RE = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9]([a-z0
 const CURRENCY_RE = /^[A-Z]{3}$/;
 /** Upper bound on delegation depth, to keep chains short and verification cheap. */
 export const MAX_DEPTH = 5;
+/** Largest `limits.max_operations` accepted. */
+export const MAX_OPERATIONS = 1_000_000;
 /** Maximum length of a mandate purpose, in UTF-16 code units. */
 export const MAX_PURPOSE_LENGTH = 500;
 
@@ -157,7 +159,11 @@ function validateLimits(l: Limits): string[] {
     const v = l[k];
     if (v !== undefined && (!Number.isInteger(v) || v < 0)) e.push(`limits.${k} must be a non-negative integer in minor units`);
   }
-  if (l.per_operation === undefined && l.total === undefined) e.push('limits needs per_operation or total');
+  const ops = l.max_operations;
+  if (ops !== undefined && (!Number.isSafeInteger(ops) || ops < 1 || ops > MAX_OPERATIONS)) {
+    e.push(`limits.max_operations must be an integer from 1 to ${MAX_OPERATIONS}`);
+  }
+  if (l.per_operation === undefined && l.total === undefined && ops === undefined) e.push('limits needs per_operation, total or max_operations');
   return e;
 }
 
@@ -186,7 +192,7 @@ export function attenuationViolations(parent: Mandate, child: Mandate): string[]
     if (!cl) v.push('parent has limits but child does not');
     else {
       if (cl.currency !== pl.currency) v.push(`currency ${cl.currency} differs from parent ${pl.currency}`);
-      for (const k of ['per_operation', 'total'] as const) {
+      for (const k of ['per_operation', 'total', 'max_operations'] as const) {
         const pv = pl[k];
         if (pv === undefined) continue;
         const cv = cl[k];
@@ -216,7 +222,7 @@ export function allowsDelegation(parent: Mandate): boolean {
 const MANDATE_MEMBERS: Record<string, readonly string[]> = {
   mandate: ['v', 'id', 'agent', 'actions', 'counterparties', 'limits', 'nbf', 'exp', 'delegation', 'purpose', 'status', 'principal'],
   agent: ['jwk'],
-  limits: ['currency', 'per_operation', 'total'],
+  limits: ['currency', 'per_operation', 'total', 'max_operations'],
   delegation: ['max_depth'],
   status: ['status_list'],
   status_list: ['uri', 'idx'],

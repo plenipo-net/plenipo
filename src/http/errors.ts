@@ -60,6 +60,7 @@ export const DENY_PROBLEMS: Readonly<Record<DenyCode, ProblemSpec>> = Object.fre
   CURRENCY_MISMATCH: spec(403, 'currency_mismatch', 'The currency differs from the mandate limits', 'authorization'),
   LIMIT_PER_OPERATION: spec(403, 'limit_per_operation', 'The amount exceeds the per-operation limit', 'authorization'),
   LIMIT_TOTAL: spec(403, 'limit_total', 'The amount would exceed a total limit in the chain', 'authorization'),
+  LIMIT_OPERATIONS: spec(403, 'limit_operations', 'The call would exceed the number of payments a mandate allows', 'authorization'),
   DISPLAY_MISMATCH: spec(401, 'display_mismatch', 'What the wallet displayed does not cover the mandate', 'authentication'),
   ROOT_POLICY: spec(403, 'root_policy', 'This form of wallet authorization is not accepted by this service', 'authorization'),
   ATTESTATION_UNTRUSTED: spec(401, 'attestation_untrusted', 'An attestation issuer is not trusted', 'authentication'),

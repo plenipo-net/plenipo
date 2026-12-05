@@ -17,7 +17,7 @@ export {
   type IdempotencyState,
   type AttemptOutcome,
 } from './idempotency.js';
-export { verifyAuthorization, peekInvocation, DEFAULT_STRICT_STATUS_AGE_SECONDS, type VerifyOptions, type StrictOptions } from './verify.js';
+export { verifyAuthorization, peekInvocation, DEFAULT_STRICT_STATUS_AGE_SECONDS, OPERATIONS_UNIT, type VerifyOptions, type StrictOptions } from './verify.js';
 export { verifyRoot, RootError, type RootResult } from './root.js';
 export { generateAgentKey, type AgentKey } from './keys.js';
 export {

@@ -21,6 +21,7 @@ const OWN_TOOLS = [
         payees: { type: 'array', items: { type: 'string' }, description: 'Payee ids (domains) the agent may pay' },
         per_payment_eur: { type: 'number', description: 'Maximum amount of one payment, in euro' },
         total_eur: { type: 'number', description: 'Maximum total of all payments, in euro' },
+        max_payments: { type: 'number', description: 'Optional: maximum number of payments under the mandate, whatever their amounts' },
         days: { type: 'number', description: 'How long the mandate lasts, in days (at most 90)' },
         purpose: {
           type: 'string',

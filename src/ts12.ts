@@ -196,6 +196,7 @@ export function describeMandate(m: Mandate): string {
     const l: string[] = [];
     if (m.limits.per_operation !== undefined) l.push(`${money(m.limits.per_operation, m.limits.currency)} per operation`);
     if (m.limits.total !== undefined) l.push(`${money(m.limits.total, m.limits.currency)} in total`);
+    if (m.limits.max_operations !== undefined) l.push(`at most ${m.limits.max_operations} payment${m.limits.max_operations === 1 ? '' : 's'}`);
     parts.push(`Limits: ${l.join(', ')}.`);
   } else {
     parts.push('Limits: none.');

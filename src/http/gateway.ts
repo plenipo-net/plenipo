@@ -818,6 +818,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
     const allowed = decision;
     const release = async () => {
       await settleReservation(allowed.reservation, 'release');
+      await settleReservation(allowed.operation_reservation, 'release');
       await finishAttempt(allowed, 'not_executed');
     };
 
@@ -894,7 +895,10 @@ export function createGateway(opts: GatewayOptions): Gateway {
       } else outcome = 'pending';
       if (outcome !== 'pending') final = true;
       await finishAttempt(allowed, ATTEMPT_OUTCOME[outcome], outcome === 'commit' ? storedReplay(replay) : undefined);
-      if (outcome !== 'pending') await settleReservation(allowed.reservation, outcome);
+      if (outcome !== 'pending') {
+        await settleReservation(allowed.reservation, outcome);
+        await settleReservation(allowed.operation_reservation, outcome);
+      }
       if (opts.audit) {
         try {
           await opts.audit.recordSettlement({

@@ -24,7 +24,7 @@ verification rules are in [spec.md](spec.md), their reasons in [design.md](desig
 | T4 | Replay of a captured invocation | single-use nonce, 120 s freshness, `aud`, `chain_hash` | verifier, nonce store | refused under `strict` unless the service declares a single process |
 | T5 | Retry after a timeout pays twice | `idem` keys, `IDEMPOTENCY_UNRESOLVED` until reconciled, `ALREADY_EXECUTED` | verifier, idempotency store | agent without `idem`: `requireIdempotency` |
 | T6 | The same bill paid twice as a new intention (agent error, lost state, injected instruction) | duplicate records by root mandate, payee, amount and arguments: `DUPLICATE_SUSPECTED` | verifier, duplicate store | two payments that differ only in arguments the service does not bind; payments outside the window |
-| T7 | A burst of small payments under the per-operation limit | `limits.total` | verifier | no frequency or count limit in profile 0.2 (planned for 0.3) |
+| T7 | A burst of small payments under the per-operation limit | `limits.total`; `limits.max_operations` counts payments | verifier, ledger | a count over the mandate's life, not per day: short mandates for recurring payments |
 | T8 | A mandate too broad for payments (no payee list, no total, wildcard payees) | `strict`: `MANDATE_TOO_BROAD` | verifier | services without `strict` |
 | T9 | A payee name that reads as another (punycode homograph) | `strict` refuses `xn--` payees; wallets should show the Unicode form with a warning | verifier, wallet | services without `strict` |
 | T10 | A payee host that is not the account the money reaches | the relying party maps the host to an account in its own register | relying party | the mandate names hosts, not accounts; payee accounts and Verification of Payee are planned for profile 0.3 |
@@ -54,6 +54,6 @@ safeguards stopping the ones that pass. The sandbox scenario `duplicate-bill` ru
 ## Not yet covered
 
 - Payee accounts (IBAN and holder) in the mandate, checked with Verification of Payee.
-- Frequency and count limits (`limits.max_operations`, `limits.window`).
+- Limits per period (`limits.window`), beyond the count over the mandate's life.
 - Confirmation in the wallet above a threshold for a single payment.
 - An audit by an external security firm.

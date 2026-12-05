@@ -154,6 +154,7 @@ export interface MandateRequestInput {
   payees: string[];
   per_payment_eur: number;
   total_eur: number;
+  max_payments?: number;
   days: number;
   purpose: string;
   actions?: string[];
@@ -166,6 +167,7 @@ const ACTION_RE = /^[a-z0-9_-]+(\.[a-z0-9_-]+)*(\.\*)?$/;
 /** Plain-language reading of the deny codes the bank returns. */
 export const DENY_EXPLANATIONS: Record<string, string> = {
   LIMIT_PER_OPERATION: 'the amount is above the per-payment limit the person approved',
+  LIMIT_OPERATIONS: 'the payment would exceed the number of payments the mandate allows',
   LIMIT_TOTAL: 'this payment would take the spending under the mandate above its approved total',
   COUNTERPARTY_NOT_PERMITTED: 'the payee is not one of the payees the person approved',
   ACTION_NOT_PERMITTED: 'the mandate does not allow this kind of operation',
@@ -318,6 +320,9 @@ export class BridgeCore {
       if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0 || v > max) return { isError: true, text: `${k} must be a positive number up to ${max}` };
     }
     if (input.per_payment_eur > input.total_eur) return { isError: true, text: 'per_payment_eur cannot exceed total_eur' };
+    if (input.max_payments !== undefined && (!Number.isSafeInteger(input.max_payments) || input.max_payments < 1 || input.max_payments > 1000)) {
+      return { isError: true, text: 'max_payments must be a whole number from 1 to 1000' };
+    }
     if (typeof input.purpose !== 'string' || input.purpose.trim().length < 5) return { isError: true, text: 'purpose must say, in words the person will read, what the mandate is for' };
 
     if (this.config.demo && !this.demoCode) {
@@ -335,7 +340,12 @@ export class BridgeCore {
       agent_jwk: agent.publicJwk,
       actions,
       counterparties: payees,
-      limits: { currency: 'EUR', per_operation: euroToCents(input.per_payment_eur), total: euroToCents(input.total_eur) },
+      limits: {
+        currency: 'EUR',
+        per_operation: euroToCents(input.per_payment_eur),
+        total: euroToCents(input.total_eur),
+        ...(input.max_payments !== undefined ? { max_operations: input.max_payments } : {}),
+      },
       ttl_seconds: Math.round(input.days * 24 * 3600),
       purpose: input.purpose.trim().slice(0, 300),
       ...(input.emandate ? { transaction_data_type: 'emandate' } : {}),

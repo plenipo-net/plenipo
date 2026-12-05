@@ -140,6 +140,7 @@ export function scopeLine(m: Mandate): string {
     const l = m.limits;
     if (l.per_operation !== undefined) parts.push(`max ${formatEuro(l.per_operation)}/op`);
     if (l.total !== undefined) parts.push(`${formatEuro(l.total)} total`);
+    if (l.max_operations !== undefined) parts.push(`${l.max_operations} payments`);
   }
   return parts.join(' · ');
 }

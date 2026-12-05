@@ -328,6 +328,28 @@ export const SCENARIOS: Scenario[] = [
     },
   },
   {
+    id: 'payment-count',
+    title: 'The mandate allows two payments',
+    expected: 'The person approves at most 2 payments, 300 euro in total. Two bills are paid; a third, well within the amounts, is denied with LIMIT_OPERATIONS. A balance read is not a payment and still passes.',
+    async run(c) {
+      const m = await c.client.obtainMandate({
+        agentName: 'Bill assistant',
+        person: 'maria',
+        spec: {
+          actions: ['payments.transfer', 'account.read'],
+          counterparties: ['lumen-energia.example', 'acquaviva.example', 'telenord.example'],
+          limits: { currency: 'EUR', per_operation: 15000, total: 30000, max_operations: 2 },
+          ttlSeconds: 3600,
+          purpose: 'Pay two utility bills, 300 euro in total',
+        },
+      });
+      c.expect('pay Lumen 84.30', await c.client.callTool(m, 'transfer', { payee: 'lumen-energia.example', amount_cents: 8430, reference: 'Lumen 2026-09' }), 'ALLOW');
+      c.expect('pay AcquaViva 41.20', await c.client.callTool(m, 'transfer', { payee: 'acquaviva.example', amount_cents: 4120, reference: 'AcquaViva Q3 2026' }), 'ALLOW');
+      c.expect('pay TeleNord 29.90 (third payment)', await c.client.callTool(m, 'transfer', { payee: 'telenord.example', amount_cents: 2990, reference: 'TeleNord 2026-10' }), 'LIMIT_OPERATIONS');
+      c.expect('read the balance', await c.client.callTool(m, 'get_balance', {}), 'ALLOW');
+    },
+  },
+  {
     id: 'duplicate-bill',
     title: 'The agent pays the same bill twice',
     expected: 'The agent pays the AcquaViva bill, then, having lost track of it, pays it again as a new call with a new idempotency key. The bank refuses the second payment with DUPLICATE_SUSPECTED and the account is debited once; another bill to the same payee still goes through.',

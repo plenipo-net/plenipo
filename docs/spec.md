@@ -28,7 +28,7 @@ A mandate is a JSON object. It carries no personal data.
 | `agent.jwk` | yes | Public JWK of the agent the mandate is given to. It MUST NOT contain a private member (`d`). |
 | `actions` | yes | Non-empty array of action names (2.1). |
 | `counterparties` | no | Non-empty array of host patterns (2.2). Absent means any counterparty. |
-| `limits` | no | `{ currency, per_operation?, total? }`: an ISO 4217 code and at least one of the two amounts. |
+| `limits` | no | `{ currency, per_operation?, total?, max_operations? }`: an ISO 4217 code and at least one of the other three. `max_operations` is an integer from 1 to 1,000,000: the number of calls that move money allowed under this mandate and everything delegated from it. |
 | `nbf`, `exp` | yes | Validity window, `nbf < exp`. |
 | `delegation.max_depth` | no | Integer from 0 to 5: further hops allowed below this mandate. Absent means 0. |
 | `purpose` | no | Human-readable text shown to the person, at most 500 characters. |
@@ -96,7 +96,7 @@ delegation the verifier MUST check the signature with the parent `agent.jwk`, `p
 | --- | --- |
 | `actions` | every child action is covered by a parent action |
 | `counterparties` | if the parent restricts, the child restricts within it |
-| `limits` | every parent limit is present in the child, same currency, value not higher |
+| `limits` | every parent limit (`per_operation`, `total`, `max_operations`) is present in the child, same currency, value not higher |
 | `nbf`, `exp` | child window inside the parent window |
 | `delegation` | child `max_depth` at most parent `max_depth` minus 1 |
 
@@ -178,7 +178,9 @@ The verifier runs these checks in order and stops at the first failure:
    status list, and the status list of every mandate that has one.
 9. Idempotency (section 5.1), when the invocation carries `idem`. For every idempotency refusal the
    nonce is consumed first, so a copy of the retry cannot come back later and read the stored result.
-10. Spending: an atomic reservation against every total limit of the chain.
+10. Spending: an atomic reservation against every total limit of the chain, and, when the call moves money and
+    a mandate of the chain has `max_operations`, an atomic reservation of one operation against every count
+    (`LIMIT_OPERATIONS`). Both are settled with the outcome of the call.
 11. Replay: the nonce is consumed last, so a denied invocation does not use up its nonce. A failure in
     steps 10 and 11 frees the idempotency key claimed in step 9.
 
@@ -215,7 +217,7 @@ that failed (0 for the root):
 `DELEGATION_PARENT_MISMATCH`, `DELEGATION_NOT_ALLOWED`, `ATTENUATION_VIOLATION`, `NOT_YET_VALID`,
 `EXPIRED`, `REVOKED`, `INVOCATION_SIGNATURE_INVALID`, `INVOCATION_MANDATE_MISMATCH`, `INVOCATION_STALE`,
 `AUDIENCE_MISMATCH`, `REPLAY`, `ACTION_NOT_PERMITTED`, `COUNTERPARTY_NOT_PERMITTED`, `CURRENCY_MISMATCH`,
-`LIMIT_PER_OPERATION`, `LIMIT_TOTAL`, `DISPLAY_MISMATCH`, `ROOT_POLICY`, `ATTESTATION_UNTRUSTED`,
+`LIMIT_PER_OPERATION`, `LIMIT_TOTAL`, `LIMIT_OPERATIONS`, `DISPLAY_MISMATCH`, `ROOT_POLICY`, `ATTESTATION_UNTRUSTED`,
 `ATTESTATION_INVALID`, `ATTESTATION_REVOKED`, `ROLE_EXCEEDED`, `STATUS_UNAVAILABLE`, `STATUS_UNTRUSTED`,
 `IDEMPOTENCY_CONFLICT`, `IDEMPOTENCY_IN_PROGRESS`, `IDEMPOTENCY_UNRESOLVED`, `ALREADY_EXECUTED`,
 `IDEMPOTENCY_REQUIRED`, `DUPLICATE_SUSPECTED`, `MANDATE_TOO_BROAD`, `INTERNAL`.
@@ -313,6 +315,10 @@ member `idem` and the idempotency rules (section 5.1, step 9 of section 6) are n
 section 6 describes the maximum age of status lists. Mandates, roots and delegations are unchanged
 (`v` stays `0.1`). A verifier of profile 0.1 ignores `idem`, which is why agents send it only to relying
 parties that keep idempotency keys.
+
+Draft of profile 0.3 (library 0.10.0): the mandate member `limits.max_operations` and the deny code
+`LIMIT_OPERATIONS`. A verifier of profile 0.2 refuses a mandate that carries the member (section 2: unknown
+members are refused), so a count the person approved is never ignored.
 
 Later additions within profile 0.2 (library 0.9.0): the payment safeguards of section 6.1 and their deny codes
 `IDEMPOTENCY_REQUIRED`, `DUPLICATE_SUSPECTED` and `MANDATE_TOO_BROAD`. They are relying party policy: what

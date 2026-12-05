@@ -171,8 +171,10 @@ export function guardTool<Args>(handler: Handler<Args>, opts: GuardOptions<Args>
   };
   /** Before the handler runs, the action certainly has not happened: give back the reservation and the key. */
   const abandon = async (decision: Decision) => {
-    const reservation = decision.decision === 'ALLOW' ? decision.reservation : undefined;
-    if (reservation && ledger) await ledger.release(reservation);
+    if (decision.decision === 'ALLOW' && ledger) {
+      if (decision.reservation) await ledger.release(decision.reservation);
+      if (decision.operation_reservation) await ledger.release(decision.operation_reservation);
+    }
     await finish(decision, 'not_executed');
   };
   return async (args, extra) => {
@@ -224,9 +226,10 @@ export function guardTool<Args>(handler: Handler<Args>, opts: GuardOptions<Args>
     }
     const { result, outcome } = takeOutcome(raw);
     await finish(decision, ATTEMPT_OUTCOME[outcome], outcome === 'executed' ? storedResult(result, maxReplay) : undefined);
-    if (reservation && ledger) {
-      if (outcome === 'executed') await ledger.commit(reservation);
-      else if (outcome === 'not-executed') await ledger.release(reservation);
+    for (const r of [reservation, decision.operation_reservation]) {
+      if (!r || !ledger) continue;
+      if (outcome === 'executed') await ledger.commit(r);
+      else if (outcome === 'not-executed') await ledger.release(r);
     }
     return result;
   };

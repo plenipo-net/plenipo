@@ -21,6 +21,11 @@ export interface Limits {
   per_operation?: number;
   /** Maximum sum under this mandate and everything delegated from it, in ISO 4217 minor units. */
   total?: number;
+  /**
+   * Maximum number of calls that move money under this mandate and everything delegated from it, whatever
+   * their amounts. Added in profile 0.3: a verifier of profile 0.2 refuses a mandate that carries it.
+   */
+  max_operations?: number;
 }
 
 export interface Mandate {
@@ -151,6 +156,8 @@ export type DenyCode =
   | 'CURRENCY_MISMATCH'
   | 'LIMIT_PER_OPERATION'
   | 'LIMIT_TOTAL'
+  /** The call would exceed the number of payments a mandate in the chain allows (`limits.max_operations`). */
+  | 'LIMIT_OPERATIONS'
   | 'DISPLAY_MISMATCH'
   | 'ROOT_POLICY'
   | 'ATTESTATION_UNTRUSTED'
@@ -212,6 +219,12 @@ export type Decision =
        * after performing the action, or release it if the action does not happen.
        */
       reservation?: string;
+      /**
+       * Present when a mandate in the chain counts payments (`limits.max_operations`): the reservation of one
+       * operation on the ledger, settled exactly like `reservation` (commit after the action ran, release when
+       * it certainly did not).
+       */
+      operation_reservation?: string;
       /**
        * Present when the invocation carries an idempotency key: the attempt that now holds it. The caller
        * must end it on the idempotency store with the outcome of the action (`finish`), as it settles the

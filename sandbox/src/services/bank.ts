@@ -489,9 +489,10 @@ export async function startBank(opts: BankOptions): Promise<BankService> {
         .finish(attempt.key, attempt.attempt, result.isError ? 'not_executed' : 'executed', result.isError ? undefined : JSON.stringify(body))
         .catch(() => undefined);
     }
-    if (d.reservation) {
-      if (result.isError) await stores.ledger.release(d.reservation);
-      else await stores.ledger.commit(d.reservation);
+    for (const r of [d.reservation, d.operation_reservation]) {
+      if (!r) continue;
+      if (result.isError) await stores.ledger.release(r);
+      else await stores.ledger.commit(r);
     }
     events.append('ledger', { tool, outcome: result.isError ? 'not_executed' : 'executed', reservation: Boolean(d.reservation), usage: await usage(d.mandates, 'EUR') });
     sendJson(res, result.isError ? 422 : 200, body);

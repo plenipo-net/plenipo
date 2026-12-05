@@ -178,6 +178,12 @@ export interface StrictOptions {
   singleInstance?: boolean;
 }
 
+/**
+ * The ledger unit in which `limits.max_operations` counts payments: ISO 4217 `XXX`, "no currency", so it never
+ * meets a spending total, which is kept per currency.
+ */
+export const OPERATIONS_UNIT = 'XXX';
+
 /** Default bound on the age of a status list for money calls under `strict`, in seconds. */
 export const DEFAULT_STRICT_STATUS_AGE_SECONDS = 30;
 
@@ -558,6 +564,9 @@ export async function verifyAuthorization(
       }
     }
     if (needsLedger && !opts.ledger) throw new Deny('CONFIGURATION', 'the chain has a total limit and no ledger is configured');
+    // Payments counted by `limits.max_operations`: calls that move money, whatever their amount.
+    const countsOperations = !noMoney && mandates.some((m) => m.limits?.max_operations !== undefined);
+    if (countsOperations && !opts.ledger) throw new Deny('CONFIGURATION', 'the chain counts payments and no ledger is configured');
 
     // 6a. Payment safeguards. A call moves money unless the relying party declared it does not; without a
     //     declaration, when the invocation states an amount.
@@ -672,6 +681,7 @@ export async function verifyAuthorization(
 
     // Until ALLOW is returned nothing has run: every failure below gives the reservation and the key back.
     let reservation: string | undefined;
+    let operationReservation: string | undefined;
     let dup: { key: string; attempt: string } | undefined;
     try {
       // 7b. Duplicates: the same payment under the same approval, whatever the agent, nonce or idempotency key.
@@ -689,6 +699,18 @@ export async function verifyAuthorization(
         if (idem) await opts.idempotency!.attach(idem.key, idem.attempt, r);
         if (dup) await opts.duplicates!.attach(dup.key, dup.attempt, r);
       }
+      // 8b. One operation reserved against every count limit in the chain, in a unit of its own.
+      if (countsOperations && opts.ledger) {
+        const entries = mandates.map((m) => ({ key: `${mandateHash(m)}#operations`, total: m.limits?.max_operations }));
+        const r = await opts.ledger.reserve(entries, { value: 1, currency: OPERATIONS_UNIT });
+        if (r === null) throw new Deny('LIMIT_OPERATIONS', 'the call would exceed the number of payments a mandate in the chain allows');
+        operationReservation = r;
+        // Reconciliation of an unknown outcome follows the money reservation; with none, this one.
+        if (!reservation) {
+          if (idem) await opts.idempotency!.attach(idem.key, idem.attempt, r);
+          if (dup) await opts.duplicates!.attach(dup.key, dup.attempt, r);
+        }
+      }
       // 9. Replay. Checked last, so a denied invocation does not burn its nonce.
       if (!nonceConsumed) await consumeNonce();
     } catch (e) {
@@ -697,6 +719,7 @@ export async function verifyAuthorization(
       const ledger = opts.ledger;
       const store = opts.idempotency;
       if (reservation && ledger) await Promise.resolve().then(() => ledger.release(reservation!)).catch(() => undefined);
+      if (operationReservation && ledger) await Promise.resolve().then(() => ledger.release(operationReservation!)).catch(() => undefined);
       if (idem && store) await store.finish(idem.key, idem.attempt, 'not_executed').catch(() => undefined);
       if (dup && opts.duplicates) await opts.duplicates.finish(dup.key, dup.attempt, 'not_executed').catch(() => undefined);
       throw e;
@@ -713,6 +736,7 @@ export async function verifyAuthorization(
       mandates,
       invocation: inv,
       ...(reservation ? { reservation } : {}),
+      ...(operationReservation ? { operation_reservation: operationReservation } : {}),
       ...(idem ? { idempotency: idem } : {}),
       ...(dup ? { duplicate: dup } : {}),
       // Never throws: the reservation above must not be left behind by an identifier for policy engines.

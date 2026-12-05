@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+Profile 0.3 draft (#89)
+- `limits.max_operations`: the number of payments (calls that move money) a mandate allows, whatever their
+  amounts, counted on every mandate of the chain with an atomic ledger reservation in the unit `XXX`
+  (`OPERATIONS_UNIT`) and refused beyond with `LIMIT_OPERATIONS` (403). Delegations keep it or lower it. The
+  decision carries `operation_reservation`, settled like `reservation`; the MCP guard and the HTTP gateway do
+  it. A verifier of profile 0.2 refuses a mandate that carries it.
+- Sandbox: the wallet and the platform show the count, `request_mandate` takes `max_payments`, scenario
+  `payment-count`.
+
 Verification
 - `strict` refuses in-memory stores (nonces, ledger, idempotency, duplicates, revocation) with
   `CONFIGURATION`, unless `StrictOptions.singleInstance` says the service is one process. With them a

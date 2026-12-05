@@ -88,7 +88,7 @@ npm run example:gateway    # a bank's HTTP API behind the Plenipo gateway
 cd sandbox && docker compose up --build   # a bank, a wallet, an agent platform and a live dashboard
 ```
 
-The [sandbox](sandbox/README.md) also runs with Node, has 22 scripted scenarios and an MCP bridge
+The [sandbox](sandbox/README.md) also runs with Node, has 23 scripted scenarios and an MCP bridge
 that lets Claude Desktop or Claude Code act as the agent. More in [examples/](examples/README.md).
 
 The demo prints:
