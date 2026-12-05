@@ -30,6 +30,8 @@ export {
   actionCovers,
   hostCovers,
   attenuationViolations,
+  normalizeIban,
+  MAX_ACCOUNTS,
   validateMandate,
   allowsDelegation,
   DEFAULT_MAX_LIFETIME,

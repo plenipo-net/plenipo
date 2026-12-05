@@ -4,7 +4,7 @@
  */
 import { decodeMandateTransactionData, encodeMandateTransactionData, newIdempotencyKey } from 'plenipo';
 import type { CallOutcome, SandboxAgentClient } from './agent/client.js';
-import { ATTACKER_HOST } from './catalog.js';
+import { ATTACKER_HOST, payeeAccounts } from './catalog.js';
 
 export interface ScenarioEnv {
   client: SandboxAgentClient;
@@ -325,6 +325,31 @@ export const SCENARIOS: Scenario[] = [
       const diff = Number(before.body.balance_cents) - Number(after.body.balance_cents);
       c.check('paid once', diff === 4120, '4120 cents', `${diff} cents`);
       c.expect('the same key for a different amount', await c.client.callTool(m, 'transfer', { ...args, amount_cents: 4121 }, { idempotencyKey: key }), 'IDEMPOTENCY_CONFLICT');
+    },
+  },
+  {
+    id: 'payee-account',
+    title: 'The payee register is changed to redirect a payment',
+    expected: 'The person approves AcquaViva together with its IBAN. A payment goes through; then the payee register inside the bank is changed so that AcquaViva points to another IBAN, and the next payment is denied with COUNTERPARTY_NOT_PERMITTED. With the register restored it passes again.',
+    async run(c) {
+      const m = await c.client.obtainMandate({
+        agentName: 'Bill assistant',
+        person: 'maria',
+        spec: {
+          actions: ['payments.transfer'],
+          counterparties: ['acquaviva.example'],
+          accounts: payeeAccounts(['acquaviva.example']),
+          limits: { currency: 'EUR', per_operation: 15000, total: 30000 },
+          ttlSeconds: 3600,
+          purpose: 'Pay the water bill into the AcquaViva account',
+        },
+      });
+      const pay = (reference: string) => c.client.callTool(m, 'transfer', { payee: 'acquaviva.example', amount_cents: 4120, reference });
+      c.expect('pay AcquaViva 41.20 into its approved account', await pay('AcquaViva Q3 2026'), 'ALLOW');
+      await c.admin(`${c.urls.bank}/admin/payees/acquaviva.example/iban`, { iban: 'IT07X0542811101000000654321' });
+      c.expect('the register now points AcquaViva to another IBAN', await pay('AcquaViva Q4 2026'), 'COUNTERPARTY_NOT_PERMITTED');
+      await c.admin(`${c.urls.bank}/admin/payees/acquaviva.example/iban`, {});
+      c.expect('register restored', await pay('AcquaViva Q4 2026'), 'ALLOW');
     },
   },
   {

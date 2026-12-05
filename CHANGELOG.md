@@ -2,7 +2,16 @@
 
 ## Unreleased
 
-Profile 0.3 draft (#89)
+Profile 0.3 draft (#88, #89)
+- `accounts`: the payee accounts a mandate allows, each an IBAN with its holder's name, shown in the wallet
+  and in the TS12 description. On a call that moves money the relying party states the account it credits
+  (`expected.account`, `guardTool({ account })`, `GatewayRoute.account`), and the verifier refuses any account
+  not listed on every mandate that lists accounts (`COUNTERPARTY_NOT_PERMITTED`). The decision carries the
+  approved entry as `payee_account`, for Verification of Payee. Delegations keep a subset with the same holder
+  names. `normalizeIban` checks the ISO 13616 digits.
+- Sandbox: the platform takes `accounts` or `payee_accounts: true`, the wallet shows the accounts, the bank
+  checks the IBAN of its register, `request_mandate` takes `payee_accounts`, and scenario `payee-account`
+  changes the register to redirect a payment (24 scenarios). The register IBANs now carry valid check digits.
 - `limits.max_operations`: the number of payments (calls that move money) a mandate allows, whatever their
   amounts, counted on every mandate of the chain with an atomic ledger reservation in the unit `XXX`
   (`OPERATIONS_UNIT`) and refused beyond with `LIMIT_OPERATIONS` (403). Delegations keep it or lower it. The

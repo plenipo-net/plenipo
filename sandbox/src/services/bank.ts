@@ -108,6 +108,8 @@ type ToolResult = {
 };
 
 const PAYEE_IDS = new Set(PAYEES.map((p) => p.id));
+/** The IBAN the bank pays for each payee: its register, which an attacker inside the bank could change. */
+const REGISTER = new Map(PAYEES.map((p) => [p.id, p.iban]));
 
 function ok(data: Record<string, unknown>, text: string): ToolResult {
   return { content: [{ type: 'text', text }], structuredContent: data };
@@ -134,6 +136,7 @@ export async function startBank(opts: BankOptions): Promise<BankService> {
   const clock = { offset: 0 };
 
   const accounts = new Map<string, Account>();
+  const register = new Map(REGISTER);
   PERSONS.forEach((p, i) => {
     accounts.set(p.id, {
       person: p,
@@ -337,11 +340,18 @@ export async function startBank(opts: BankOptions): Promise<BankService> {
     block_card: { action: 'card.block', audience: audiences.mcp, counterparty: null, amount: null },
   };
 
+  function registerIbanOf(payee: string | null | undefined): string | undefined {
+    return typeof payee === 'string' ? register.get(payee) : undefined;
+  }
+
   /** The guard's extractors for a binding: a function reading the argument, or null when the tool has none. */
   function extractors(binding: ToolBinding) {
     return {
       counterparty: binding.counterparty ? (a: unknown) => bindCall(binding, a as Record<string, unknown>).counterparty ?? undefined : null,
       amount: binding.amount ? (a: unknown) => bindCall(binding, a as Record<string, unknown>).amount ?? undefined : null,
+      // The account this bank would credit: checked against the accounts the person approved, when the mandate
+      // lists them, so a changed register entry cannot redirect the money.
+      ...(binding.counterparty ? { account: (a: unknown) => registerIbanOf(bindCall(binding, a as Record<string, unknown>).counterparty) } : {}),
     };
   }
 
@@ -457,7 +467,7 @@ export async function startBank(opts: BankOptions): Promise<BankService> {
     const d = await verifyAuthorization(chain, invocation, {
       ...verifyOptions(audiences.rest),
       now: now(),
-      expected: { action: call.action, counterparty: call.counterparty, amount: call.amount, args },
+      expected: { action: call.action, counterparty: call.counterparty, amount: call.amount, args, account: registerIbanOf(call.counterparty) ?? null },
     });
     recordDecision('rest', tool, d, call, invocation);
     if (d.decision === 'DENY') {
@@ -516,6 +526,16 @@ export async function startBank(opts: BankOptions): Promise<BankService> {
   router.get('/events', (req, res) => sendJson(res, 200, eventsHandler(events)(req)));
   router.get('/api/accounts', (_req, res) => sendJson(res, 200, shownAccounts().map(accountView)));
   router.get('/admin/clock', (_req, res) => sendJson(res, 200, { offset_seconds: clock.offset, now: nowSeconds() + clock.offset }));
+  // Simulates a compromised payee register: the next payments to this payee go to another IBAN.
+  router.post('/admin/payees/:id/iban', async (req, res) => {
+    checkAdmin(req, opts.adminToken);
+    const body = await readFields(req);
+    if (!PAYEE_IDS.has(req.params.id)) throw new HttpError(404, 'unknown payee');
+    const iban = body.iban === null || body.iban === undefined ? PAYEES.find((p) => p.id === req.params.id)!.iban : String(body.iban);
+    register.set(req.params.id, iban);
+    events.append('note', { text: `The register now pays ${req.params.id} into ${iban}` });
+    sendJson(res, 200, { payee: req.params.id, iban });
+  });
   router.post('/admin/clock', async (req, res) => {
     checkAdmin(req, opts.adminToken);
     const body = await readFields(req);

@@ -90,6 +90,11 @@ export interface GatewayRoute {
   /** Reads the amount from the request, or `null` when the route moves no money. Same rules as `counterparty`. */
   amount: Extractor<Amount> | null;
   /**
+   * Reads the account (IBAN) the request pays, as the API will execute it. Needed for mandates that list payee
+   * accounts: without it, or when it returns undefined, such a payment is refused.
+   */
+  account?: Extractor<string>;
+  /**
    * The arguments the invocation `args_hash` must cover. Default: `{ method, path, query, media_type, body }`
    * with the body parsed as JSON (see docs/integration.md). `null` disables argument binding: only do that
    * when the action, counterparty and amount fully determine the operation.
@@ -259,6 +264,7 @@ function compileRoute(route: GatewayRoute): CompiledRoute {
     }
   }
   if (route.args !== undefined && route.args !== null && typeof route.args !== 'function') throw new Error('route args must be a function or null');
+  if (route.account !== undefined && typeof route.account !== 'function') throw new Error('route account must be a function');
   const age = route.maxStatusAgeSeconds;
   if (age !== undefined && (typeof age !== 'number' || !Number.isFinite(age) || age < 0)) throw new Error('route maxStatusAgeSeconds must be a non-negative number');
   const raw = route.path.length > 1 && route.path.endsWith('/') ? route.path.slice(0, -1) : route.path;
@@ -502,6 +508,10 @@ async function deriveExpected(route: GatewayRoute, ctx: RouteContext): Promise<N
       const a = await route.amount(ctx);
       if (!validExpectedAmount(a)) throw new Unmapped('the route could not read a valid amount');
       expected.amount = { value: a.value, currency: a.currency };
+    }
+    if (route.account) {
+      const acct = await route.account(ctx);
+      if (typeof acct === 'string') expected.account = acct;
     }
     if (route.args !== null) {
       const args = await (route.args ?? defaultRequestArgs)(ctx);

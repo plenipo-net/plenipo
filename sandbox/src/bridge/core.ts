@@ -155,6 +155,7 @@ export interface MandateRequestInput {
   per_payment_eur: number;
   total_eur: number;
   max_payments?: number;
+  payee_accounts?: boolean;
   days: number;
   purpose: string;
   actions?: string[];
@@ -348,6 +349,7 @@ export class BridgeCore {
       },
       ttl_seconds: Math.round(input.days * 24 * 3600),
       purpose: input.purpose.trim().slice(0, 300),
+      ...(input.payee_accounts === true ? { payee_accounts: true } : {}),
       ...(input.emandate ? { transaction_data_type: 'emandate' } : {}),
     });
     state.pending = {

@@ -192,6 +192,7 @@ export function describeMandate(m: Mandate): string {
   }
   parts.push(`Mandate for an AI agent. Actions: ${m.actions.join(', ')}.`);
   parts.push(`Counterparties: ${m.counterparties ? m.counterparties.join(', ') : 'any'}.`);
+  if (m.accounts) parts.push(`Payee accounts: ${m.accounts.map((a) => `${a.iban} (${a.name})`).join(', ')}.`);
   if (m.limits) {
     const l: string[] = [];
     if (m.limits.per_operation !== undefined) l.push(`${money(m.limits.per_operation, m.limits.currency)} per operation`);

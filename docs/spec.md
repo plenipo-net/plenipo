@@ -19,7 +19,8 @@ The key words MUST, MUST NOT, SHOULD and MAY are to be interpreted as described 
 
 ## 2. Mandate
 
-A mandate is a JSON object. It carries no personal data.
+A mandate is a JSON object. It carries no personal data of the person who grants it; payee accounts
+(section 2.3) name the accounts of the payees, which the person sees and approves.
 
 | Member | Required | Rule |
 | --- | --- | --- |
@@ -28,6 +29,7 @@ A mandate is a JSON object. It carries no personal data.
 | `agent.jwk` | yes | Public JWK of the agent the mandate is given to. It MUST NOT contain a private member (`d`). |
 | `actions` | yes | Non-empty array of action names (2.1). |
 | `counterparties` | no | Non-empty array of host patterns (2.2). Absent means any counterparty. |
+| `accounts` | no | Non-empty array of at most 20 payee accounts (2.3). Absent means any account. |
 | `limits` | no | `{ currency, per_operation?, total?, max_operations? }`: an ISO 4217 code and at least one of the other three. `max_operations` is an integer from 1 to 1,000,000: the number of calls that move money allowed under this mandate and everything delegated from it. |
 | `nbf`, `exp` | yes | Validity window, `nbf < exp`. |
 | `delegation.max_depth` | no | Integer from 0 to 5: further hops allowed below this mandate. Absent means 0. |
@@ -48,6 +50,18 @@ MUST be concrete: no wildcard.
 A counterparty is a DNS host name. In a mandate, patterns are compared without regard to case, and
 `*.example.com` covers `example.com` and any host below it. In an invocation a counterparty MUST be a
 concrete lowercase host name of at most 253 characters.
+
+### 2.3 Accounts
+
+A payee account is `{ "iban": <IBAN>, "name": <holder> }`: an IBAN in its electronic form (uppercase, no
+spaces, a valid ISO 13616 check) and the name of its holder, 1 to 140 characters with no control or format
+characters. An IBAN appears once in a mandate. The wallet shows both.
+
+The agent names a payee host; the relying party knows the account it will credit. On a call that moves money,
+when a mandate of the chain lists accounts, the relying party states that account to the verifier, which
+refuses the call (`COUNTERPARTY_NOT_PERMITTED`) unless it is listed on every mandate that lists accounts, or
+when the relying party states none. The holder name is what the person approved: a relying party checks it
+with Verification of Payee before it executes the payment.
 
 ## 3. Root authorisation
 
@@ -96,6 +110,7 @@ delegation the verifier MUST check the signature with the parent `agent.jwk`, `p
 | --- | --- |
 | `actions` | every child action is covered by a parent action |
 | `counterparties` | if the parent restricts, the child restricts within it |
+| `accounts` | if the parent lists accounts, the child lists some of them, each with the same holder name |
 | `limits` | every parent limit (`per_operation`, `total`, `max_operations`) is present in the child, same currency, value not higher |
 | `nbf`, `exp` | child window inside the parent window |
 | `delegation` | child `max_depth` at most parent `max_depth` minus 1 |
@@ -173,7 +188,8 @@ The verifier runs these checks in order and stops at the first failure:
 5. Local revocation: no mandate is revoked in the verifier's own registry.
 6. Invocation: signature by the leaf `agent.jwk`, strict shape, `mandate`, `chain_hash`, `aud`, freshness
    (120 seconds by default), and equality with what the relying party is about to do when it states it.
-7. Scope on every mandate of the chain: action, counterparty, currency, per-operation limit.
+7. Scope on every mandate of the chain: action, counterparty, payee account (2.3), currency, per-operation
+   limit.
 8. Checks that need the network: revocation of the PID provider certificate when configured, the PID
    status list, and the status list of every mandate that has one.
 9. Idempotency (section 5.1), when the invocation carries `idem`. For every idempotency refusal the
@@ -316,9 +332,9 @@ section 6 describes the maximum age of status lists. Mandates, roots and delegat
 (`v` stays `0.1`). A verifier of profile 0.1 ignores `idem`, which is why agents send it only to relying
 parties that keep idempotency keys.
 
-Draft of profile 0.3 (library 0.10.0): the mandate member `limits.max_operations` and the deny code
-`LIMIT_OPERATIONS`. A verifier of profile 0.2 refuses a mandate that carries the member (section 2: unknown
-members are refused), so a count the person approved is never ignored.
+Draft of profile 0.3 (library 0.10.0): the mandate members `accounts` (section 2.3) and
+`limits.max_operations`, and the deny code `LIMIT_OPERATIONS`. A verifier of profile 0.2 refuses a mandate that carries either member (section 2: unknown
+members are refused), so an account or a count the person approved is never ignored.
 
 Later additions within profile 0.2 (library 0.9.0): the payment safeguards of section 6.1 and their deny codes
 `IDEMPOTENCY_REQUIRED`, `DUPLICATE_SUSPECTED` and `MANDATE_TOO_BROAD`. They are relying party policy: what

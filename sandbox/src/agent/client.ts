@@ -98,6 +98,7 @@ export class SandboxAgentClient {
           agent_name: input.agentName,
           actions: input.spec!.actions,
           counterparties: input.spec!.counterparties,
+          ...(input.spec!.accounts ? { accounts: input.spec!.accounts } : {}),
           limits: input.spec!.limits,
           ttl_seconds: input.ttlSeconds ?? input.spec!.ttlSeconds,
           max_depth: input.spec!.maxDepth,

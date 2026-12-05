@@ -36,6 +36,11 @@ export interface Mandate {
   actions: string[];
   /** Host names; `*.example.com` covers sub-domains and example.com. Absent means any. */
   counterparties?: string[];
+  /**
+   * Accounts the money may reach, each an IBAN with its holder's name as the person approved them. Absent means
+   * any account. Added in profile 0.3: a verifier of profile 0.2 refuses a mandate that carries it.
+   */
+  accounts?: PayeeAccount[];
   limits?: Limits;
   nbf: number;
   exp: number;
@@ -48,6 +53,12 @@ export interface Mandate {
    * the root must then carry a representation attestation for this EUID (see docs/root.md).
    */
   principal?: LegalPrincipal;
+}
+
+/** A payee account in a mandate: an IBAN (uppercase, no spaces) and the name of its holder. */
+export interface PayeeAccount {
+  iban: string;
+  name: string;
 }
 
 /** The legal person a root mandate is given for, as approved by its representative. */
@@ -225,6 +236,12 @@ export type Decision =
        * it certainly did not).
        */
       operation_reservation?: string;
+      /**
+       * Present when a mandate of the chain lists `accounts` and the call moves money: the approved entry of the
+       * account the service declared it pays (`expected.account`), from the deepest mandate that lists accounts.
+       * Its `name` is what the person approved; a service checks it with Verification of Payee.
+       */
+      payee_account?: PayeeAccount;
       /**
        * Present when the invocation carries an idempotency key: the attempt that now holds it. The caller
        * must end it on the idempotency store with the outcome of the action (`finish`), as it settles the

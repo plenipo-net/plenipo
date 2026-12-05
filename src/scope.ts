@@ -9,6 +9,28 @@ const HOST_RE = /^(\*\.)?([a-z0-9-]+\.)*[a-z0-9-]+$/;
 /** A concrete, lowercase host name: letters, digits and hyphens in dot-separated labels, no wildcard. */
 const CONCRETE_HOST_RE = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 const CURRENCY_RE = /^[A-Z]{3}$/;
+const IBAN_RE = /^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/;
+/** Most payee accounts a mandate may list. */
+export const MAX_ACCOUNTS = 20;
+/** Longest holder name of a payee account, in UTF-16 code units. */
+export const MAX_ACCOUNT_NAME_LENGTH = 140;
+
+/**
+ * An IBAN in its electronic form: uppercase, without spaces. Returns undefined for a string that is not a
+ * well-formed IBAN with a valid ISO 13616 check (mod 97).
+ */
+export function normalizeIban(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.length > 64) return undefined;
+  const iban = value.replace(/ /g, '').toUpperCase();
+  if (!IBAN_RE.test(iban)) return undefined;
+  const moved = iban.slice(4) + iban.slice(0, 4);
+  let rest = 0;
+  for (const ch of moved) {
+    const digits = ch >= 'A' ? String(ch.charCodeAt(0) - 55) : ch;
+    for (const d of digits) rest = (rest * 10 + Number(d)) % 97;
+  }
+  return rest === 1 ? iban : undefined;
+}
 /** Upper bound on delegation depth, to keep chains short and verification cheap. */
 export const MAX_DEPTH = 5;
 /** Largest `limits.max_operations` accepted. */
@@ -79,6 +101,7 @@ export function validateMandate(m: unknown, policy: PolicyOptions = {}): string[
     if (!Array.isArray(x.counterparties) || x.counterparties.length === 0) errors.push('counterparties must be a non-empty array when present');
     else for (const c of x.counterparties) if (typeof c !== 'string' || !HOST_RE.test(c.toLowerCase())) errors.push(`invalid counterparty ${String(c)}`);
   }
+  if (x.accounts !== undefined) errors.push(...validateAccounts(x.accounts));
   if (x.limits !== undefined) errors.push(...validateLimits(x.limits));
   if (!Number.isInteger(x.nbf)) errors.push('nbf missing');
   if (!Number.isInteger(x.exp)) errors.push('exp missing');
@@ -151,6 +174,28 @@ export function validateInvocationPayload(p: unknown): string[] {
 /** Members an invocation may carry. */
 const INVOCATION_MEMBERS: ReadonlySet<string> = new Set(['mandate', 'action', 'counterparty', 'amount', 'aud', 'nonce', 'iat', 'args_hash', 'chain_hash', 'idem']);
 
+function validateAccounts(accounts: unknown): string[] {
+  if (!Array.isArray(accounts) || accounts.length === 0 || accounts.length > MAX_ACCOUNTS) {
+    return [`accounts must be a non-empty array of at most ${MAX_ACCOUNTS} entries when present`];
+  }
+  const e: string[] = [];
+  const seen = new Set<string>();
+  accounts.forEach((a, i) => {
+    if (typeof a !== 'object' || a === null) return void e.push(`accounts[${i}] is not an object`);
+    const { iban, name } = a as Record<string, unknown>;
+    // Exactly the electronic form: the wallet shows these bytes and the verifier compares them.
+    if (typeof iban !== 'string' || normalizeIban(iban) !== iban) e.push(`accounts[${i}].iban must be a valid IBAN, uppercase and without spaces`);
+    else if (seen.has(iban)) e.push(`accounts[${i}].iban is listed twice`);
+    else seen.add(iban);
+    if (typeof name !== 'string' || name.length === 0 || name.length > MAX_ACCOUNT_NAME_LENGTH) {
+      e.push(`accounts[${i}].name must be 1 to ${MAX_ACCOUNT_NAME_LENGTH} characters`);
+    } else if (/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(name) || /^\s|\s$|\s\s/u.test(name)) {
+      e.push(`accounts[${i}].name must not contain control or format characters or stray spaces`);
+    }
+  });
+  return e;
+}
+
 function validateLimits(l: Limits): string[] {
   const e: string[] = [];
   if (typeof l !== 'object' || l === null) return ['limits is not an object'];
@@ -184,6 +229,14 @@ export function attenuationViolations(parent: Mandate, child: Mandate): string[]
     if (!child.counterparties) v.push('parent restricts counterparties but child does not');
     else for (const c of child.counterparties) {
       if (!parent.counterparties.some((p) => hostCovers(p, c))) v.push(`counterparty ${c} is not covered by the parent`);
+    }
+  }
+  if (parent.accounts) {
+    if (!child.accounts) v.push('parent restricts accounts but child does not');
+    else for (const a of child.accounts) {
+      const p = parent.accounts.find((x) => x.iban === a.iban);
+      if (!p) v.push(`account ${a.iban} is not covered by the parent`);
+      else if (p.name !== a.name) v.push(`account ${a.iban} names another holder than the parent`);
     }
   }
   if (parent.limits) {
@@ -220,7 +273,8 @@ export function allowsDelegation(parent: Mandate): boolean {
  * `counterparty`), and a verifier that skipped it would enforce a wider mandate than the one approved.
  */
 const MANDATE_MEMBERS: Record<string, readonly string[]> = {
-  mandate: ['v', 'id', 'agent', 'actions', 'counterparties', 'limits', 'nbf', 'exp', 'delegation', 'purpose', 'status', 'principal'],
+  mandate: ['v', 'id', 'agent', 'actions', 'counterparties', 'accounts', 'limits', 'nbf', 'exp', 'delegation', 'purpose', 'status', 'principal'],
+  account: ['iban', 'name'],
   agent: ['jwk'],
   limits: ['currency', 'per_operation', 'total', 'max_operations'],
   delegation: ['max_depth'],
@@ -243,6 +297,7 @@ function unknownMembers(x: Record<string, unknown>): string[] {
   check(x.limits, 'limits', 'limits.');
   check(x.delegation, 'delegation', 'delegation.');
   check(x.status, 'status', 'status.');
+  if (Array.isArray(x.accounts)) x.accounts.forEach((a, i) => check(a, 'account', `accounts[${i}].`));
   if (typeof x.status === 'object' && x.status !== null) {
     check((x.status as Record<string, unknown>).status_list, 'status_list', 'status.status_list.');
   }

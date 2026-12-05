@@ -2,7 +2,8 @@
  * Red team of the payment moment: wrong payee, wrong amount, paying twice, and what sits around them.
  * Every test records what the verifier does with its defaults. [OK] = the attack is stopped. [GAP] = it goes
  * through with the defaults; the options that stop it (`strict`, `requireIdempotency`, `duplicates`,
- * `productionConfigProblems`) are tested in payment-safeguards.test.ts. A [GAP] that starts failing here means a
+ * `productionConfigProblems`) are tested in payment-safeguards.test.ts, and the profile 0.3 members that close
+ * D3 and R4 (`limits.max_operations`, `accounts`) in operations-limit.test.ts and payee-accounts.test.ts. A [GAP] that starts failing here means a
  * default changed: move the case to [OK] on purpose, never by accident.
  */
 import { describe, expect, it, beforeAll } from 'vitest';

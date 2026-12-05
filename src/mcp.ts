@@ -40,6 +40,12 @@ export interface GuardOptions<Args> extends Omit<VerifyOptions, 'expected' | 'no
   /** Reads the amount from the tool arguments, or `null` when the tool moves no money. Same rules as `counterparty`. */
   amount: ((args: Args) => Amount | undefined) | null;
   /**
+   * The account (IBAN) this call pays, as the service will execute it. Needed for mandates that list payee
+   * accounts: without it, or when it returns undefined, such a payment is refused. A call that moves no money
+   * does not need it.
+   */
+  account?: (args: Args) => string | undefined;
+  /**
    * Called with every decision, for audit logs. If it throws, the call is refused and any reservation is
    * released: an action whose authorization could not be recorded does not run.
    */
@@ -100,7 +106,7 @@ function validAmount(a: unknown): a is Amount {
 class Unmapped extends Error {}
 
 /** What the call really does, read from its arguments. Throws Unmapped when it cannot be read. */
-function deriveExpected<Args>(opts: Pick<GuardOptions<Args>, 'action' | 'counterparty' | 'amount'>, args: Args): NonNullable<VerifyOptions['expected']> {
+function deriveExpected<Args>(opts: Pick<GuardOptions<Args>, 'action' | 'counterparty' | 'amount' | 'account'>, args: Args): NonNullable<VerifyOptions['expected']> {
   const expected: NonNullable<VerifyOptions['expected']> = { action: opts.action, args };
   if (opts.counterparty === null) expected.counterparty = null;
   if (opts.amount === null) expected.amount = null;
@@ -114,6 +120,10 @@ function deriveExpected<Args>(opts: Pick<GuardOptions<Args>, 'action' | 'counter
       const a = opts.amount(args);
       if (!validAmount(a)) throw new Unmapped('the tool could not read a valid amount from its arguments');
       expected.amount = { value: a.value, currency: a.currency };
+    }
+    if (opts.account) {
+      const acct = opts.account(args);
+      if (typeof acct === 'string') expected.account = acct;
     }
   } catch (e) {
     if (e instanceof Unmapped) throw e;
@@ -135,12 +145,13 @@ function deriveExpected<Args>(opts: Pick<GuardOptions<Args>, 'action' | 'counter
  * retry while the first outcome is unknown is refused until the service reconciles it.
  */
 export function guardTool<Args>(handler: Handler<Args>, opts: GuardOptions<Args>): (args: Args, extra: Extra) => Promise<ToolResult> {
-  const { action, counterparty, amount, onDecision, now: clock, maxReplayBytes, ...verifyOpts } = opts;
+  const { action, counterparty, amount, account, onDecision, now: clock, maxReplayBytes, ...verifyOpts } = opts;
   // Fail at wiring time: a guard that forgot to say how it reads the counterparty or amount would
   // otherwise trust whatever the agent declares.
   if (counterparty === undefined || amount === undefined) {
     throw new Error('guardTool needs counterparty and amount: an extractor, or null when the tool has none');
   }
+  if (account !== undefined && typeof account !== 'function') throw new Error('guardTool account must be a function');
   if ((counterparty !== null && typeof counterparty !== 'function') || (amount !== null && typeof amount !== 'function')) {
     throw new Error('guardTool counterparty and amount must be functions or null');
   }
@@ -185,7 +196,7 @@ export function guardTool<Args>(handler: Handler<Args>, opts: GuardOptions<Args>
 
     let expected: NonNullable<VerifyOptions['expected']>;
     try {
-      expected = deriveExpected({ action, counterparty, amount }, args);
+      expected = deriveExpected({ action, counterparty, amount, account }, args);
     } catch (e) {
       return denied('INVOCATION_MISMATCH', (e as Error).message);
     }

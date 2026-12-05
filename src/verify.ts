@@ -17,6 +17,7 @@ import {
   counterpartyAllowed,
   validateInvocationPayload,
   validateMandate,
+  normalizeIban,
   MAX_DEPTH,
   type PolicyOptions,
 } from './scope.js';
@@ -30,6 +31,7 @@ import {
   type InvocationPayload,
   type Mandate,
   type MandateChain,
+  type PayeeAccount,
   type PathEntry,
   type TrustedIssuer,
 } from './types.js';
@@ -151,6 +153,13 @@ export interface VerifyOptions {
      */
     amount?: Amount | null;
     args?: unknown;
+    /**
+     * The account the service is about to pay, as an IBAN. Required on calls that move money when a mandate of
+     * the chain lists `accounts`: the account must be one of them on every such mandate. Unlike the other
+     * fields it is not compared with the invocation: the agent names a payee, the service knows the account,
+     * and the person approved the account. Ignored when no mandate lists accounts.
+     */
+    account?: string | null;
   };
   /** How TS12 e-mandate roots are accepted; see `EmandateVerifyOptions`. */
   emandate?: EmandateVerifyOptions;
@@ -568,6 +577,23 @@ export async function verifyAuthorization(
     const countsOperations = !noMoney && mandates.some((m) => m.limits?.max_operations !== undefined);
     if (countsOperations && !opts.ledger) throw new Deny('CONFIGURATION', 'the chain counts payments and no ledger is configured');
 
+    // 6b. Payee accounts: the account the service pays must be one the person approved, on every mandate that
+    //     lists accounts. The service names it; the agent cannot, since it only knows the payee.
+    let payeeAccount: PayeeAccount | undefined;
+    if (!noMoney && mandates.some((m) => m.accounts)) {
+      const iban = typeof ex?.account === 'string' ? normalizeIban(ex.account) : undefined;
+      if (!iban) {
+        throw new Deny('COUNTERPARTY_NOT_PERMITTED', 'a mandate restricts payee accounts and the service did not name a valid account it pays');
+      }
+      for (let i = 0; i < mandates.length; i++) {
+        const listed = mandates[i].accounts;
+        if (!listed) continue;
+        const entry = listed.find((a) => a.iban === iban);
+        if (!entry) throw new Deny('COUNTERPARTY_NOT_PERMITTED', `the account the service pays is outside mandate ${i}`, i);
+        payeeAccount = entry;
+      }
+    }
+
     // 6a. Payment safeguards. A call moves money unless the relying party declared it does not; without a
     //     declaration, when the invocation states an amount.
     const movesMoney = !noMoney && (ex?.amount !== undefined || inv.amount !== undefined);
@@ -737,6 +763,7 @@ export async function verifyAuthorization(
       invocation: inv,
       ...(reservation ? { reservation } : {}),
       ...(operationReservation ? { operation_reservation: operationReservation } : {}),
+      ...(payeeAccount ? { payee_account: payeeAccount } : {}),
       ...(idem ? { idempotency: idem } : {}),
       ...(dup ? { duplicate: dup } : {}),
       // Never throws: the reservation above must not be left behind by an identifier for policy engines.

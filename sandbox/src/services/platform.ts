@@ -47,7 +47,7 @@ type ItProfile = 'it-wallet-1' | 'it-wallet-2';
 /** Stands in for the ETSI trusted list of PID providers that profile it-wallet-2 names in the DCQL query (simulated). */
 const SANDBOX_TRUSTED_LIST = 'https://trusted-list.sandbox.plenipo.net/pid-providers';
 import type { ClaimDisclosure } from 'plenipo';
-import { counterpartyLabel, formatEuro, formatTime, PRESETS, scopeLine, type MandateSpec } from '../catalog.js';
+import { counterpartyLabel, formatEuro, formatTime, payeeAccounts, PRESETS, scopeLine, type MandateSpec } from '../catalog.js';
 import { EventLog, eventsHandler } from '../events.js';
 import { escapeHtml, HttpError, listen, readFields, redirect, Router, sendHtml, sendJson, sendText, type Request, type RunningServer } from '../http.js';
 import { autoRefresh, page } from '../ui/layout.js';
@@ -230,9 +230,27 @@ export function parseSpec(body: Record<string, unknown>): MandateSpec {
     if (limits.max_operations === undefined) delete limits.max_operations;
   }
   const purpose = body.purpose === undefined ? undefined : String(body.purpose).slice(0, 300);
+  const counterparties = arr(body.counterparties, HOST_RE, 'counterparties');
+  let accounts: MandateSpec['accounts'];
+  if (body.accounts !== undefined) {
+    const a = body.accounts as unknown;
+    if (!Array.isArray(a) || a.length === 0 || a.length > 20 || !a.every((x) => typeof x === 'object' && x !== null && typeof (x as Record<string, unknown>).iban === 'string' && typeof (x as Record<string, unknown>).name === 'string')) {
+      throw new HttpError(400, 'invalid accounts');
+    }
+    accounts = a.map((x) => ({ iban: String((x as Record<string, unknown>).iban), name: String((x as Record<string, unknown>).name) }));
+  } else if (body.payee_accounts === true) {
+    // The accounts of the payees in the bank register, which the person then sees and approves in the wallet.
+    if (!counterparties) throw new HttpError(400, 'payee_accounts needs counterparties');
+    try {
+      accounts = payeeAccounts(counterparties);
+    } catch (e) {
+      throw new HttpError(400, (e as Error).message);
+    }
+  }
   return {
     actions,
-    counterparties: arr(body.counterparties, HOST_RE, 'counterparties'),
+    counterparties,
+    ...(accounts ? { accounts } : {}),
     limits,
     ttlSeconds: int(body.ttl_seconds, 'ttl_seconds'),
     maxDepth: int(body.max_depth, 'max_depth'),
@@ -311,6 +329,7 @@ export async function startPlatform(opts: PlatformOptions): Promise<PlatformServ
       agentJwk: agent.publicJwk,
       actions: spec.actions,
       counterparties: spec.counterparties,
+      ...(spec.accounts ? { accounts: spec.accounts } : {}),
       limits: spec.limits,
       ttlSeconds: spec.ttlSeconds ?? 7 * 24 * 3600,
       maxDepth: spec.maxDepth,
@@ -550,6 +569,8 @@ export async function startPlatform(opts: PlatformOptions): Promise<PlatformServ
         agentJwk: sub.publicJwk,
         actions: spec.actions,
         counterparties: spec.counterparties,
+        // A sub-agent pays the accounts the person approved, or fewer.
+        ...((spec.accounts ?? parent.mandate.accounts) ? { accounts: spec.accounts ?? parent.mandate.accounts } : {}),
         limits: spec.limits,
         nbf,
         exp,

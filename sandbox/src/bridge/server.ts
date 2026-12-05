@@ -22,6 +22,10 @@ const OWN_TOOLS = [
         per_payment_eur: { type: 'number', description: 'Maximum amount of one payment, in euro' },
         total_eur: { type: 'number', description: 'Maximum total of all payments, in euro' },
         max_payments: { type: 'number', description: 'Optional: maximum number of payments under the mandate, whatever their amounts' },
+        payee_accounts: {
+          type: 'boolean',
+          description: 'Optional: also bind the payees to the IBANs in the bank register, shown to the person in the wallet; the bank then refuses to pay any other account. Default false.',
+        },
         days: { type: 'number', description: 'How long the mandate lasts, in days (at most 90)' },
         purpose: {
           type: 'string',

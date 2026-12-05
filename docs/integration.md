@@ -431,6 +431,21 @@ duplicate record with the outcome of the call, as they do the idempotency key;
 a service that calls `verifyAuthorization` itself ends `decision.duplicate`
 on the `duplicates` store.
 
+### Payee accounts
+
+A mandate can bind payees to their accounts (`accounts`, profile 0.3 draft): the person sees and approves
+each IBAN with its holder name. The service then tells the verifier which account it is about to credit, read
+from its own systems, never from the agent:
+
+```ts
+guardTool(handler, { ...verify, action: 'payments.transfer', counterparty: (a) => a.payee, amount, account: (a) => register.ibanOf(a.payee) });
+{ method: 'POST', path: '/transfers', action: 'payments.transfer', counterparty, amount, account: (r) => r.json().creditor_iban }
+```
+
+A payment to an account outside the mandate is refused with `COUNTERPARTY_NOT_PERMITTED`, also when a payee
+register was changed. On ALLOW, `decision.payee_account` is the entry the person approved: pass its `name`
+to the Verification of Payee of your PSP before the transfer leaves.
+
 ### Express
 
 `expressMiddleware(gateway)` does the same for `(req, res, next)` stacks. On
@@ -821,7 +836,7 @@ references as `{"__entity": {type, id}}`):
 | --- | --- | --- | --- |
 | `Plenipo::Person` | person `id` (above) | `id_basis`, `issuer`, `trusted_via`, `claims` | none |
 | `Plenipo::LegalPerson` | EUID | `euid`, `legal_name`, `role_code`, `role_name`, `role_basis`, `representative` (a `Plenipo::Person`) | none |
-| `Plenipo::Mandate` | mandate id | `depth`, `actions`, `counterparties`, `nbf`, `exp`, limits with `spent`/`residual` | parent mandate, or the principal (person or legal person) for the root |
+| `Plenipo::Mandate` | mandate id | `depth`, `actions`, `counterparties`, `accounts` (IBANs), `nbf`, `exp`, limits with `spent`/`residual` | parent mandate, or the principal (person or legal person) for the root |
 | `Plenipo::Agent` (request principal) | leaf key thumbprint | `depth`, `mandate` | leaf mandate, principal |
 | `Plenipo::Action` (request action) | dotted action | none | the next shorter prefix, so `payments.sepa.transfer` is in `payments` |
 | `Plenipo::Operation` (request resource) | hash of the invocation | `amount`, `currency`, `counterparty` | its counterparty |

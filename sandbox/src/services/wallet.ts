@@ -418,7 +418,11 @@ export async function startWallet(opts: WalletOptions): Promise<WalletService> {
     const days = Math.round((m.exp - m.nbf) / 3600 / 24);
     return `<h3>An AI agent asks for a mandate</h3><p style="font-size:17px;margin:4px 0 0">${escapeHtml(m.purpose ?? 'No purpose given')}</p>
 <h3>It will be able to</h3><ul>${actions}</ul>
-<h3>Payments only to</h3><ul>${cps}</ul>
+<h3>Payments only to</h3><ul>${cps}</ul>${
+      m.accounts
+        ? `\n<h3>Only into these accounts</h3><ul>${m.accounts.map((a) => `<li>${escapeHtml(a.name)} <span class="muted mono">${escapeHtml(a.iban.replace(/(.{4})/g, '$1 ').trim())}</span></li>`).join('')}</ul>`
+        : ''
+    }
 <h3>Spending limits</h3><ul>${limits}</ul>
 <h3>Valid</h3><p style="margin:0">From ${formatTime(m.nbf)} to <strong>${formatTime(m.exp)}</strong> (${days} days)</p>
 <h3>Hand-over to other agents</h3><p style="margin:0">${m.delegation?.max_depth ? `Allowed, ${m.delegation.max_depth} level(s), and only with narrower powers` : 'Not allowed'}</p>

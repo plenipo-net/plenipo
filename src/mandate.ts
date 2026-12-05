@@ -10,6 +10,7 @@ import {
   TX_DATA_TYPE,
   type DelegationPayload,
   type Limits,
+  type PayeeAccount,
   type Mandate,
   type MandateTransactionData,
 } from './types.js';
@@ -18,6 +19,8 @@ export interface MandateInput {
   agentJwk: JWK;
   actions: string[];
   counterparties?: string[];
+  /** Payee accounts: IBAN (uppercase, no spaces) and holder name of each account the money may reach. */
+  accounts?: PayeeAccount[];
   limits?: Limits;
   /** Seconds since epoch; defaults to now. */
   nbf?: number;
@@ -45,6 +48,7 @@ export function createMandate(input: MandateInput, policy: PolicyOptions = {}): 
     agent: { jwk: input.agentJwk },
     actions: input.actions,
     ...(input.counterparties ? { counterparties: input.counterparties } : {}),
+    ...(input.accounts ? { accounts: input.accounts.map((a) => ({ iban: a.iban, name: a.name })) } : {}),
     ...(input.limits ? { limits: input.limits } : {}),
     nbf,
     exp,

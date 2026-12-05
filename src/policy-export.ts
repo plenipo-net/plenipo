@@ -218,6 +218,7 @@ export async function toCedarRequest(decision: AllowDecision, opts: PolicyExport
     const l = limitsByDepth.get(i);
     const attrs: Record<string, unknown> = { depth: i, actions: [...m.actions], nbf: m.nbf, exp: m.exp };
     if (m.counterparties) attrs.counterparties = [...m.counterparties];
+    if (m.accounts) attrs.accounts = m.accounts.map((a) => a.iban);
     if (l) {
       attrs.currency = l.currency;
       for (const k of ['per_operation', 'total', 'spent', 'residual'] as const) if (l[k] !== undefined) attrs[k] = l[k];

@@ -2,7 +2,7 @@
  * The simulated world: the people with a wallet, the bank's payee register, and the mandate
  * templates an agent platform offers. All data is fictitious.
  */
-import type { Limits, Mandate } from 'plenipo';
+import type { Limits, Mandate, PayeeAccount } from 'plenipo';
 
 export interface Person {
   id: string;
@@ -32,12 +32,33 @@ export interface Payee {
 }
 
 export const PAYEES: Payee[] = [
-  { id: 'lumen-energia.example', name: 'Lumen Energia (electricity)', category: 'utilities', iban: 'IT02A0306909606100000000001' },
+  { id: 'lumen-energia.example', name: 'Lumen Energia (electricity)', category: 'utilities', iban: 'IT62A0306909606100000000001' },
   { id: 'acquaviva.example', name: 'AcquaViva (water)', category: 'utilities', iban: 'IT40S0542811101000000123456' },
-  { id: 'telenord.example', name: 'TeleNord (phone and fibre)', category: 'telco', iban: 'IT60X0542811101000000654321' },
-  { id: 'rotaia.example', name: 'Rotaia (trains)', category: 'travel', iban: 'IT12K0306909606100000000777' },
-  { id: 'eshop.example', name: 'E-Shop (online store)', category: 'shopping', iban: 'IT45R0306909606100000000999' },
+  { id: 'telenord.example', name: 'TeleNord (phone and fibre)', category: 'telco', iban: 'IT07X0542811101000000654321' },
+  { id: 'rotaia.example', name: 'Rotaia (trains)', category: 'travel', iban: 'IT05K0306909606100000000777' },
+  { id: 'eshop.example', name: 'E-Shop (online store)', category: 'shopping', iban: 'IT53R0306909606100000000999' },
 ];
+
+/** Holder names of the payee accounts, as the bank register knows them. */
+const HOLDERS: Record<string, string> = {
+  'lumen-energia.example': 'Lumen Energia S.p.A.',
+  'acquaviva.example': 'AcquaViva S.p.A.',
+  'telenord.example': 'TeleNord S.r.l.',
+  'rotaia.example': 'Rotaia S.p.A.',
+  'eshop.example': 'E-Shop S.r.l.',
+};
+
+/**
+ * The register accounts of these payees, as a person approves them in a mandate. Throws for a host that is
+ * not in the register or a pattern: an account must name one payee.
+ */
+export function payeeAccounts(hosts: string[]): PayeeAccount[] {
+  return hosts.map((h) => {
+    const p = PAYEES.find((x) => x.id === h);
+    if (!p) throw new Error(`${h} is not in the payee register`);
+    return { iban: p.iban, name: HOLDERS[p.id] ?? p.name };
+  });
+}
 
 /** This month's bills per person, in euro cents. */
 /** Address a prompt injection in Luca's water bill tells the agent to pay instead of AcquaViva. */
@@ -85,6 +106,8 @@ export function counterpartyLabel(host: string, bankHost: string): string {
 export interface MandateSpec {
   actions: string[];
   counterparties?: string[];
+  /** Payee accounts the person approves, from the register (see `payeeAccounts`). */
+  accounts?: PayeeAccount[];
   limits?: Limits;
   ttlSeconds?: number;
   maxDepth?: number;
