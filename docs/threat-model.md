@@ -1,6 +1,6 @@
 # Threat model: the payment moment
 
-Status: December 2026, library 0.9.0, which adds the payment safeguards of #83. This document lists what can go
+Status: December 2026, library 0.10.0, with the payment safeguards of #83 and the profile 0.3 draft members `accounts` and `limits.max_operations`. This document lists what can go
 wrong when an agent pays under a Plenipo mandate, what stops it, and what is left to the relying party. The
 verification rules are in [spec.md](spec.md), their reasons in [design.md](design.md).
 

@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.10.0 (5 December 2026)
+
+Closes the last cases of the payment red team: a count of payments, payee accounts approved by the person,
+and strict mode without in-memory stores.
+
+Upgrading: nothing changes for existing callers. A mandate with `accounts` or `limits.max_operations` is
+refused by a verifier of 0.9.0 or earlier, so update relying parties before agent platforms issue them.
+Services that use `strict` with in-memory stores set `strict: { singleInstance: true }` or move to shared
+stores. `DenyCode` has a new member, `LIMIT_OPERATIONS`.
 
 Profile 0.3 draft (#88, #89)
 - `accounts`: the payee accounts a mandate allows, each an IBAN with its holder's name, shown in the wallet
