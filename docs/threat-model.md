@@ -1,0 +1,59 @@
+# Threat model: the payment moment
+
+Status: December 2026, library 0.8.0 and the payment safeguards of #83. This document lists what can go
+wrong when an agent pays under a Plenipo mandate, what stops it, and what is left to the relying party. The
+verification rules are in [spec.md](spec.md), their reasons in [design.md](design.md).
+
+## Assets and actors
+
+- **The person**: approves a mandate in an EUDI Wallet; wants exactly the payments they meant.
+- **The agent** (and sub-agents): holds a P-256 key named in its mandate; may be wrong, fooled by injected
+  instructions in what it reads, or compromised.
+- **The agent platform**: obtains the wallet approval and keeps the chain; may be compromised.
+- **The relying party** (a bank, a merchant API, an MCP server): verifies and executes; its configuration
+  decides much of what is enforced.
+- **Anyone on the path**: may capture, replay or alter traffic.
+
+## Threats and controls
+
+| # | Threat | Control | Where | Residual risk |
+| --- | --- | --- | --- | --- |
+| T1 | Payment to a payee outside the mandate | `COUNTERPARTY_NOT_PERMITTED` on every mandate of the chain; canonical host names only | verifier | none found |
+| T2 | Payment above the per-operation or total limit, or in another currency | `LIMIT_PER_OPERATION`, `LIMIT_TOTAL` (atomic reservation), `CURRENCY_MISMATCH` | verifier, ledger | in-memory ledger on several instances: use a shared ledger (`productionConfigProblems`) |
+| T3 | The agent signs one payee or amount, the service executes another | `expected` compared with the invocation; the MCP guard and the gateway derive it from the call and bind the arguments | guard, gateway | services that call `verifyAuthorization` without `expected`: `strict` requires it |
+| T4 | Replay of a captured invocation | single-use nonce, 120 s freshness, `aud`, `chain_hash` | verifier, nonce store | in-memory nonce stores on several instances: use a shared store |
+| T5 | Retry after a timeout pays twice | `idem` keys, `IDEMPOTENCY_UNRESOLVED` until reconciled, `ALREADY_EXECUTED` | verifier, idempotency store | agent without `idem`: `requireIdempotency` |
+| T6 | The same bill paid twice as a new intention (agent error, lost state, injected instruction) | duplicate records by root mandate, payee, amount and arguments: `DUPLICATE_SUSPECTED` | verifier, duplicate store | two payments that differ only in arguments the service does not bind; payments outside the window |
+| T7 | A burst of small payments under the per-operation limit | `limits.total` | verifier | no frequency or count limit in profile 0.2 (planned for 0.3) |
+| T8 | A mandate too broad for payments (no payee list, no total, wildcard payees) | `strict`: `MANDATE_TOO_BROAD` | verifier | services without `strict` |
+| T9 | A payee name that reads as another (punycode homograph) | `strict` refuses `xn--` payees; wallets should show the Unicode form with a warning | verifier, wallet | services without `strict` |
+| T10 | A payee host that is not the account the money reaches | the relying party maps the host to an account in its own register | relying party | the mandate names hosts, not accounts; payee accounts and Verification of Payee are planned for profile 0.3 |
+| T11 | A sub-agent widens its authority | attenuation checked on every delegation; `ATTENUATION_VIOLATION` | verifier | none found |
+| T12 | The agent edits its own mandate | the wallet signs the hash of the transaction data: `TX_DATA_MISMATCH` | verifier | none found |
+| T13 | A revoked mandate or PID keeps paying | status lists; `maxStatusAgeSeconds` (30 s by default under `strict` on payments) | verifier | the cache lifetime without `strict` or a route bound; HTTP caches that ignore `Cache-Control` |
+| T14 | Theft of the agent key | the key signs only inside the mandate's limits; revocation | agent host | payments within the mandate until revoked: keep keys in an OS keystore or HSM, short mandates, low totals |
+| T15 | Injected instructions make the agent pay an allowed payee the wrong amount | per-operation limit, duplicates | verifier | within limits, a wrong but allowed payment passes: confirmation in the wallet above a threshold is planned for profile 0.3 |
+| T16 | A compromised release of the library | npm trusted publishing (OIDC) from the release workflow, actions pinned by commit, Dependabot, CodeQL | CI | maintainer account takeover: 2FA on GitHub and npm |
+
+## Configuration a payment service needs
+
+```ts
+assertProductionConfig({ ...verifyOptions, strict: true, duplicates, idempotency, ledger });
+```
+
+`productionConfigProblems` names in-memory stores on several instances, strict mode off, missing
+idempotency or duplicate stores, PID status skipped, certificate revocation off, any root audience accepted
+and long invocation ages. See [integration.md](integration.md#payment-safeguards).
+
+## Tests
+
+[`test/payment-redteam.test.ts`](../test/payment-redteam.test.ts) holds 33 attacks on the payment moment with
+what the defaults do; [`test/payment-safeguards.test.ts`](../test/payment-safeguards.test.ts) shows the
+safeguards stopping the ones that pass. The sandbox scenario `duplicate-bill` runs T6 end to end.
+
+## Not yet covered
+
+- Payee accounts (IBAN and holder) in the mandate, checked with Verification of Payee.
+- Frequency and count limits (`limits.max_operations`, `limits.window`).
+- Confirmation in the wallet above a threshold for a single payment.
+- An audit by an external security firm.

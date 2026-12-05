@@ -29,6 +29,10 @@ Sandbox
   `duplicate-bill` (22 in all): the same bill paid again with a new key, without a key and through the REST
   API is refused with `DUPLICATE_SUSPECTED`, debited once. The MCP bridge explains the new codes.
 
+Docs
+- `docs/threat-model.md`: the threats of the payment moment, their controls and what is left to the
+  relying party.
+
 Tests
 - `test/payment-redteam.test.ts`: 33 attacks on the payment moment, with what the defaults do.
 - `test/payment-safeguards.test.ts`: every safeguard, for the case it refuses and the case it allows.

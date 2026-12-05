@@ -26,3 +26,7 @@ the library or could mislead an integrator into an unsafe setup.
 The code has been through two rounds of security review by independent AI review agents, with
 proof-of-concept exploits; all findings are fixed and listed in [CHANGELOG.md](CHANGELOG.md). It has
 not yet been audited by an external security firm.
+
+A red team of the payment moment (wrong payee, wrong amount, paying twice) runs as
+`test/payment-redteam.test.ts`; [docs/threat-model.md](docs/threat-model.md) lists the threats, the
+controls and what is left to the relying party.
