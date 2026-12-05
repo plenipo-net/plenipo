@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.9.0 (5 December 2026)
+
+Upgrading: nothing changes for existing callers. `DenyCode` has three new members (`IDEMPOTENCY_REQUIRED`,
+`DUPLICATE_SUSPECTED`, `MANDATE_TOO_BROAD`), so an exhaustive `switch` over it needs three more cases; the
+duplicate scope (`duplicateScope`) is new. `cross-spawn` 7.1.2 in the development tools and the sandbox.
 
 Payment safeguards (#83), from a red team of the payment moment: wrong payee, wrong amount, paying twice.
 Every payment outside the mandate was already refused; these options close what still went through with
