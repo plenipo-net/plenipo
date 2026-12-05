@@ -30,7 +30,7 @@ A mandate is a JSON object. It carries no personal data of the person who grants
 | `actions` | yes | Non-empty array of action names (2.1). |
 | `counterparties` | no | Non-empty array of host patterns (2.2). Absent means any counterparty. |
 | `accounts` | no | Non-empty array of at most 20 payee accounts (2.3). Absent means any account. |
-| `limits` | no | `{ currency, per_operation?, total?, max_operations? }`: an ISO 4217 code and at least one of the other three. `max_operations` is an integer from 1 to 1,000,000: the number of calls that move money allowed under this mandate and everything delegated from it. |
+| `limits` | no | `{ currency, per_operation?, total?, max_operations?, confirm_above? }`: an ISO 4217 code and at least one of the other four. `max_operations` is an integer from 1 to 1,000,000: the number of calls that move money allowed under this mandate and everything delegated from it. `confirm_above` is a non-negative integer in minor units: a payment above it needs the person's confirmation in the wallet (section 6.2). |
 | `nbf`, `exp` | yes | Validity window, `nbf < exp`. |
 | `delegation.max_depth` | no | Integer from 0 to 5: further hops allowed below this mandate. Absent means 0. |
 | `purpose` | no | Human-readable text shown to the person, at most 500 characters. |
@@ -111,7 +111,7 @@ delegation the verifier MUST check the signature with the parent `agent.jwk`, `p
 | `actions` | every child action is covered by a parent action |
 | `counterparties` | if the parent restricts, the child restricts within it |
 | `accounts` | if the parent lists accounts, the child lists some of them, each with the same holder name |
-| `limits` | every parent limit (`per_operation`, `total`, `max_operations`) is present in the child, same currency, value not higher |
+| `limits` | every parent limit (`per_operation`, `total`, `max_operations`, `confirm_above`) is present in the child, same currency, value not higher |
 | `nbf`, `exp` | child window inside the parent window |
 | `delegation` | child `max_depth` at most parent `max_depth` minus 1 |
 
@@ -189,7 +189,8 @@ The verifier runs these checks in order and stops at the first failure:
 6. Invocation: signature by the leaf `agent.jwk`, strict shape, `mandate`, `chain_hash`, `aud`, freshness
    (120 seconds by default), and equality with what the relying party is about to do when it states it.
 7. Scope on every mandate of the chain: action, counterparty, payee account (2.3), currency, per-operation
-   limit.
+   limit; then, for a payment above the lowest `confirm_above` of the chain, the wallet confirmation
+   (section 6.2).
 8. Checks that need the network: revocation of the PID provider certificate when configured, the PID
    status list, and the status list of every mandate that has one.
 9. Idempotency (section 5.1), when the invocation carries `idem`. For every idempotency refusal the
@@ -197,8 +198,9 @@ The verifier runs these checks in order and stops at the first failure:
 10. Spending: an atomic reservation against every total limit of the chain, and, when the call moves money and
     a mandate of the chain has `max_operations`, an atomic reservation of one operation against every count
     (`LIMIT_OPERATIONS`). Both are settled with the outcome of the call.
-11. Replay: the nonce is consumed last, so a denied invocation does not use up its nonce. A failure in
-    steps 10 and 11 frees the idempotency key claimed in step 9.
+11. Replay: the nonce is consumed last, so a denied invocation does not use up its nonce; a wallet
+    confirmation is spent right after it. A failure in steps 10 and 11 frees the idempotency key claimed in
+    step 9.
 
 A verifier MAY cache status lists. The time a cached list is used bounds how long a revocation can go
 unnoticed, and a relying party MAY require a shorter bound for some calls (a maximum age of the list, `0`
@@ -236,7 +238,8 @@ that failed (0 for the root):
 `LIMIT_PER_OPERATION`, `LIMIT_TOTAL`, `LIMIT_OPERATIONS`, `DISPLAY_MISMATCH`, `ROOT_POLICY`, `ATTESTATION_UNTRUSTED`,
 `ATTESTATION_INVALID`, `ATTESTATION_REVOKED`, `ROLE_EXCEEDED`, `STATUS_UNAVAILABLE`, `STATUS_UNTRUSTED`,
 `IDEMPOTENCY_CONFLICT`, `IDEMPOTENCY_IN_PROGRESS`, `IDEMPOTENCY_UNRESOLVED`, `ALREADY_EXECUTED`,
-`IDEMPOTENCY_REQUIRED`, `DUPLICATE_SUSPECTED`, `MANDATE_TOO_BROAD`, `INTERNAL`.
+`IDEMPOTENCY_REQUIRED`, `DUPLICATE_SUSPECTED`, `MANDATE_TOO_BROAD`, `CONFIRMATION_REQUIRED`,
+`CONFIRMATION_INVALID`, `INTERNAL`.
 
 A verifier MUST deny when in doubt: an unreachable status list, a store that fails and an unknown member
 all lead to DENY.
@@ -265,12 +268,46 @@ party declared that it moves none.
 
 `IDEMPOTENCY_REQUIRED` is answered with 400, as the IETF draft on the Idempotency-Key header does for a missing key, `DUPLICATE_SUSPECTED` with 409 and `MANDATE_TOO_BROAD` with 403.
 
+### 6.2 Wallet confirmation
+
+A mandate with `limits.confirm_above` lets the agent act alone up to that amount and asks the person to
+confirm in the wallet each payment above it. The confirmation is itself a root authorisation (section 3) of a
+one-time mandate that the agent's platform requests for exactly that payment:
+
+- `actions` and `counterparties` hold the action and the counterparty of the payment, one each;
+- `accounts`, when the chain lists payee accounts, holds the one account the relying party pays;
+- `limits` is `{ currency, per_operation: value, total: value, max_operations: 1 }` for the amount of the
+  payment;
+- `agent` is the key of the agent that signs the invocation (the leaf of the chain);
+- no `delegation`, no `principal`, and `exp - nbf` at most 600 seconds.
+
+The agent sends it with the call (sections 7 and 8). The relying party verifies it like a root, without the
+PID status check, which the chain already made: the same PID provider and the same person as the root of the
+chain (the principal claims of section 3 are equal), a provider it trusts, an audience it accepts, a
+mandate valid now. Every member above must match the call exactly: amount, currency, action, counterparty,
+account and agent. A payment above the threshold without a confirmation is refused with
+`CONFIRMATION_REQUIRED`; a confirmation that does not verify, does not match or was already used, with
+`CONFIRMATION_INVALID`.
+
+A confirmation is good for one payment. The relying party spends it with the nonce store, under the key
+`plenipo-confirmation:` followed by the hash of its mandate, after the nonce of the invocation (step 11),
+and only when the call is otherwise allowed; its nonce store keeps used keys for at least 600 seconds plus
+the clock skew it tolerates, and a verifier with a shorter retention refuses with `CONFIGURATION`. Under
+delegation the lowest threshold of the chain applies, and attenuation (section 4) keeps a sub-agent from
+dropping or raising it.
+
+`CONFIRMATION_REQUIRED` is answered with 403 and `CONFIRMATION_INVALID` with 401.
+
 ## 7. HTTP binding
 
 An agent sends two request headers:
 
 - `Plenipo-Chain`: base64url of the JSON `{ "root": …, "delegations": [ … ] }`, at most 64 KiB by default;
 - `Plenipo-Invocation`: the invocation JWS, at most 8 KiB by default.
+
+For a payment above `confirm_above` it adds `Plenipo-Confirmation`: base64url of the JSON
+`{ "transaction_data": …, "presentation": … }` of the wallet confirmation (section 6.2). A gateway removes
+the three headers before it forwards the request.
 
 A denial is answered with `application/problem+json` (RFC 9457). Its `type` is
 `https://plenipo.net/problems/` followed by the code in lowercase, for example
@@ -289,7 +326,8 @@ with the response header `Plenipo-Replay: true`.
 ## 8. MCP binding
 
 An MCP client passes the chain and the invocation in the request `_meta` under `plenipo/authorization`
-as `{ "chain": …, "invocation": … }`. A tool reports its outcome in the result `_meta` under
+as `{ "chain": …, "invocation": … }`, with `"confirmation": …` added for a payment above `confirm_above`
+(section 6.2). A tool reports its outcome in the result `_meta` under
 `plenipo/outcome`, with the same values as the HTTP header. A stored result returned for
 `ALREADY_EXECUTED` carries `plenipo/replay: true` in its `_meta`.
 
@@ -333,7 +371,10 @@ section 6 describes the maximum age of status lists. Mandates, roots and delegat
 parties that keep idempotency keys.
 
 Draft of profile 0.3 (library 0.10.0): the mandate members `accounts` (section 2.3) and
-`limits.max_operations`, and the deny code `LIMIT_OPERATIONS`. A verifier of profile 0.2 refuses a mandate that carries either member (section 2: unknown
+`limits.max_operations`, and the deny code `LIMIT_OPERATIONS`. Library 0.11.0 adds `limits.confirm_above`,
+the wallet confirmation of section 6.2 with its header and `_meta` member, and the deny codes
+`CONFIRMATION_REQUIRED` and `CONFIRMATION_INVALID`; a verifier of 0.10 refuses a mandate with
+`confirm_above` as an unknown member, so a threshold the person set is never ignored. A verifier of profile 0.2 refuses a mandate that carries either member (section 2: unknown
 members are refused), so an account or a count the person approved is never ignored.
 
 Later additions within profile 0.2 (library 0.9.0): the payment safeguards of section 6.1 and their deny codes

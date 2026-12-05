@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.11.0 (5 December 2026)
+
+Wallet confirmation above a threshold (#90): the agent pays alone up to an amount the person chose, and each
+payment above it needs the person's confirmation in the wallet, for that payee, amount and agent, once.
+
+Upgrading: nothing changes for existing callers. A mandate with `limits.confirm_above` is refused by a verifier
+of 0.10.0 or earlier, so update relying parties before agent platforms issue it. `DenyCode` has two new
+members, `CONFIRMATION_REQUIRED` and `CONFIRMATION_INVALID`. A service that accepts such mandates builds its
+nonce retention with `nonceRetentionSeconds({ …, confirmations: true })`.
+
+Profile 0.3 draft
+- `limits.confirm_above`: a non-negative amount in minor units. Above the lowest threshold of the chain, a call
+  that moves money is refused with `CONFIRMATION_REQUIRED` (403) unless it carries a confirmation; delegations
+  keep the threshold or lower it, and the TS12 description names it.
+- `createPaymentConfirmation`: the one-time mandate the wallet signs for one payment (one action, one payee,
+  the account when the chain lists accounts, `per_operation = total = amount`, `max_operations: 1`, the leaf
+  agent's key, at most `MAX_CONFIRMATION_SECONDS`, 600). `VerifyOptions.confirmation` takes the root
+  authorization the wallet returned; the verifier checks it offline against the chain (same PID provider and
+  person, trusted provider, accepted audience, exact match) and spends it once with the nonce store, after the
+  invocation nonce. Otherwise `CONFIRMATION_INVALID` (401). The decision carries `confirmation`.
+- Transport: the `Plenipo-Confirmation` header (`CONFIRMATION_HEADER`, `asConfirmation`,
+  `authorizationHeaders(chain, invocation, confirmation)`), read by `createGateway` and removed before
+  forwarding, and `confirmation` in the MCP `_meta`, read by `guardTool`.
+- Spec section 6.2; threat model T15; integration guide.
+
+Sandbox
+- The platform takes `confirm_above` and requests confirmations (`POST /api/mandates/:id/confirmations`); the
+  wallet shows the threshold and a confirmation as such; the bank reads the confirmation over MCP and REST.
+- The bridge: `request_mandate` takes `confirm_above_eur`, the new tool `confirm_payment` asks for a
+  confirmation, and `transfer` attaches it once the person confirmed, then forgets it.
+- Scenario `payment-confirmation` (25 scenarios).
+
+Documentation
+- The error catalogue of the integration guide lists every deny code of 0.9.0 to 0.11.0 with its HTTP status.
+
 ## 0.10.0 (5 December 2026)
 
 Closes the last cases of the payment red team: a count of payments, payee accounts approved by the person,

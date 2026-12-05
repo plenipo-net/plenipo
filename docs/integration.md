@@ -446,6 +446,36 @@ A payment to an account outside the mandate is refused with `COUNTERPARTY_NOT_PE
 register was changed. On ALLOW, `decision.payee_account` is the entry the person approved: pass its `name`
 to the Verification of Payee of your PSP before the transfer leaves.
 
+### Wallet confirmation above a threshold
+
+A mandate can ask for the person's confirmation of each payment above an amount (`limits.confirm_above`,
+section 6.2 of the spec). Below it the agent pays alone; above it the verifier answers
+`CONFIRMATION_REQUIRED` (403) until the agent presents a confirmation. The agent platform builds the one-time
+mandate for that payment and sends it to the wallet like any other request:
+
+```ts
+const confirm = createPaymentConfirmation({
+  agentJwk: leaf.agent.jwk,
+  action: 'payments.transfer',
+  counterparty: 'lumen-energia.example',
+  amount: { value: 8430, currency: 'EUR' },
+  account, // the approved entry, when the chain lists accounts
+});
+// … the person approves it in the wallet; the platform keeps the RootAuthorization it gets back …
+```
+
+The agent attaches it to the call: `Plenipo-Confirmation` (base64url JSON) over HTTP, built by
+`authorizationHeaders(chain, invocation, confirmation)`, or `confirmation` next to `chain` and `invocation` in
+the MCP `_meta`. `createGateway` and `guardTool` read it and pass it to `verifyAuthorization`
+(`VerifyOptions.confirmation`); the gateway removes the header before forwarding. A confirmation that does not
+match the payee, amount, account, agent or person, has expired or was used already is refused with
+`CONFIRMATION_INVALID` (401). On ALLOW, `decision.confirmation` names its mandate and approval time, for the
+audit log.
+
+The nonce store must remember used confirmations for their whole life: build its retention with
+`nonceRetentionSeconds({ …, confirmations: true })`, or the verifier refuses with `CONFIGURATION` when a
+confirmation is needed.
+
 ### Express
 
 `expressMiddleware(gateway)` does the same for `(req, res, next)` stacks. On
@@ -522,8 +552,13 @@ The tables are exported (`DENY_PROBLEMS`, `GATEWAY_PROBLEMS`,
 | `REPLAY` | 409 | conflict |
 | `LIFETIME_POLICY`, `DELEGATION_NOT_ALLOWED`, `ATTENUATION_VIOLATION` | 403 | authorization |
 | `ACTION_NOT_PERMITTED`, `COUNTERPARTY_NOT_PERMITTED`, `CURRENCY_MISMATCH` | 403 | authorization |
-| `LIMIT_PER_OPERATION`, `LIMIT_TOTAL` | 403 | authorization |
-| `ROOT_POLICY`, `ROLE_EXCEEDED` | 403 | authorization |
+| `LIMIT_PER_OPERATION`, `LIMIT_TOTAL`, `LIMIT_OPERATIONS` | 403 | authorization |
+| `ROOT_POLICY`, `ROLE_EXCEEDED`, `MANDATE_TOO_BROAD` | 403 | authorization |
+| `CONFIRMATION_REQUIRED` | 403 | authorization |
+| `CONFIRMATION_INVALID` | 401 | authentication |
+| `IDEMPOTENCY_REQUIRED` | 400 | request |
+| `IDEMPOTENCY_IN_PROGRESS`, `IDEMPOTENCY_UNRESOLVED`, `ALREADY_EXECUTED`, `DUPLICATE_SUSPECTED` | 409 | conflict |
+| `IDEMPOTENCY_CONFLICT` | 422 | request |
 | `STATUS_UNTRUSTED` | 401 | authentication |
 | `STATUS_UNAVAILABLE` | 503 | infrastructure |
 | `INTERNAL` | 500 | infrastructure |

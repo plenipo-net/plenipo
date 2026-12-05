@@ -14,6 +14,7 @@ import {
   authorizationRequestUrl,
   createInvocation,
   createMandate,
+  createPaymentConfirmation,
   createMandateRequest,
   signCompactJwt,
   signMandateRequestObject,
@@ -30,6 +31,7 @@ import {
   StatusListPublisher,
   type AgentKey,
   type Amount,
+  type RootAuthorization,
   type Mandate,
   type MandateChain,
   type MandateRequestSession,
@@ -114,6 +116,10 @@ interface RequestRecord {
   params: Record<string, unknown>;
   state: 'pending' | 'active' | 'refused' | 'failed';
   error?: string;
+  /** Set for a payment confirmation (`limits.confirm_above`): the mandate whose payment it confirms. */
+  confirms?: string;
+  /** For an approved confirmation: what the agent presents with the payment. */
+  root?: RootAuthorization;
   createdAt: string;
   /** When the wallet can no longer answer, in seconds since the epoch (the request object's `exp`). */
   expiresAt: number;
@@ -224,10 +230,12 @@ export function parseSpec(body: Record<string, unknown>): MandateSpec {
       per_operation: int(l.per_operation, 'per_operation'),
       total: int(l.total, 'total'),
       max_operations: int(l.max_operations, 'max_operations'),
+      confirm_above: int(l.confirm_above, 'confirm_above'),
     };
     if (limits.per_operation === undefined) delete limits.per_operation;
     if (limits.total === undefined) delete limits.total;
     if (limits.max_operations === undefined) delete limits.max_operations;
+    if (limits.confirm_above === undefined) delete limits.confirm_above;
   }
   const purpose = body.purpose === undefined ? undefined : String(body.purpose).slice(0, 300);
   const counterparties = arr(body.counterparties, HOST_RE, 'counterparties');
@@ -321,11 +329,12 @@ export async function startPlatform(opts: PlatformOptions): Promise<PlatformServ
   async function createRequest(
     agentName: string,
     spec: MandateSpec,
-    o: { agentJwk?: JWK; emandate?: boolean; disclose?: string[]; profile?: ItProfile } = {},
+    o: { agentJwk?: JWK; emandate?: boolean; disclose?: string[]; profile?: ItProfile; confirmation?: { of: MandateRecord; mandate: Mandate } } = {},
   ): Promise<RequestRecord> {
-    const agent = await newAgent(agentName, o.agentJwk);
-    const status = publisher.allocate();
-    const mandate = createMandate({
+    // A confirmation is asked for the agent that already holds the mandate: no new agent, no status entry.
+    const agent = o.confirmation ? { id: o.confirmation.of.agentId, publicJwk: o.confirmation.mandate.agent.jwk } : await newAgent(agentName, o.agentJwk);
+    const status = o.confirmation ? undefined : publisher.allocate();
+    const mandate = o.confirmation?.mandate ?? createMandate({
       agentJwk: agent.publicJwk,
       actions: spec.actions,
       counterparties: spec.counterparties,
@@ -368,15 +377,17 @@ export async function startPlatform(opts: PlatformOptions): Promise<PlatformServ
       requestObject: req.requestObject!,
       params: req.params,
       state: 'pending',
+      ...(o.confirmation ? { confirms: o.confirmation.of.id } : {}),
       createdAt: new Date().toISOString(),
       expiresAt: req.expiresAt,
     };
     requests.set(id, record);
-    statusRefs.set(mandate.id, status);
-    events.append('mandate_requested', {
+    if (status) statusRefs.set(mandate.id, status);
+    events.append(o.confirmation ? 'confirmation_requested' : 'mandate_requested', {
       request_id: id,
       mandate_id: mandate.id,
-      agent: agent.name,
+      ...(o.confirmation ? { confirms: o.confirmation.of.id } : {}),
+      agent: o.confirmation ? agents.get(o.confirmation.of.agentId)?.name : (agent as { name?: string }).name,
       scope: scopeLine(mandate),
       purpose: mandate.purpose,
       ...(it ? { profile: `${o.profile} (simulated)` } : {}),
@@ -440,6 +451,8 @@ export async function startPlatform(opts: PlatformOptions): Promise<PlatformServ
       error: r.error,
       expires_at: new Date(r.expiresAt * 1000).toISOString(),
       ...(r.profile ? { profile: r.profile } : {}),
+      ...(r.confirms ? { confirms: r.confirms } : {}),
+      ...(r.root ? { confirmation: r.root } : {}),
       claims: r.disclosure,
       ...requestLinks(r),
     };
@@ -511,6 +524,17 @@ export async function startPlatform(opts: PlatformOptions): Promise<PlatformServ
         acceptedVcts: [PID_VCT, IT_WALLET_PID_VCT],
       });
       r.state = 'active';
+      if (r.confirms) {
+        // A payment confirmation is not a mandate the agent acts under: the agent presents it with that payment.
+        r.root = root;
+        events.append('payment_confirmed', {
+          request_id: r.id,
+          confirms: r.confirms,
+          person: `${verified.principal.given_name ?? ''} ${verified.principal.family_name ?? ''}`.trim(),
+          scope: scopeLine(r.mandate),
+        });
+        return;
+      }
       const record: MandateRecord = {
         id: r.mandate.id,
         mandate: r.mandate,
@@ -763,6 +787,31 @@ export async function startPlatform(opts: PlatformOptions): Promise<PlatformServ
     );
     sendJson(res, 201, mandateView(m));
   });
+  // A wallet confirmation of one payment above `limits.confirm_above`, for the agent of this mandate.
+  router.post('/api/mandates/:id/confirmations', async (req, res) => {
+    const m = getMandate(req);
+    if (effectiveState(m) !== 'active') throw new HttpError(409, 'mandate is not active');
+    const body = await readFields(req, 16 * 1024);
+    if (typeof body.action !== 'string' || typeof body.counterparty !== 'string') throw new HttpError(400, 'action and counterparty required');
+    const amount = parseAmount(body.amount);
+    if (!amount) throw new HttpError(400, 'amount required');
+    // The account the person approved for this payee, when the chain lists accounts.
+    const account = m.mandate.accounts?.find((a) => {
+      try {
+        return payeeAccounts([body.counterparty as string])[0].iban === a.iban;
+      } catch {
+        return false;
+      }
+    });
+    let mandate: Mandate;
+    try {
+      mandate = createPaymentConfirmation({ agentJwk: m.mandate.agent.jwk, action: body.action, counterparty: body.counterparty, amount, ...(account ? { account } : {}) });
+    } catch (e) {
+      throw new HttpError(400, (e as Error).message);
+    }
+    const r = await createRequest('', { actions: mandate.actions }, { confirmation: { of: m, mandate } });
+    sendJson(res, 201, requestView(r));
+  });
   router.post('/api/mandates/:id/invocations', async (req, res) => {
     const m = getMandate(req);
     const body = await readFields(req, 64 * 1024);
@@ -838,7 +887,7 @@ ${rpAnchorPem ? `<p class="muted" style="font-size:13px">A Plenipo build of the 
     return `<dl class="kv"><dt>Purpose</dt><dd>${escapeHtml(m.purpose ?? '')}</dd>
 <dt>Actions</dt><dd>${m.actions.map((a) => `<code>${escapeHtml(a)}</code>`).join(' ')}</dd>
 <dt>Counterparties</dt><dd>${(m.counterparties ?? ['any']).map((c) => `${escapeHtml(counterpartyLabel(c, bankHost))} <span class="muted mono">${escapeHtml(c)}</span>`).join('<br>')}</dd>
-<dt>Limits</dt><dd>${m.limits ? `${m.limits.per_operation !== undefined ? formatEuro(m.limits.per_operation) + ' per payment' : ''}${m.limits.total !== undefined ? ', ' + formatEuro(m.limits.total) + ' in total' : ''}${m.limits.max_operations !== undefined ? ', at most ' + m.limits.max_operations + ' payments' : ''}` : 'none'}</dd>
+<dt>Limits</dt><dd>${m.limits ? `${m.limits.per_operation !== undefined ? formatEuro(m.limits.per_operation) + ' per payment' : ''}${m.limits.total !== undefined ? ', ' + formatEuro(m.limits.total) + ' in total' : ''}${m.limits.max_operations !== undefined ? ', at most ' + m.limits.max_operations + ' payments' : ''}${m.limits.confirm_above !== undefined ? ', payments above ' + formatEuro(m.limits.confirm_above) + ' confirmed in the wallet' : ''}` : 'none'}</dd>
 <dt>Valid</dt><dd>${formatTime(m.nbf)} → ${formatTime(m.exp)}</dd>
 <dt>Sub-delegation</dt><dd>${m.delegation?.max_depth ? `up to ${m.delegation.max_depth} level(s)` : 'not allowed'}</dd></dl>`;
   }

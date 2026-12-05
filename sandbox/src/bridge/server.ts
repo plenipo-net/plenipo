@@ -22,6 +22,7 @@ const OWN_TOOLS = [
         per_payment_eur: { type: 'number', description: 'Maximum amount of one payment, in euro' },
         total_eur: { type: 'number', description: 'Maximum total of all payments, in euro' },
         max_payments: { type: 'number', description: 'Optional: maximum number of payments under the mandate, whatever their amounts' },
+        confirm_above_eur: { type: 'number', description: 'Optional: payments above this amount in euro need the person to confirm each one in the wallet (see confirm_payment)' },
         payee_accounts: {
           type: 'boolean',
           description: 'Optional: also bind the payees to the IBANs in the bank register, shown to the person in the wallet; the bank then refuses to pay any other account. Default false.',
@@ -49,6 +50,20 @@ const OWN_TOOLS = [
     inputSchema: {
       type: 'object',
       properties: { demo_code: { type: 'string', description: 'Optional: the six-character demo code of a journey started in an earlier connection' } },
+    },
+  },
+  {
+    name: 'confirm_payment',
+    description:
+      'Ask the person to confirm one payment in their wallet, when the bank answered CONFIRMATION_REQUIRED (the mandate wants payments above an amount confirmed one by one). ' +
+      'Returns a link for the person; once they confirmed, call transfer again with the same payee and amount.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        payee: { type: 'string', description: 'The payee id of the payment to confirm' },
+        amount_cents: { type: 'number', description: 'The amount of the payment, in euro cents' },
+      },
+      required: ['payee', 'amount_cents'],
     },
   },
   {
@@ -124,6 +139,9 @@ export function createBridgeServer(
           break;
         case 'mandate_status':
           out = await core.mandateStatus(args as { demo_code?: string });
+          break;
+        case 'confirm_payment':
+          out = await core.confirmPayment(args);
           break;
         case 'revoke_mandate':
           out = await core.revokeMandate();

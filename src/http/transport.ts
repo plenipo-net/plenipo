@@ -7,11 +7,13 @@
  * Both values are hostile input: sizes are checked before decoding, the encoding is strict, and the
  * decoded chain must have exactly the MandateChain shape. Everything else is left to verifyAuthorization.
  */
-import type { MandateChain } from '../types.js';
+import type { MandateChain, RootAuthorization } from '../types.js';
 import { GATEWAY_PROBLEMS, type ProblemSpec } from './errors.js';
 
 export const CHAIN_HEADER = 'plenipo-chain';
 export const INVOCATION_HEADER = 'plenipo-invocation';
+/** Optional: the wallet confirmation of this payment (spec section 6.2), base64url of its JSON. */
+export const CONFIRMATION_HEADER = 'plenipo-confirmation';
 
 export const DEFAULT_MAX_CHAIN_HEADER_BYTES = 64 * 1024;
 export const DEFAULT_MAX_INVOCATION_HEADER_BYTES = 8 * 1024;
@@ -33,7 +35,7 @@ export interface HeaderLimits {
 }
 
 export type ParsedAuthorization =
-  | { ok: true; chain: MandateChain; invocation: string }
+  | { ok: true; chain: MandateChain; invocation: string; confirmation?: RootAuthorization }
   | { ok: false; problem: ProblemSpec; /** Internal reason, for the audit log only. */ reason: string };
 
 function fail(problem: ProblemSpec, reason: string): ParsedAuthorization {
@@ -45,9 +47,13 @@ export function encodeChainHeader(chain: MandateChain): string {
   return Buffer.from(JSON.stringify({ root: chain.root, delegations: chain.delegations }), 'utf8').toString('base64url');
 }
 
-/** Builds the two request headers an agent sends. */
-export function authorizationHeaders(chain: MandateChain, invocation: string): Record<string, string> {
-  return { 'Plenipo-Chain': encodeChainHeader(chain), 'Plenipo-Invocation': invocation };
+/** Builds the request headers an agent sends: the chain, the invocation and, when needed, a wallet confirmation. */
+export function authorizationHeaders(chain: MandateChain, invocation: string, confirmation?: RootAuthorization): Record<string, string> {
+  return {
+    'Plenipo-Chain': encodeChainHeader(chain),
+    'Plenipo-Invocation': invocation,
+    ...(confirmation ? { 'Plenipo-Confirmation': Buffer.from(JSON.stringify({ transaction_data: confirmation.transaction_data, presentation: confirmation.presentation }), 'utf8').toString('base64url') } : {}),
+  };
 }
 
 function isPlainObject(x: unknown): x is Record<string, unknown> {
@@ -91,6 +97,13 @@ export function asMandateChain(x: unknown): MandateChain | undefined {
   return { root: out, delegations: [...d] };
 }
 
+/** Checks that a decoded value is exactly a wallet confirmation: `{ transaction_data, presentation }` strings. */
+export function asConfirmation(x: unknown): RootAuthorization | undefined {
+  if (!isPlainObject(x) || !hasExactly(x, ['transaction_data', 'presentation'])) return undefined;
+  if (typeof x.transaction_data !== 'string' || typeof x.presentation !== 'string') return undefined;
+  return { transaction_data: x.transaction_data, presentation: x.presentation };
+}
+
 /**
  * Reads and decodes the authorization headers. A repeated header arrives joined with ", " and fails the
  * strict encoding check, so an intermediary cannot append a second chain.
@@ -119,5 +132,18 @@ export function parseAuthorizationHeaders(headers: Headers, limits: HeaderLimits
   }
   const chain = asMandateChain(decoded);
   if (!chain) return fail(GATEWAY_PROBLEMS.malformed_authorization, 'Plenipo-Chain does not have the MandateChain shape');
-  return { ok: true, chain, invocation };
+  const confirmationValue = headers.get(CONFIRMATION_HEADER);
+  if (confirmationValue === null) return { ok: true, chain, invocation };
+  if (confirmationValue.length > maxChain) return fail(GATEWAY_PROBLEMS.header_too_large, `Plenipo-Confirmation is longer than ${maxChain} bytes`);
+  const cBytes = B64URL_RE.test(confirmationValue) ? Buffer.from(confirmationValue, 'base64url') : undefined;
+  if (!cBytes || cBytes.toString('base64url') !== confirmationValue) return fail(GATEWAY_PROBLEMS.malformed_authorization, 'Plenipo-Confirmation is not canonical base64url');
+  let c: unknown;
+  try {
+    c = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(cBytes));
+  } catch {
+    return fail(GATEWAY_PROBLEMS.malformed_authorization, 'Plenipo-Confirmation is not UTF-8 JSON');
+  }
+  const confirmation = asConfirmation(c);
+  if (!confirmation) return fail(GATEWAY_PROBLEMS.malformed_authorization, 'Plenipo-Confirmation does not have the expected shape');
+  return { ok: true, chain, invocation, confirmation };
 }

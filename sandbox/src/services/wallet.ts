@@ -413,10 +413,11 @@ export async function startWallet(opts: WalletOptions): Promise<WalletService> {
       ? `<li>${m.limits.per_operation !== undefined ? `At most <strong>${formatEuro(m.limits.per_operation)}</strong> per payment` : 'No per-payment limit'}</li>
 <li>${m.limits.total !== undefined ? `At most <strong>${formatEuro(m.limits.total)}</strong> in total` : 'No total limit'}</li>${
           m.limits.max_operations !== undefined ? `\n<li>At most <strong>${m.limits.max_operations}</strong> ${m.limits.max_operations === 1 ? 'payment' : 'payments'}</li>` : ''
-        }`
+        }${m.limits.confirm_above !== undefined ? `\n<li>Payments above <strong>${formatEuro(m.limits.confirm_above)}</strong> confirmed by you, one by one</li>` : ''}`
       : '<li><strong>No spending limits</strong></li>';
     const days = Math.round((m.exp - m.nbf) / 3600 / 24);
-    return `<h3>An AI agent asks for a mandate</h3><p style="font-size:17px;margin:4px 0 0">${escapeHtml(m.purpose ?? 'No purpose given')}</p>
+    const isConfirmation = m.limits?.max_operations === 1 && m.limits.per_operation !== undefined && m.limits.per_operation === m.limits.total && m.exp - m.nbf <= 600;
+    return `<h3>${isConfirmation ? 'An AI agent asks you to confirm one payment' : 'An AI agent asks for a mandate'}</h3><p style="font-size:17px;margin:4px 0 0">${escapeHtml(m.purpose ?? 'No purpose given')}</p>
 <h3>It will be able to</h3><ul>${actions}</ul>
 <h3>Payments only to</h3><ul>${cps}</ul>${
       m.accounts

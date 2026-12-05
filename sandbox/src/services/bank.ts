@@ -11,6 +11,8 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
 import {
+  asConfirmation,
+  type RootAuthorization,
   InMemoryIdempotencyStore,
   InMemoryNonceStore,
   InMemorySpendingLedger,
@@ -462,11 +464,23 @@ export async function startBank(opts: BankOptions): Promise<BankService> {
     run: (acct: Account, mandateId: string) => ToolResult,
   ) {
     const { chain, invocation } = readAuth(req);
+    // A wallet confirmation for a payment above `confirm_above`, when the agent sends one.
+    const confirmationHeader = req.headers['plenipo-confirmation'];
+    let confirmation: RootAuthorization | undefined;
+    if (typeof confirmationHeader === 'string') {
+      try {
+        confirmation = asConfirmation(fromBase64urlJson(confirmationHeader));
+      } catch {
+        confirmation = undefined;
+      }
+      if (!confirmation) throw new HttpError(400, 'Plenipo-Confirmation must be base64url JSON of { transaction_data, presentation }');
+    }
     const call = bindCall(bindings[tool], args);
     if (call.counterparty === undefined || call.amount === undefined) throw new HttpError(400, 'invalid request');
     const d = await verifyAuthorization(chain, invocation, {
       ...verifyOptions(audiences.rest),
       now: now(),
+      ...(confirmation ? { confirmation } : {}),
       expected: { action: call.action, counterparty: call.counterparty, amount: call.amount, args, account: registerIbanOf(call.counterparty) ?? null },
     });
     recordDecision('rest', tool, d, call, invocation);

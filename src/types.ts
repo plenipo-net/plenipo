@@ -26,6 +26,11 @@ export interface Limits {
    * their amounts. Added in profile 0.3: a verifier of profile 0.2 refuses a mandate that carries it.
    */
   max_operations?: number;
+  /**
+   * Payments above this amount, in ISO 4217 minor units, need a confirmation of that single payment from the
+   * person's wallet, presented with the invocation (spec section 6.2). Added in profile 0.3.
+   */
+  confirm_above?: number;
 }
 
 export interface Mandate {
@@ -169,6 +174,10 @@ export type DenyCode =
   | 'LIMIT_TOTAL'
   /** The call would exceed the number of payments a mandate in the chain allows (`limits.max_operations`). */
   | 'LIMIT_OPERATIONS'
+  /** The amount is above `limits.confirm_above` and no confirmation from the wallet came with the call. */
+  | 'CONFIRMATION_REQUIRED'
+  /** The confirmation that came with the call does not verify, is for another payment or was already used. */
+  | 'CONFIRMATION_INVALID'
   | 'DISPLAY_MISMATCH'
   | 'ROOT_POLICY'
   | 'ATTESTATION_UNTRUSTED'
@@ -242,6 +251,8 @@ export type Decision =
        * Its `name` is what the person approved; a service checks it with Verification of Payee.
        */
       payee_account?: PayeeAccount;
+      /** Present when the payment came with a wallet confirmation (`limits.confirm_above`): its mandate id. */
+      confirmation?: { mandate_id: string; approved_at: number };
       /**
        * Present when the invocation carries an idempotency key: the attempt that now holds it. The caller
        * must end it on the idempotency store with the outcome of the action (`finish`), as it settles the

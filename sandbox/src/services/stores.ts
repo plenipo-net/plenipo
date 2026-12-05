@@ -93,7 +93,8 @@ export function storeOptionsFromEnv(env = process.env): StoreOptions {
 }
 
 // Invocations are accepted up to 120 s old with 60 s of skew: nonces must be remembered at least that long.
-const NONCE_RETENTION = nonceRetentionSeconds({ maxInvocationAgeSeconds: 120, skewSeconds: 60 });
+// Covers wallet confirmations too: a used one is remembered while it could still be presented.
+const NONCE_RETENTION = nonceRetentionSeconds({ maxInvocationAgeSeconds: 120, skewSeconds: 60, confirmations: true });
 
 async function optionalImport<T>(name: string): Promise<T> {
   try {

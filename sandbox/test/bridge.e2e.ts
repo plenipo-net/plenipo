@@ -48,7 +48,7 @@ describe('MCP bridge over stdio', () => {
   it('lists its own tools and mirrors the bank tools', async () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
-      ['block_card', 'explain_last_decision', 'get_balance', 'list_payees', 'mandate_status', 'request_mandate', 'revoke_mandate', 'transfer'].sort(),
+      ['block_card', 'confirm_payment', 'explain_last_decision', 'get_balance', 'list_payees', 'mandate_status', 'request_mandate', 'revoke_mandate', 'transfer'].sort(),
     );
     const transfer = tools.find((t) => t.name === 'transfer')!;
     expect(Object.keys(transfer.inputSchema.properties ?? {}).sort()).toEqual(['amount_cents', 'payee', 'reference']);
@@ -160,6 +160,53 @@ describe('MCP bridge over stdio', () => {
     expect(text(status)).toMatch(/Mandate active, granted by Maria Rossi/);
     const ok = await call('transfer', { payee: 'telenord.example', amount_cents: 2990, reference: 'TeleNord 2026-10' });
     expect(text(ok)).toMatch(/Paid € 29.90 to telenord.example/);
+  });
+
+  it('asks the person to confirm a payment above the threshold and attaches the confirmation', async () => {
+    const req = await call('request_mandate', {
+      payees: ['lumen-energia.example', 'acquaviva.example'],
+      per_payment_eur: 150,
+      total_eur: 300,
+      confirm_above_eur: 50,
+      days: 7,
+      purpose: 'Pay the electricity and water bills, confirming any payment above 50 euro',
+    });
+    const d = req.structuredContent!;
+    const walletApprove = async (clientId: string, requestUri: string) => {
+      const w = (await (
+        await fetch(`${sb.urls.wallet}/api/requests`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ client_id: clientId, request_uri: requestUri, person: 'maria' }),
+        })
+      ).json()) as { id: string };
+      await fetch(`${sb.urls.wallet}/api/requests/${w.id}/decision`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ decision: 'approve', person: 'maria' }),
+      });
+    };
+    await walletApprove(d.client_id, d.request_uri);
+    expect(text(await call('mandate_status'))).toMatch(/Mandate active/);
+
+    const lumen = { payee: 'lumen-energia.example', amount_cents: 8430, reference: 'Lumen 2026-11' };
+    expect(text(await call('transfer', lumen))).toMatch(/^plenipo: DENY CONFIRMATION_REQUIRED/);
+    expect(text(await call('explain_last_decision'))).toMatch(/confirm_payment/);
+
+    const ask = await call('confirm_payment', { payee: 'lumen-energia.example', amount_cents: 8430 });
+    expect(ask.isError).toBeFalsy();
+    const c = ask.structuredContent!;
+    expect(text(ask)).toContain(c.wallet_url);
+    // Not confirmed yet: the bridge attaches nothing and the bank still asks for it.
+    expect(text(await call('transfer', lumen))).toMatch(/^plenipo: DENY CONFIRMATION_REQUIRED/);
+    await walletApprove(c.client_id, c.request_uri);
+    const paid = await call('transfer', lumen);
+    expect(paid.isError).toBeFalsy();
+    expect(text(paid)).toMatch(/Paid € 84.30 to lumen-energia.example/);
+    // Spent: the next payment of the same amount needs a new confirmation.
+    expect(text(await call('transfer', { ...lumen, reference: 'Lumen 2026-12' }))).toMatch(/^plenipo: DENY CONFIRMATION_REQUIRED/);
+    const small = await call('transfer', { payee: 'acquaviva.example', amount_cents: 4120, reference: 'AcquaViva Q4 2026' });
+    expect(small.isError).toBeFalsy();
   });
 
   it('logs to stderr only', () => {

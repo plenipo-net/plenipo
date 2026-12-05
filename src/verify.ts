@@ -2,7 +2,7 @@ import { calculateJwkThumbprint, decodeJwt, importJWK, jwtVerify } from 'jose';
 import { mandateHash } from './encoding.js';
 import { DelegationError, isSdJwtDelegation, verifyDelegateSdJwt, type DelegationFormat } from './delegate-sdjwt.js';
 import { argsHash, chainHash } from './invocation.js';
-import { nowSeconds } from './mandate.js';
+import { MAX_CONFIRMATION_SECONDS, nowSeconds } from './mandate.js';
 import { InMemoryNonceStore, InMemoryRevocationRegistry, InMemorySpendingLedger, type NonceStore, type RevocationRegistry, type SpendingLedger } from './registry.js';
 import { duplicateScope, idempotencyScope, InMemoryIdempotencyStore, requestFingerprint, type IdempotencyRecord, type IdempotencyStore } from './idempotency.js';
 import type { RepresentationVerifyOptions } from './legal.js';
@@ -32,6 +32,7 @@ import {
   type Mandate,
   type MandateChain,
   type PayeeAccount,
+  type RootAuthorization,
   type PathEntry,
   type TrustedIssuer,
 } from './types.js';
@@ -114,6 +115,12 @@ export interface VerifyOptions {
    * in-memory stores (CONFIGURATION) unless `singleInstance` says the service is a single process.
    */
   strict?: boolean | StrictOptions;
+  /**
+   * The wallet confirmation of this payment, presented by the agent with the invocation, when the amount is
+   * above `limits.confirm_above` of a mandate in the chain: the root authorization of a one-time mandate built
+   * with `createPaymentConfirmation` (spec section 6.2). Ignored when no confirmation is needed.
+   */
+  confirmation?: RootAuthorization;
   /** This relying party's identifier; must equal the invocation `aud`. */
   audience: string;
   /** Single-use nonce store. Required: without it a captured invocation could be replayed. */
@@ -315,6 +322,77 @@ async function claimDuplicate(
 /** True when a host name has a punycode label (`xn--`). */
 function hasPunycodeLabel(host: string): boolean {
   return host.split('.').some((label) => label.startsWith('xn--'));
+}
+
+/**
+ * Verifies a wallet confirmation (spec section 6.2): a root authorization, from a trusted PID provider, of a
+ * one-time mandate for exactly the invocation's action, payee, amount and account, given to the leaf agent's
+ * key, valid now for at most MAX_CONFIRMATION_SECONDS, approved by the person who approved the chain.
+ */
+async function verifyConfirmation(
+  c: RootAuthorization,
+  ctx: {
+    opts: VerifyOptions;
+    now: number;
+    skew: number;
+    root: Awaited<ReturnType<typeof verifyRoot>>;
+    leaf: Mandate;
+    inv: InvocationPayload & { amount: Amount };
+    account: PayeeAccount | undefined;
+  },
+): Promise<{ mandate: Mandate; approvedAt: number; spendKey: string }> {
+  const { opts, now, skew, root, leaf, inv } = ctx;
+  const bad = (why: string, detail?: string): never => {
+    throw new Deny('CONFIRMATION_INVALID', `the confirmation ${why}`, undefined, detail);
+  };
+  if (!c || typeof c !== 'object' || c.presentations !== undefined || c.mandate !== undefined) bad('is not a plain wallet approval');
+  let r: Awaited<ReturnType<typeof verifyRoot>>;
+  try {
+    // The PID status of the person was checked for the chain; this presentation proves the same person again.
+    r = await verifyRoot(c, {
+      trustedIssuers: opts.trustedIssuers,
+      trustAnchors: opts.trustAnchors,
+      requiredPolicyOids: opts.requiredPolicyOids,
+      requiredEkus: opts.requiredEkus,
+      now,
+      acceptedVcts: opts.acceptedPidVcts,
+      skewSeconds: skew,
+      pidStatus: 'skip',
+    });
+  } catch (e) {
+    if (e instanceof RootError) return bad('does not verify', e.message);
+    throw e;
+  }
+  if (opts.acceptedRootAudiences && !opts.acceptedRootAudiences.includes(r.keyBinding.aud as string)) bad('was obtained by a platform this service does not accept');
+  const m = r.mandate;
+  if (validateMandate(m, opts.policy).length) bad('is not a valid mandate');
+  if (r.pidIssuer !== root.pidIssuer) bad('comes from another PID provider');
+  const claims = Object.entries(root.principal);
+  if (!claims.length || claims.some(([k, v]) => JSON.stringify(r.principal[k]) !== JSON.stringify(v))) bad('was approved by another person');
+  const [a, b] = await Promise.all([calculateJwkThumbprint(m.agent.jwk, 'sha256'), calculateJwkThumbprint(leaf.agent.jwk, 'sha256')]);
+  if (a !== b) bad('is for another agent');
+  const l = m.limits;
+  if (
+    m.actions.length !== 1 ||
+    m.actions[0] !== inv.action ||
+    m.counterparties?.length !== 1 ||
+    m.counterparties[0] !== inv.counterparty ||
+    !l ||
+    l.currency !== inv.amount.currency ||
+    l.per_operation !== inv.amount.value ||
+    l.total !== inv.amount.value ||
+    l.max_operations !== 1 ||
+    (m.delegation?.max_depth ?? 0) !== 0 ||
+    m.principal !== undefined
+  ) {
+    bad('is for another payment');
+  }
+  if (ctx.account) {
+    if (m.accounts?.length !== 1 || m.accounts[0].iban !== ctx.account.iban || m.accounts[0].name !== ctx.account.name) bad('is for another account');
+  }
+  if (m.exp - m.nbf > MAX_CONFIRMATION_SECONDS) bad(`lasts more than ${MAX_CONFIRMATION_SECONDS} seconds`);
+  if (now + skew < m.nbf || now >= m.exp) bad('is not valid now');
+  return { mandate: m, approvedAt: r.approvedAt, spendKey: `plenipo-confirmation:${mandateHash(m)}` };
 }
 
 function statusOriginsOf(trust: TrustConfig): string[] {
@@ -594,6 +672,30 @@ export async function verifyAuthorization(
       }
     }
 
+    // 6c. Wallet confirmation above `limits.confirm_above`: a one-time mandate the same person approved for
+    //     exactly this payment, by this agent, minutes ago. Verified without network access; spent at the end.
+    let confirmation: { mandate: Mandate; approvedAt: number; spendKey: string } | undefined;
+    const confirmAbove = mandates.reduce<number | undefined>(
+      (min, m) => (m.limits?.confirm_above !== undefined && (min === undefined || m.limits.confirm_above < min) ? m.limits.confirm_above : min),
+      undefined,
+    );
+    if (!noMoney && confirmAbove !== undefined && inv.amount && inv.amount.value > confirmAbove) {
+      const retention = opts.nonces.retentionSeconds;
+      if (typeof retention === 'number' && retention < MAX_CONFIRMATION_SECONDS + skew) {
+        throw new Deny('CONFIGURATION', 'the nonce store forgets used confirmations before they expire');
+      }
+      if (!opts.confirmation) throw new Deny('CONFIRMATION_REQUIRED', `payments above ${confirmAbove} need a confirmation from the wallet`);
+      confirmation = await verifyConfirmation(opts.confirmation, {
+        opts,
+        now,
+        skew,
+        root,
+        leaf,
+        inv: inv as InvocationPayload & { amount: Amount },
+        account: payeeAccount,
+      });
+    }
+
     // 6a. Payment safeguards. A call moves money unless the relying party declared it does not; without a
     //     declaration, when the invocation states an amount.
     const movesMoney = !noMoney && (ex?.amount !== undefined || inv.amount !== undefined);
@@ -739,6 +841,10 @@ export async function verifyAuthorization(
       }
       // 9. Replay. Checked last, so a denied invocation does not burn its nonce.
       if (!nonceConsumed) await consumeNonce();
+      // A confirmation is good for one payment: spent with the nonce of the call it confirmed.
+      if (confirmation && !(await opts.nonces.consume(confirmation.spendKey))) {
+        throw new Deny('CONFIRMATION_INVALID', 'this confirmation was already used');
+      }
     } catch (e) {
       // Best effort: the original failure is what the caller must see. A reservation left pending keeps
       // counting (safe side); a key left in progress turns unresolved after the lease (safe side too).
@@ -764,6 +870,7 @@ export async function verifyAuthorization(
       ...(reservation ? { reservation } : {}),
       ...(operationReservation ? { operation_reservation: operationReservation } : {}),
       ...(payeeAccount ? { payee_account: payeeAccount } : {}),
+      ...(confirmation ? { confirmation: { mandate_id: confirmation.mandate.id, approved_at: confirmation.approvedAt } } : {}),
       ...(idem ? { idempotency: idem } : {}),
       ...(dup ? { duplicate: dup } : {}),
       // Never throws: the reservation above must not be left behind by an identifier for policy engines.

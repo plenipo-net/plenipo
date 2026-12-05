@@ -86,6 +86,7 @@ Each prints PASS or FAIL against the expected outcome, step by step.
 | `idempotent-retry` | The answer to a payment is lost; the agent sends the same call again with the same idempotency key | the stored result of the first payment, paid once; the same key for another amount is `IDEMPOTENCY_CONFLICT` |
 | `payee-account` | The mandate binds AcquaViva to its IBAN; the bank's payee register is then changed to another IBAN | `COUNTERPARTY_NOT_PERMITTED` while the register is changed; paid before and after |
 | `payment-count` | A mandate allows two payments, 300 euro in total; the agent pays two bills and tries a third | the third is `LIMIT_OPERATIONS`; a balance read still passes |
+| `payment-confirmation` | A mandate for bills up to 150 euro asks the person to confirm any payment above 50; the agent pays 41.20, then 84.30 | 41.20 is paid; 84.30 is `CONFIRMATION_REQUIRED`, then paid with the confirmation from the wallet; the confirmation used again, or for 84.31, is `CONFIRMATION_INVALID` |
 | `duplicate-bill` | The agent pays a bill, then pays the same bill again as a new call, with a new key or none, and through the REST API | `DUPLICATE_SUSPECTED` every time, debited once; another bill to the same payee is paid |
 | `retry-after-crash` | Core banking times out after debiting; the agent retries with the same key | `IDEMPOTENCY_UNRESOLVED` until the bank reconciles, then `ALREADY_EXECUTED`; debited once (not run on request in a public sandbox) |
 | `expired` | A one-hour mandate, then the bank clock moved one hour ahead | ALLOW, then `EXPIRED` |
@@ -150,7 +151,10 @@ Questions that tend to come up:
 `npm run bridge` runs a stdio MCP server (built to `dist/bridge.js` by `npm run build:bridge`) that lets
 Claude act at the bank: it holds the agent key itself, asks the platform for a mandate with
 `request_mandate` and returns the wallet link for you to approve, mirrors the bank's tools and signs
-every call for its exact arguments and chain. The bridge runs with Node on your machine, also when the
+every call for its exact arguments and chain. With `confirm_above_eur` in `request_mandate`, a payment above
+that amount is answered `CONFIRMATION_REQUIRED`: `confirm_payment` returns a wallet link for that one payment,
+and once the person confirms, the next `transfer` with the same payee and amount carries the confirmation.
+The bridge runs with Node on your machine, also when the
 sandbox runs in Docker: `cd sandbox && npm ci && npm run build:bridge`.
 
 Its state (agent key, approved chain, a request waiting for approval) lives in a private file,

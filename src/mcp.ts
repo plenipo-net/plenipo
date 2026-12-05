@@ -1,7 +1,8 @@
 import { argsHash } from './invocation.js';
 import { DEFAULT_MAX_REPLAY_BYTES, MAX_STORED_RESULT_BYTES, type AttemptOutcome } from './idempotency.js';
 import { verifyAuthorization, type VerifyOptions } from './verify.js';
-import type { Amount, Decision, MandateChain } from './types.js';
+import type { Amount, Decision, MandateChain, RootAuthorization } from './types.js';
+import { asConfirmation } from './http/transport.js';
 
 /** Key under which a client puts the authorization in the MCP request `_meta`. */
 export const META_KEY = 'plenipo/authorization';
@@ -23,6 +24,8 @@ export const REPLAY_META_KEY = 'plenipo/replay';
 export interface PlenipoMeta {
   chain: MandateChain;
   invocation: string;
+  /** The wallet confirmation of this payment, when the amount is above `limits.confirm_above` (spec 6.2). */
+  confirmation?: RootAuthorization;
 }
 
 export interface GuardOptions<Args> extends Omit<VerifyOptions, 'expected' | 'now'> {
@@ -202,7 +205,17 @@ export function guardTool<Args>(handler: Handler<Args>, opts: GuardOptions<Args>
     }
 
     const now = typeof clock === 'function' ? clock() : clock;
-    const decision = await verifyAuthorization(meta.chain, meta.invocation, { ...verifyOpts, ...(now !== undefined ? { now } : {}), expected });
+    let confirmation: RootAuthorization | undefined;
+    if (meta.confirmation !== undefined) {
+      confirmation = asConfirmation(meta.confirmation);
+      if (!confirmation) return denied('MALFORMED', 'the confirmation in _meta is not { transaction_data, presentation }');
+    }
+    const decision = await verifyAuthorization(meta.chain, meta.invocation, {
+      ...verifyOpts,
+      ...(now !== undefined ? { now } : {}),
+      ...(confirmation ? { confirmation } : {}),
+      expected,
+    });
     const reservation = decision.decision === 'ALLOW' ? decision.reservation : undefined;
     try {
       onDecision?.(decision, args);

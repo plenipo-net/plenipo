@@ -1,6 +1,6 @@
 # Threat model: the payment moment
 
-Status: December 2026, library 0.10.0, with the payment safeguards of #83 and the profile 0.3 draft members `accounts` and `limits.max_operations`. This document lists what can go
+Status: December 2026, library 0.11.0, with the payment safeguards of #83 and the profile 0.3 draft members `accounts`, `limits.max_operations` and `limits.confirm_above`. This document lists what can go
 wrong when an agent pays under a Plenipo mandate, what stops it, and what is left to the relying party. The
 verification rules are in [spec.md](spec.md), their reasons in [design.md](design.md).
 
@@ -32,7 +32,7 @@ verification rules are in [spec.md](spec.md), their reasons in [design.md](desig
 | T12 | The agent edits its own mandate | the wallet signs the hash of the transaction data: `TX_DATA_MISMATCH` | verifier | none found |
 | T13 | A revoked mandate or PID keeps paying | status lists; `maxStatusAgeSeconds` (30 s by default under `strict` on payments) | verifier | the cache lifetime without `strict` or a route bound; HTTP caches that ignore `Cache-Control` |
 | T14 | Theft of the agent key | the key signs only inside the mandate's limits; revocation | agent host | payments within the mandate until revoked: keep keys in an OS keystore or HSM, short mandates, low totals |
-| T15 | Injected instructions make the agent pay an allowed payee the wrong amount | per-operation limit, duplicates | verifier | within limits, a wrong but allowed payment passes: confirmation in the wallet above a threshold is planned for profile 0.3 |
+| T15 | Injected instructions make the agent pay an allowed payee the wrong amount | per-operation limit, duplicates; `limits.confirm_above`: above it, the person confirms each payment in the wallet for that payee, amount and agent, once (`CONFIRMATION_REQUIRED`, `CONFIRMATION_INVALID`) | verifier, wallet | below the threshold a wrong but allowed payment passes; a person who confirms without reading |
 | T16 | A compromised release of the library | npm trusted publishing (OIDC) from the release workflow, actions pinned by commit, Dependabot, CodeQL | CI | maintainer account takeover: 2FA on GitHub and npm |
 
 ## Configuration a payment service needs
@@ -49,11 +49,10 @@ and long invocation ages. See [integration.md](integration.md#payment-safeguards
 
 [`test/payment-redteam.test.ts`](../test/payment-redteam.test.ts) holds 33 attacks on the payment moment with
 what the defaults do; [`test/payment-safeguards.test.ts`](../test/payment-safeguards.test.ts) shows the
-safeguards stopping the ones that pass. The sandbox scenario `duplicate-bill` runs T6 end to end.
+safeguards stopping the ones that pass; [`test/payment-confirmation.test.ts`](../test/payment-confirmation.test.ts) covers the wallet confirmation. The sandbox scenarios `duplicate-bill` and `payment-confirmation` run T6 and T15 end to end.
 
 ## Not yet covered
 
 - Verification of Payee itself stays with the relying party's PSP: the library hands it the approved holder name.
 - Limits per period (`limits.window`), beyond the count over the mandate's life.
-- Confirmation in the wallet above a threshold for a single payment.
 - An audit by an external security firm.

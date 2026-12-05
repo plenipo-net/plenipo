@@ -7,7 +7,7 @@ import { GATEWAY_PROBLEMS, problemFromSpec, problemResponse } from './errors.js'
 import type { AllowDecision, Gateway, GatewayOptions, GatewayRoute } from './gateway.js';
 import { createGateway, DEFAULT_MAX_BODY_BYTES, jsonMediaType, OUTCOME_HEADER } from './gateway.js';
 import { pathProblem, TargetError, urlFromRawTarget } from './target.js';
-import { CHAIN_HEADER, INVOCATION_HEADER } from './transport.js';
+import { CHAIN_HEADER, CONFIRMATION_HEADER, INVOCATION_HEADER } from './transport.js';
 
 export interface NodeAdapterOptions {
   /**
@@ -167,7 +167,7 @@ function hasBody(req: IncomingMessage): boolean {
 }
 
 // The Plenipo headers carry PID data; a client-supplied Plenipo-Outcome must never look like the API's own.
-const AUTH_HEADERS = new Set([CHAIN_HEADER, INVOCATION_HEADER, OUTCOME_HEADER]);
+const AUTH_HEADERS = new Set([CHAIN_HEADER, INVOCATION_HEADER, CONFIRMATION_HEADER, OUTCOME_HEADER]);
 
 /** Removes the PID-bearing Plenipo headers from a Node request, so handlers and their loggers never see them. */
 function stripAuthorizationHeaders(req: IncomingMessage): void {

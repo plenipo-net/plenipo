@@ -26,7 +26,7 @@ import {
   type ProblemResponseOptions,
   type ProblemSpec,
 } from './errors.js';
-import { CHAIN_HEADER, INVOCATION_HEADER, parseAuthorizationHeaders, type HeaderLimits } from './transport.js';
+import { CHAIN_HEADER, CONFIRMATION_HEADER, INVOCATION_HEADER, parseAuthorizationHeaders, type HeaderLimits } from './transport.js';
 import { pathProblem } from './target.js';
 
 export type AllowDecision = Extract<Decision, { decision: 'ALLOW' }>;
@@ -530,6 +530,7 @@ function forwardRequest(req: Request, ctx: RouteContext, keepAuth: boolean): Req
   if (!keepAuth) {
     headers.delete(CHAIN_HEADER);
     headers.delete(INVOCATION_HEADER);
+    headers.delete(CONFIRMATION_HEADER);
   }
   // Only the API may state an outcome; a client-supplied one must not reach it looking like its own.
   headers.delete(OUTCOME_HEADER);
@@ -806,6 +807,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
       decision = await verifyAuthorization(parsed.chain, parsed.invocation, {
         ...opts.verify,
         ...(route.maxStatusAgeSeconds !== undefined ? { maxStatusAgeSeconds: route.maxStatusAgeSeconds } : {}),
+        ...(parsed.confirmation ? { confirmation: parsed.confirmation } : {}),
         expected,
       });
     } catch (e) {

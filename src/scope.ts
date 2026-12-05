@@ -200,15 +200,17 @@ function validateLimits(l: Limits): string[] {
   const e: string[] = [];
   if (typeof l !== 'object' || l === null) return ['limits is not an object'];
   if (typeof l.currency !== 'string' || !CURRENCY_RE.test(l.currency)) e.push('limits.currency must be an ISO 4217 code');
-  for (const k of ['per_operation', 'total'] as const) {
+  for (const k of ['per_operation', 'total', 'confirm_above'] as const) {
     const v = l[k];
-    if (v !== undefined && (!Number.isInteger(v) || v < 0)) e.push(`limits.${k} must be a non-negative integer in minor units`);
+    if (v !== undefined && (!Number.isSafeInteger(v) || v < 0)) e.push(`limits.${k} must be a non-negative integer in minor units`);
   }
   const ops = l.max_operations;
   if (ops !== undefined && (!Number.isSafeInteger(ops) || ops < 1 || ops > MAX_OPERATIONS)) {
     e.push(`limits.max_operations must be an integer from 1 to ${MAX_OPERATIONS}`);
   }
-  if (l.per_operation === undefined && l.total === undefined && ops === undefined) e.push('limits needs per_operation, total or max_operations');
+  if (l.per_operation === undefined && l.total === undefined && ops === undefined && l.confirm_above === undefined) {
+    e.push('limits needs per_operation, total, max_operations or confirm_above');
+  }
   return e;
 }
 
@@ -245,7 +247,7 @@ export function attenuationViolations(parent: Mandate, child: Mandate): string[]
     if (!cl) v.push('parent has limits but child does not');
     else {
       if (cl.currency !== pl.currency) v.push(`currency ${cl.currency} differs from parent ${pl.currency}`);
-      for (const k of ['per_operation', 'total', 'max_operations'] as const) {
+      for (const k of ['per_operation', 'total', 'max_operations', 'confirm_above'] as const) {
         const pv = pl[k];
         if (pv === undefined) continue;
         const cv = cl[k];
@@ -276,7 +278,7 @@ const MANDATE_MEMBERS: Record<string, readonly string[]> = {
   mandate: ['v', 'id', 'agent', 'actions', 'counterparties', 'accounts', 'limits', 'nbf', 'exp', 'delegation', 'purpose', 'status', 'principal'],
   account: ['iban', 'name'],
   agent: ['jwk'],
-  limits: ['currency', 'per_operation', 'total', 'max_operations'],
+  limits: ['currency', 'per_operation', 'total', 'max_operations', 'confirm_above'],
   delegation: ['max_depth'],
   status: ['status_list'],
   status_list: ['uri', 'idx'],

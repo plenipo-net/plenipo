@@ -18,7 +18,7 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { exportJWK, generateKeyPair, importJWK, type JWK } from 'jose';
-import { argsHash, chainHash, createInvocation, newIdempotencyKey, peekInvocation, type Mandate, type MandateChain } from 'plenipo';
+import { argsHash, chainHash, createInvocation, newIdempotencyKey, peekInvocation, type Mandate, type MandateChain, type RootAuthorization } from 'plenipo';
 import { META_KEY } from 'plenipo/mcp';
 import { BINDING_META_KEY, bindCall, invocationFields, isToolBinding, type ToolBinding } from '../binding.js';
 
@@ -38,6 +38,8 @@ export interface BridgeState {
   /** The approved mandate and its chain. */
   mandate?: { id: string; chain: MandateChain; mandate: Mandate; approvedAt: string };
   last?: LastDecision;
+  /** Payment confirmations asked for (`limits.confirm_above`), each spent by the payment it confirms. */
+  confirmations?: Array<{ requestId: string; mandateId: string; payee: string; amountCents: number; authorizationUrl: string; root?: RootAuthorization }>;
   /**
    * Calls to idempotent tools whose outcome is not settled yet, by mandate, tool and arguments, each with its
    * idempotency key. An entry is written before the call is sent, so it survives a crash or a restart of the
@@ -155,6 +157,7 @@ export interface MandateRequestInput {
   per_payment_eur: number;
   total_eur: number;
   max_payments?: number;
+  confirm_above_eur?: number;
   payee_accounts?: boolean;
   days: number;
   purpose: string;
@@ -169,6 +172,8 @@ const ACTION_RE = /^[a-z0-9_-]+(\.[a-z0-9_-]+)*(\.\*)?$/;
 export const DENY_EXPLANATIONS: Record<string, string> = {
   LIMIT_PER_OPERATION: 'the amount is above the per-payment limit the person approved',
   LIMIT_OPERATIONS: 'the payment would exceed the number of payments the mandate allows',
+  CONFIRMATION_REQUIRED: 'the person wants to confirm payments above this amount one by one: call confirm_payment with the same payee and amount, have the person approve it in the wallet, then call transfer again',
+  CONFIRMATION_INVALID: 'the confirmation does not match this payment or was already used: ask for a new one with confirm_payment',
   LIMIT_TOTAL: 'this payment would take the spending under the mandate above its approved total',
   COUNTERPARTY_NOT_PERMITTED: 'the payee is not one of the payees the person approved',
   ACTION_NOT_PERMITTED: 'the mandate does not allow this kind of operation',
@@ -321,6 +326,9 @@ export class BridgeCore {
       if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0 || v > max) return { isError: true, text: `${k} must be a positive number up to ${max}` };
     }
     if (input.per_payment_eur > input.total_eur) return { isError: true, text: 'per_payment_eur cannot exceed total_eur' };
+    if (input.confirm_above_eur !== undefined && (typeof input.confirm_above_eur !== 'number' || !Number.isFinite(input.confirm_above_eur) || input.confirm_above_eur < 0)) {
+      return { isError: true, text: 'confirm_above_eur must be a non-negative amount in euro' };
+    }
     if (input.max_payments !== undefined && (!Number.isSafeInteger(input.max_payments) || input.max_payments < 1 || input.max_payments > 1000)) {
       return { isError: true, text: 'max_payments must be a whole number from 1 to 1000' };
     }
@@ -346,6 +354,7 @@ export class BridgeCore {
         per_operation: euroToCents(input.per_payment_eur),
         total: euroToCents(input.total_eur),
         ...(input.max_payments !== undefined ? { max_operations: input.max_payments } : {}),
+        ...(input.confirm_above_eur !== undefined ? { confirm_above: euroToCents(input.confirm_above_eur) } : {}),
       },
       ttl_seconds: Math.round(input.days * 24 * 3600),
       purpose: input.purpose.trim().slice(0, 300),
@@ -442,6 +451,42 @@ export class BridgeCore {
         `Valid until ${new Date(m.exp * 1000).toISOString()}. Amounts in the bank tools are in euro cents.` +
         this.demoLine(),
       data: { state: info?.state, mandate_id: m.id, principal: who, mandate: m, ...(this.demoCode ? { demo_code: this.demoCode } : {}) },
+    };
+  }
+
+  /** Asks the person to confirm one payment above the mandate's confirmation threshold. */
+  async confirmPayment(input: { payee?: unknown; amount_cents?: unknown }): Promise<ToolText> {
+    const state = await this.store.load();
+    if (!state.mandate) return { isError: true, text: 'There is no approved mandate yet.' };
+    const payee = input.payee;
+    const cents = input.amount_cents;
+    if (typeof payee !== 'string' || !HOST_RE.test(payee) || typeof cents !== 'number' || !Number.isSafeInteger(cents) || cents <= 0) {
+      return { isError: true, text: 'payee must be a payee id and amount_cents a whole positive number of euro cents' };
+    }
+    const req = await this.http<{ request_id: string; request_uri: string; authorization_url: string; wallet_url?: string; expires_at?: string }>(
+      'POST',
+      `/api/mandates/${encodeURIComponent(state.mandate.id)}/confirmations`,
+      { action: 'payments.transfer', counterparty: payee, amount: { value: cents, currency: 'EUR' } },
+    );
+    state.confirmations = [
+      ...(state.confirmations ?? []).filter((c) => !(c.payee === payee && c.amountCents === cents)),
+      { requestId: req.request_id, mandateId: state.mandate.id, payee, amountCents: cents, authorizationUrl: req.authorization_url },
+    ].slice(-20);
+    await this.saveState(state);
+    await this.note('note', { text: `Claude asked the person to confirm a payment of ${(cents / 100).toFixed(2)} EUR to ${payee}` });
+    return {
+      text:
+        `Ask the person to open this link and confirm this one payment of ${(cents / 100).toFixed(2)} EUR to ${payee} in their wallet:\n\n${req.wallet_url ?? req.authorization_url}\n\n` +
+        expiryLine(req.expires_at) +
+        'Once they say they confirmed, call transfer again with the same payee and amount: the bridge attaches the confirmation, which is good for that payment only, within a few minutes.',
+      data: {
+        request_id: req.request_id,
+        wallet_url: req.wallet_url,
+        authorization_url: req.authorization_url,
+        request_uri: req.request_uri,
+        client_id: new URL(req.authorization_url).searchParams.get('client_id'),
+        ...(req.expires_at ? { expires_at: req.expires_at } : {}),
+      },
     };
   }
 
@@ -566,13 +611,23 @@ export class BridgeCore {
         if (open[k]?.idem === idem) delete open[k];
       });
     };
-    await this.note('tool_call', { tool: name, args, mandate_id: state.mandate.id });
+    // A confirmation the person approved for exactly this payee and amount goes with the call.
+    let confirmation: NonNullable<BridgeState['confirmations']>[number] | undefined;
+    if (name === 'transfer' && typeof args.payee === 'string' && typeof args.amount_cents === 'number') {
+      confirmation = (await this.store.load()).confirmations?.find((c) => c.mandateId === state.mandate!.id && c.payee === args.payee && c.amountCents === args.amount_cents);
+      if (confirmation && !confirmation.root) {
+        const view = await this.http<{ state: string; confirmation?: RootAuthorization }>('GET', `/api/requests/${encodeURIComponent(confirmation.requestId)}`).catch(() => undefined);
+        if (view?.state === 'active' && view.confirmation) confirmation.root = view.confirmation;
+      }
+      if (!confirmation?.root) confirmation = undefined;
+    }
+    await this.note('tool_call', { tool: name, args, mandate_id: state.mandate.id, ...(confirmation ? { confirmed: true } : {}) });
     let text: string;
     let isError: boolean;
     let data: Record<string, unknown> | undefined;
     let replay = false;
     try {
-      const res = await (await this.bankClient()).callTool({ name, arguments: args, _meta: { [META_KEY]: { chain, invocation } } });
+      const res = await (await this.bankClient()).callTool({ name, arguments: args, _meta: { [META_KEY]: { chain, invocation, ...(confirmation ? { confirmation: confirmation.root } : {}) } } });
       text = ((res.content as Array<{ type: string; text?: string }>) ?? []).map((c) => c.text ?? '').join('\n');
       isError = Boolean(res.isError);
       data = res.structuredContent as Record<string, unknown> | undefined;
@@ -590,6 +645,15 @@ export class BridgeCore {
     // that belongs to another request. An error from the tool may follow a payment that went out, and most
     // denials come before the bank looked at the key: the call stays open and its retry reuses the key.
     if (deny ? SETTLES.has(deny) : !isError) await settled();
+    // A confirmation is spent by the payment it confirmed, and refused for good when the bank says it is invalid.
+    if (confirmation && (!deny || deny === 'CONFIRMATION_INVALID')) {
+      const used = confirmation.requestId;
+      await this.serial(async () => {
+        const s = await this.store.load();
+        s.confirmations = (s.confirmations ?? []).filter((c) => c.requestId !== used);
+        await this.store.save(s);
+      });
+    }
     if (replay) text = `This call had already been executed: the bank returned the original result instead of paying again.\n${text}`;
     await record({ args, invocation: summary, decision: deny ? 'DENY' : isError ? 'ERROR' : 'ALLOW', code: deny ?? (isError ? String(data?.error ?? '') || undefined : undefined), text });
     this.log(`${name}: ${deny ? `DENY ${deny}` : isError ? 'error' : 'ALLOW'}`);

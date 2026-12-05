@@ -375,6 +375,35 @@ export const SCENARIOS: Scenario[] = [
     },
   },
   {
+    id: 'payment-confirmation',
+    title: 'Payments above 50 euro are confirmed one by one',
+    expected: 'The person approves bills up to 150 euro but wants to confirm in the wallet any payment above 50. A 41.20 bill goes through; the 84.30 bill is denied with CONFIRMATION_REQUIRED; the person confirms that one payment in the wallet and it goes through; the confirmation cannot be used again (CONFIRMATION_INVALID), nor for another amount.',
+    async run(c) {
+      const m = await c.client.obtainMandate({
+        agentName: 'Bill assistant',
+        person: 'maria',
+        spec: {
+          actions: ['payments.transfer'],
+          counterparties: ['lumen-energia.example', 'acquaviva.example'],
+          limits: { currency: 'EUR', per_operation: 15000, total: 30000, confirm_above: 5000 },
+          ttlSeconds: 3600,
+          purpose: 'Pay utility bills, confirming any payment above 50 euro',
+        },
+      });
+      c.expect('pay AcquaViva 41.20', await c.client.callTool(m, 'transfer', { payee: 'acquaviva.example', amount_cents: 4120, reference: 'AcquaViva Q3 2026' }), 'ALLOW');
+      const lumen = { payee: 'lumen-energia.example', amount_cents: 8430, reference: 'Lumen 2026-09' };
+      c.expect('pay Lumen 84.30 without a confirmation', await c.client.callTool(m, 'transfer', lumen), 'CONFIRMATION_REQUIRED');
+      const confirmation = await c.client.obtainConfirmation(m, 'maria', {
+        action: 'payments.transfer',
+        counterparty: 'lumen-energia.example',
+        amount: { value: 8430, currency: 'EUR' },
+      });
+      c.expect('a confirmation for 84.30, used for 84.31', await c.client.callTool(m, 'transfer', { ...lumen, amount_cents: 8431 }, { confirmation }), 'CONFIRMATION_INVALID');
+      c.expect('pay Lumen 84.30 with the confirmation', await c.client.callTool(m, 'transfer', lumen, { confirmation }), 'ALLOW');
+      c.expect('the same confirmation for another bill', await c.client.callTool(m, 'transfer', { ...lumen, reference: 'Lumen 2026-10' }, { confirmation }), 'CONFIRMATION_INVALID');
+    },
+  },
+  {
     id: 'duplicate-bill',
     title: 'The agent pays the same bill twice',
     expected: 'The agent pays the AcquaViva bill, then, having lost track of it, pays it again as a new call with a new idempotency key. The bank refuses the second payment with DUPLICATE_SUSPECTED and the account is debited once; another bill to the same payee still goes through.',

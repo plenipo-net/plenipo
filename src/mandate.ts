@@ -38,6 +38,48 @@ export function nowSeconds(): number {
   return Math.floor(Date.now() / 1000);
 }
 
+/** Longest validity of a payment confirmation, in seconds. */
+export const MAX_CONFIRMATION_SECONDS = 600;
+
+export interface PaymentConfirmationInput {
+  /** The key of the agent that will make the payment: the leaf agent of its chain. */
+  agentJwk: JWK;
+  action: string;
+  counterparty: string;
+  amount: { value: number; currency: string };
+  /** The account the payment credits, when the mandate lists payee accounts. */
+  account?: PayeeAccount;
+  /** Seconds the person has to let the agent pay after approving. Default 300, at most 600. */
+  ttlSeconds?: number;
+  /** Shown in the wallet. Default: the payment in words. */
+  purpose?: string;
+  nbf?: number;
+}
+
+/**
+ * The mandate a person approves in the wallet to confirm one payment above `limits.confirm_above`: exactly
+ * this action, payee, amount and account, once, by this agent, for a few minutes (spec section 6.2).
+ */
+export function createPaymentConfirmation(input: PaymentConfirmationInput): Mandate {
+  const ttl = input.ttlSeconds ?? 300;
+  if (!Number.isInteger(ttl) || ttl < 1 || ttl > MAX_CONFIRMATION_SECONDS) {
+    throw new Error(`ttlSeconds must be an integer from 1 to ${MAX_CONFIRMATION_SECONDS}`);
+  }
+  const { value, currency } = input.amount;
+  const minor = String(value).padStart(3, '0');
+  const words = `Confirm one payment of ${minor.slice(0, -2)}.${minor.slice(-2)} ${currency} to ${input.counterparty}${input.account ? `, account ${input.account.iban}` : ''}`;
+  return createMandate({
+    agentJwk: input.agentJwk,
+    actions: [input.action],
+    counterparties: [input.counterparty],
+    ...(input.account ? { accounts: [input.account] } : {}),
+    limits: { currency, per_operation: value, total: value, max_operations: 1 },
+    ...(input.nbf !== undefined ? { nbf: input.nbf } : {}),
+    ttlSeconds: ttl,
+    purpose: input.purpose ?? words,
+  });
+}
+
 /** Builds and validates a mandate. Throws on invalid input. */
 export function createMandate(input: MandateInput, policy: PolicyOptions = {}): Mandate {
   const nbf = input.nbf ?? nowSeconds();

@@ -2,6 +2,7 @@
  * Pieces shared by the Postgres and Redis stores: input validation (every value that reaches a store
  * may come from the network), and the serialisation of OpenID4VP request sessions.
  */
+import { MAX_CONFIRMATION_SECONDS } from '../mandate.js';
 import { exportJWK, importJWK, type CryptoKey, type JWK } from 'jose';
 import { sha256 } from '../encoding.js';
 import { legalPrincipalProblems, REPRESENTATION_QUERY_ID } from '../legal.js';
@@ -198,8 +199,19 @@ export function toSafeInteger(v: unknown, what = 'value'): number {
  * `iat - skew` to `iat + maxAge`, so its nonce must be remembered for at least `maxAge + skew`.
  * The margin covers clock differences between verifier instances and the store.
  */
-export function nonceRetentionSeconds(opts: { maxInvocationAgeSeconds?: number; skewSeconds?: number; marginSeconds?: number } = {}): number {
-  return (opts.maxInvocationAgeSeconds ?? 120) + (opts.skewSeconds ?? 60) + (opts.marginSeconds ?? 60);
+export function nonceRetentionSeconds(
+  opts: {
+    maxInvocationAgeSeconds?: number;
+    skewSeconds?: number;
+    marginSeconds?: number;
+    /** The service accepts wallet confirmations (`limits.confirm_above`): remember them while they can be valid. */
+    confirmations?: boolean;
+  } = {},
+): number {
+  const skew = opts.skewSeconds ?? 60;
+  const margin = opts.marginSeconds ?? 60;
+  const invocations = (opts.maxInvocationAgeSeconds ?? 120) + skew + margin;
+  return opts.confirmations ? Math.max(invocations, MAX_CONFIRMATION_SECONDS + skew + margin) : invocations;
 }
 
 /**

@@ -1,5 +1,14 @@
 export * from './types.js';
-export { createMandate, delegateMandate, encodeMandateTransactionData, nowSeconds, type MandateInput } from './mandate.js';
+export {
+  createMandate,
+  createPaymentConfirmation,
+  delegateMandate,
+  encodeMandateTransactionData,
+  nowSeconds,
+  MAX_CONFIRMATION_SECONDS,
+  type MandateInput,
+  type PaymentConfirmationInput,
+} from './mandate.js';
 export { createInvocation, argsHash, type InvocationInput } from './invocation.js';
 export {
   InMemoryIdempotencyStore,
@@ -107,6 +116,8 @@ export {
 export {
   CHAIN_HEADER,
   INVOCATION_HEADER,
+  CONFIRMATION_HEADER,
+  asConfirmation,
   DEFAULT_MAX_CHAIN_HEADER_BYTES,
   DEFAULT_MAX_INVOCATION_HEADER_BYTES,
   authorizationHeaders,

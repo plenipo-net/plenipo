@@ -5,7 +5,7 @@
  */
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import type { Amount, Mandate, MandateChain } from 'plenipo';
+import type { Amount, Mandate, MandateChain, RootAuthorization } from 'plenipo';
 import { META_KEY } from 'plenipo/mcp';
 import { BINDING_META_KEY, bindCall, invocationFields, isToolBinding, type ToolBinding } from '../binding.js';
 import type { MandateSpec } from '../catalog.js';
@@ -35,7 +35,7 @@ export interface CallOutcome {
 export interface SignedCall {
   name: string;
   args: Record<string, unknown>;
-  meta: { chain: MandateChain; invocation: string };
+  meta: { chain: MandateChain; invocation: string; confirmation?: RootAuthorization };
 }
 
 export interface ToolInfo {
@@ -151,6 +151,21 @@ export class SandboxAgentClient {
     }
   }
 
+  /**
+   * Asks the person to confirm one payment above the mandate's `confirm_above` and has them approve it in the
+   * sandbox wallet; returns what the agent presents with that payment.
+   */
+  async obtainConfirmation(mandateId: string, person: string, payment: { action: string; counterparty: string; amount: { value: number; currency: string } }): Promise<RootAuthorization> {
+    const req = await this.post<{ request_id: string; request_uri: string; authorization_url: string }>(`${this.endpoints.platform}/api/mandates/${mandateId}/confirmations`, payment);
+    const clientId = new URL(req.authorization_url).searchParams.get('client_id')!;
+    await this.walletDecide(req.request_uri, clientId, person, 'approve');
+    const s = await this.waitForApproval(req.request_id, 10_000);
+    if (s.state !== 'active') throw new Error(`confirmation not approved: ${s.state} ${s.error ?? ''}`);
+    const view = (await this.requestState(req.request_id)) as unknown as { confirmation?: RootAuthorization };
+    if (!view.confirmation) throw new Error('the platform returned no confirmation');
+    return view.confirmation;
+  }
+
   /** Requests a mandate and has the person approve it in the sandbox wallet, end to end over HTTP. */
   async obtainMandate(input: { agentName: string; person: string; preset?: string; spec?: MandateSpec; ttlSeconds?: number; emandate?: boolean; profile?: 'it-wallet-1' }): Promise<string> {
     const req = await this.requestMandate(input);
@@ -244,8 +259,10 @@ export class SandboxAgentClient {
     return { decision: 'ALLOW', code: res.isError ? String(sc.error ?? 'error') : undefined, text, isError: Boolean(res.isError), data: sc, ...(replay ? { replay } : {}) };
   }
 
-  async callTool(mandateId: string, name: string, args: Record<string, unknown>, opts: { idempotencyKey?: string } = {}): Promise<CallOutcome> {
-    return this.send(await this.prepareCall(mandateId, name, args, opts));
+  async callTool(mandateId: string, name: string, args: Record<string, unknown>, opts: { idempotencyKey?: string; confirmation?: RootAuthorization } = {}): Promise<CallOutcome> {
+    const call = await this.prepareCall(mandateId, name, args, opts);
+    if (opts.confirmation) call.meta.confirmation = opts.confirmation;
+    return this.send(call);
   }
 
   // ---- PSD2-like REST ----
