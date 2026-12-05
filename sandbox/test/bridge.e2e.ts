@@ -187,7 +187,9 @@ describe('MCP bridge over stdio', () => {
       });
     };
     await walletApprove(d.client_id, d.request_uri);
-    expect(text(await call('mandate_status'))).toMatch(/Mandate active/);
+    const status = text(await call('mandate_status'));
+    expect(status).toMatch(/Mandate active/);
+    expect(status).toContain('Payments above 50.00 EUR need the person\'s confirmation in the wallet');
 
     const lumen = { payee: 'lumen-energia.example', amount_cents: 8430, reference: 'Lumen 2026-11' };
     expect(text(await call('transfer', lumen))).toMatch(/^plenipo: DENY CONFIRMATION_REQUIRED/);

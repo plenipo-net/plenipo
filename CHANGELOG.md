@@ -31,6 +31,8 @@ Sandbox
 - The bridge: `request_mandate` takes `confirm_above_eur`, the new tool `confirm_payment` asks for a
   confirmation, and `transfer` attaches it once the person confirmed, then forgets it.
 - Scenario `payment-confirmation` (25 scenarios).
+- `mandate_status` shows every limit the bank enforces: number of payments, confirmation threshold, bound
+  accounts.
 
 Documentation
 - The error catalogue of the integration guide lists every deny code of 0.9.0 to 0.11.0 with its HTTP status.

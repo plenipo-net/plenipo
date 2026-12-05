@@ -447,7 +447,13 @@ export class BridgeCore {
       text:
         `Mandate ${info?.state ?? 'state unknown'}, granted by ${who}.\n` +
         `Purpose: ${m.purpose ?? '-'}\nActions: ${m.actions.join(', ')}\nPayees: ${(m.counterparties ?? ['any']).join(', ')}\n` +
-        (lim ? `Limits: ${lim.per_operation !== undefined ? `${(lim.per_operation / 100).toFixed(2)} ${lim.currency} per payment` : 'no per-payment limit'}, ${lim.total !== undefined ? `${(lim.total / 100).toFixed(2)} ${lim.currency} in total` : 'no total'}\n` : '') +
+        (lim
+          ? `Limits: ${lim.per_operation !== undefined ? `${(lim.per_operation / 100).toFixed(2)} ${lim.currency} per payment` : 'no per-payment limit'}, ${lim.total !== undefined ? `${(lim.total / 100).toFixed(2)} ${lim.currency} in total` : 'no total'}` +
+            (lim.max_operations !== undefined ? `, at most ${lim.max_operations} ${lim.max_operations === 1 ? 'payment' : 'payments'}` : '') +
+            '\n' +
+            (lim.confirm_above !== undefined ? `Payments above ${(lim.confirm_above / 100).toFixed(2)} ${lim.currency} need the person's confirmation in the wallet, one by one (confirm_payment).\n` : '')
+          : '') +
+        (m.accounts?.length ? `Accounts: ${m.accounts.map((a) => `${a.name}, ${a.iban}`).join('; ')}\n` : '') +
         `Valid until ${new Date(m.exp * 1000).toISOString()}. Amounts in the bank tools are in euro cents.` +
         this.demoLine(),
       data: { state: info?.state, mandate_id: m.id, principal: who, mandate: m, ...(this.demoCode ? { demo_code: this.demoCode } : {}) },

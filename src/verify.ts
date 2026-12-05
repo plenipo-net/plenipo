@@ -684,7 +684,7 @@ export async function verifyAuthorization(
       if (typeof retention === 'number' && retention < MAX_CONFIRMATION_SECONDS + skew) {
         throw new Deny('CONFIGURATION', 'the nonce store forgets used confirmations before they expire');
       }
-      if (!opts.confirmation) throw new Deny('CONFIRMATION_REQUIRED', `payments above ${confirmAbove} need a confirmation from the wallet`);
+      if (!opts.confirmation) throw new Deny('CONFIRMATION_REQUIRED', `amount ${inv.amount.value} is above the confirmation threshold ${confirmAbove} (minor units of ${inv.amount.currency}): it needs a confirmation from the wallet`);
       confirmation = await verifyConfirmation(opts.confirmation, {
         opts,
         now,
