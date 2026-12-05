@@ -72,6 +72,9 @@ export const DENY_PROBLEMS: Readonly<Record<DenyCode, ProblemSpec>> = Object.fre
   IDEMPOTENCY_IN_PROGRESS: spec(409, 'idempotency_in_progress', 'An attempt with this idempotency key is still running', 'conflict'),
   IDEMPOTENCY_UNRESOLVED: spec(409, 'idempotency_unresolved', 'The outcome of an earlier attempt with this idempotency key is not known yet', 'conflict'),
   ALREADY_EXECUTED: spec(409, 'already_executed', 'An earlier attempt with this idempotency key already executed', 'conflict'),
+  IDEMPOTENCY_REQUIRED: spec(400, 'idempotency_required', 'This service requires an idempotency key on calls that move money', 'request'),
+  DUPLICATE_SUSPECTED: spec(409, 'duplicate_suspected', 'An identical payment under this mandate already ran', 'conflict'),
+  MANDATE_TOO_BROAD: spec(403, 'mandate_too_broad', 'The mandate is too broad for payments at this service', 'authorization'),
   INTERNAL: spec(500, 'internal', 'The request could not be processed', 'infrastructure'),
 });
 

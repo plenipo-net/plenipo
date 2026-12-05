@@ -4,7 +4,7 @@ import { DelegationError, isSdJwtDelegation, verifyDelegateSdJwt, type Delegatio
 import { argsHash, chainHash } from './invocation.js';
 import { nowSeconds } from './mandate.js';
 import type { NonceStore, RevocationRegistry, SpendingLedger } from './registry.js';
-import { idempotencyScope, requestFingerprint, type IdempotencyRecord, type IdempotencyStore } from './idempotency.js';
+import { duplicateScope, idempotencyScope, requestFingerprint, type IdempotencyRecord, type IdempotencyStore } from './idempotency.js';
 import type { RepresentationVerifyOptions } from './legal.js';
 import { checkAttestationCertificates, checkAttestationStatus, checkPidStatus, RootError, verifyRoot, type EmandateVerifyOptions } from './root.js';
 import { checkStatus, StatusUnavailableError, httpsOrigin, type StatusFetcher, type StatusListCache } from './status.js';
@@ -85,6 +85,32 @@ export interface VerifyOptions {
    * refused with CONFIGURATION. On ALLOW the decision carries `idempotency`, the attempt the caller must end.
    */
   idempotency?: IdempotencyStore;
+  /**
+   * Refuse a call that moves money unless its invocation carries `idem` (IDEMPOTENCY_REQUIRED). An agent that
+   * retries without a key pays twice whenever it did not learn the outcome of the first attempt. Needs
+   * `idempotency`. A call moves money unless `expected.amount` is `null`; with no `expected`, when the
+   * invocation declares an amount. Implied by `strict` for money calls.
+   */
+  requireIdempotency?: boolean;
+  /**
+   * Remembers the payments this service ran, by root mandate, action, counterparty, amount and arguments
+   * (`duplicateScope`), and refuses an identical payment while a record is held (DUPLICATE_SUSPECTED): the
+   * same bill signed twice by an agent, or retried with a new `idem`. Records of executed payments last for
+   * the store's `retentionSeconds`, which is the duplicate window; give this option its own store when the
+   * window should differ from the idempotency retention. A new mandate approved by the person starts a new
+   * scope, which is how a person confirms that an identical payment is wanted.
+   * On ALLOW the decision carries `duplicate`, the attempt the caller must end like `idempotency`.
+   */
+  duplicates?: IdempotencyStore;
+  /**
+   * Policy for services that move money (default off). On every call it requires a complete `expected`
+   * (action, counterparty, amount and args, `null` where the call has none). On calls that move money it
+   * requires `ledger`, `idempotency` and `duplicates`, implies `requireIdempotency`, refuses chains where no
+   * mandate restricts payees or sets a total and mandates with wildcard payee patterns (MANDATE_TOO_BROAD),
+   * refuses punycode payees (COUNTERPARTY_NOT_PERMITTED), and checks status lists no older than
+   * `maxStatusAgeSeconds` (default 30) unless `maxStatusAgeSeconds` is set on these options.
+   */
+  strict?: boolean | StrictOptions;
   /** This relying party's identifier; must equal the invocation `aud`. */
   audience: string;
   /** Single-use nonce store. Required: without it a captured invocation could be replayed. */
@@ -135,6 +161,18 @@ export interface VerifyOptions {
    */
   delegationFormats?: DelegationFormat[];
 }
+
+export interface StrictOptions {
+  /** Accept mandates whose payees are wildcard patterns (`*.example.com`). Default false. */
+  allowWildcardCounterparties?: boolean;
+  /** Accept payees with punycode labels (`xn--`), which a person may read as another name. Default false. */
+  allowPunycodeCounterparties?: boolean;
+  /** Maximum age of a status list on money calls when `maxStatusAgeSeconds` is not set. Default 30. */
+  maxStatusAgeSeconds?: number;
+}
+
+/** Default bound on the age of a status list for money calls under `strict`, in seconds. */
+export const DEFAULT_STRICT_STATUS_AGE_SECONDS = 30;
 
 class Deny extends Error {
   constructor(
@@ -216,6 +254,41 @@ async function claimIdempotencyKey(
   return refuse('IDEMPOTENCY_IN_PROGRESS', 'an attempt with this idempotency key is still running');
 }
 
+/**
+ * Claims the duplicate record of a payment for this attempt. A record held by an attempt that ran, is
+ * running or ended with an unknown outcome means the same payment may already have left: DUPLICATE_SUSPECTED.
+ * An unknown outcome follows the ledger when it can, as for idempotency keys: a released reservation frees
+ * the record, a committed one marks it executed.
+ */
+async function claimDuplicate(
+  store: IdempotencyStore,
+  key: string,
+  fingerprint: string,
+  ledger: SpendingLedger | undefined,
+): Promise<{ key: string; attempt: string }> {
+  for (let round = 0; round < 3; round++) {
+    const claim = await store.claim(key, fingerprint);
+    if (claim.claimed) return { key, attempt: claim.attempt };
+    const record = claim.record;
+    if (record.state === 'unknown' && record.reservation !== undefined && canLookUp(ledger)) {
+      const info = await ledger.reservation(record.reservation);
+      if (info?.state === 'released') {
+        await store.resolve(key, 'not_executed', record.attempt);
+        continue;
+      }
+      if (info?.state === 'committed') await store.resolve(key, 'executed', record.attempt);
+    }
+    const when = record.state === 'in_progress' ? 'is running now' : record.state === 'executed' ? 'already ran' : 'may already have run';
+    throw new Deny('DUPLICATE_SUSPECTED', `an identical payment under this mandate ${when}`);
+  }
+  throw new Deny('DUPLICATE_SUSPECTED', 'an identical payment under this mandate is running now');
+}
+
+/** True when a host name has a punycode label (`xn--`). */
+function hasPunycodeLabel(host: string): boolean {
+  return host.split('.').some((label) => label.startsWith('xn--'));
+}
+
 function statusOriginsOf(trust: TrustConfig): string[] {
   if (trust.statusOrigins) return trust.statusOrigins;
   return (trust.trustedIssuers ?? []).map((t) => httpsOrigin(t.iss)).filter((o): o is string => o !== undefined);
@@ -241,7 +314,22 @@ export async function verifyAuthorization(
   const path: PathEntry[] = [];
   try {
     if (!opts?.nonces) throw new Deny('CONFIGURATION', 'a nonce store is required to prevent replay');
-    const maxStatusAge = opts.maxStatusAgeSeconds;
+    const strict: StrictOptions | undefined = opts.strict ? (opts.strict === true ? {} : opts.strict) : undefined;
+    if (strict) {
+      const e = opts.expected;
+      if (!e || e.action === undefined || e.counterparty === undefined || e.amount === undefined || e.args === undefined) {
+        throw new Deny('CONFIGURATION', 'strict mode needs expected action, counterparty, amount and args (null where the call has none)');
+      }
+      if (e.amount !== null) {
+        if (!opts.ledger) throw new Deny('CONFIGURATION', 'strict mode needs a ledger on calls that move money');
+        if (!opts.idempotency) throw new Deny('CONFIGURATION', 'strict mode needs an idempotency store on calls that move money');
+        if (!opts.duplicates) throw new Deny('CONFIGURATION', 'strict mode needs a duplicate store on calls that move money');
+      }
+    }
+    if (opts.requireIdempotency && !opts.idempotency) throw new Deny('CONFIGURATION', 'requireIdempotency needs an idempotency store');
+    const strictMoney = strict !== undefined && opts.expected?.amount !== null;
+    const maxStatusAge =
+      opts.maxStatusAgeSeconds ?? (strictMoney ? (strict!.maxStatusAgeSeconds ?? DEFAULT_STRICT_STATUS_AGE_SECONDS) : undefined);
     if (maxStatusAge !== undefined && (typeof maxStatusAge !== 'number' || !Number.isFinite(maxStatusAge) || maxStatusAge < 0)) {
       throw new Deny('CONFIGURATION', 'maxStatusAgeSeconds must be a non-negative number of seconds');
     }
@@ -446,6 +534,28 @@ export async function verifyAuthorization(
     }
     if (needsLedger && !opts.ledger) throw new Deny('CONFIGURATION', 'the chain has a total limit and no ledger is configured');
 
+    // 6a. Payment safeguards. A call moves money unless the relying party declared it does not; without a
+    //     declaration, when the invocation states an amount.
+    const movesMoney = !noMoney && (ex?.amount !== undefined || inv.amount !== undefined);
+    if (strict && movesMoney) {
+      if (!mandates.some((m) => m.counterparties)) {
+        throw new Deny('MANDATE_TOO_BROAD', 'no mandate in the chain restricts payees, and this service requires it for payments');
+      }
+      if (!mandates.some((m) => m.limits?.total !== undefined)) {
+        throw new Deny('MANDATE_TOO_BROAD', 'no mandate in the chain sets a total limit, and this service requires it for payments');
+      }
+      if (!strict.allowWildcardCounterparties) {
+        const i = mandates.findIndex((m) => m.counterparties?.some((c) => c.startsWith('*')));
+        if (i >= 0) throw new Deny('MANDATE_TOO_BROAD', `mandate ${i} names payees by wildcard, which this service refuses for payments`, i);
+      }
+      if (!strict.allowPunycodeCounterparties && inv.counterparty && hasPunycodeLabel(inv.counterparty)) {
+        throw new Deny('COUNTERPARTY_NOT_PERMITTED', 'payees with punycode labels are refused for payments at this service');
+      }
+    }
+    if ((opts.requireIdempotency || strict) && movesMoney && inv.idem === undefined) {
+      throw new Deny('IDEMPOTENCY_REQUIRED', 'this service requires an idempotency key on calls that move money');
+    }
+
     // 6b. Revocation of the PID provider certificate, then status lists: the PID, then every mandate that has one.
     const certRevocation = opts.certificateRevocation;
     if (certRevocation && certRevocation.policy !== 'off' && root.pidCertificateChain) {
@@ -537,7 +647,14 @@ export async function verifyAuthorization(
 
     // Until ALLOW is returned nothing has run: every failure below gives the reservation and the key back.
     let reservation: string | undefined;
+    let dup: { key: string; attempt: string } | undefined;
     try {
+      // 7b. Duplicates: the same payment under the same approval, whatever the agent, nonce or idempotency key.
+      //     After idempotency, so the retry of an executed call is answered ALREADY_EXECUTED.
+      if (opts.duplicates && movesMoney) {
+        const fp = requestFingerprint(inv);
+        dup = await claimDuplicate(opts.duplicates, duplicateScope(opts.audience, mandateHash(mandates[0]), fp), fp, opts.ledger);
+      }
       // 8. Atomic reservation against every total limit in the chain.
       if (needsLedger && inv.amount && opts.ledger) {
         const entries = mandates.map((m) => ({ key: mandateHash(m), total: m.limits?.total }));
@@ -545,6 +662,7 @@ export async function verifyAuthorization(
         if (r === null) throw new Deny('LIMIT_TOTAL', `amount ${inv.amount.value} would exceed a total limit in the chain`);
         reservation = r;
         if (idem) await opts.idempotency!.attach(idem.key, idem.attempt, r);
+        if (dup) await opts.duplicates!.attach(dup.key, dup.attempt, r);
       }
       // 9. Replay. Checked last, so a denied invocation does not burn its nonce.
       if (!nonceConsumed) await consumeNonce();
@@ -555,6 +673,7 @@ export async function verifyAuthorization(
       const store = opts.idempotency;
       if (reservation && ledger) await Promise.resolve().then(() => ledger.release(reservation!)).catch(() => undefined);
       if (idem && store) await store.finish(idem.key, idem.attempt, 'not_executed').catch(() => undefined);
+      if (dup && opts.duplicates) await opts.duplicates.finish(dup.key, dup.attempt, 'not_executed').catch(() => undefined);
       throw e;
     }
 
@@ -570,6 +689,7 @@ export async function verifyAuthorization(
       invocation: inv,
       ...(reservation ? { reservation } : {}),
       ...(idem ? { idempotency: idem } : {}),
+      ...(dup ? { duplicate: dup } : {}),
       // Never throws: the reservation above must not be left behind by an identifier for policy engines.
       ...(root.holderJwk ? await calculateJwkThumbprint(root.holderJwk, 'sha256').then((t) => ({ pid_holder_jkt: t }), () => ({})) : {}),
     };

@@ -4,6 +4,7 @@ export { createInvocation, argsHash, type InvocationInput } from './invocation.j
 export {
   InMemoryIdempotencyStore,
   idempotencyScope,
+  duplicateScope,
   requestFingerprint,
   newIdempotencyKey,
   IDEMPOTENCY_KEY_RE,
@@ -16,9 +17,15 @@ export {
   type IdempotencyState,
   type AttemptOutcome,
 } from './idempotency.js';
-export { verifyAuthorization, peekInvocation, type VerifyOptions } from './verify.js';
+export { verifyAuthorization, peekInvocation, DEFAULT_STRICT_STATUS_AGE_SECONDS, type VerifyOptions, type StrictOptions } from './verify.js';
 export { verifyRoot, RootError, type RootResult } from './root.js';
 export { generateAgentKey, type AgentKey } from './keys.js';
+export {
+  productionConfigProblems,
+  assertProductionConfig,
+  type ProductionCheckOptions,
+  type ProductionProblem,
+} from './production.js';
 export {
   actionCovers,
   hostCovers,

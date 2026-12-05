@@ -700,8 +700,16 @@ export function createGateway(opts: GatewayOptions): Gateway {
     return { kind: 'deny', response: problemResponse(problem, opts), problem, decision: audit.decision };
   }
 
-  /** Ends the attempt holding the idempotency key. A store that fails leaves the key blocked: safe side. */
+  const duplicates: IdempotencyStore | undefined = opts.verify.duplicates;
+
+  /**
+   * Ends the attempts holding the idempotency key and the duplicate record. A store that fails leaves them
+   * blocked: safe side.
+   */
   async function finishAttempt(decision: AllowDecision, outcome: AttemptOutcome, result?: string): Promise<void> {
+    if (decision.duplicate && duplicates) {
+      await duplicates.finish(decision.duplicate.key, decision.duplicate.attempt, outcome).catch((e) => reportError(e, 'duplicates'));
+    }
     if (!decision.idempotency || !idempotency) return;
     const { key, attempt } = decision.idempotency;
     try {

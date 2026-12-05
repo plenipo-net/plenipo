@@ -103,6 +103,16 @@ export function idempotencyScope(audience: string, chainHashValue: string, idem:
 }
 
 /**
+ * The key under which a duplicate store (`VerifyOptions.duplicates`) remembers a payment: bound to the
+ * service audience, to the root mandate the person approved and to what the payment does (its
+ * `requestFingerprint`). Agents, delegations and idempotency keys do not change it, so the same payment
+ * signed again under the same approval meets the same record; a new approval by the person starts anew.
+ */
+export function duplicateScope(audience: string, rootMandateHash: string, fingerprint: string): string {
+  return sha256(canonicalize({ typ: 'plenipo-duplicate', aud: audience, root: rootMandateHash, fp: fingerprint }));
+}
+
+/**
  * What an attempt does, for comparing attempts that share a key: action, counterparty, amount and the
  * argument hash. Nonce and `iat` are left out, since every attempt has its own.
  */

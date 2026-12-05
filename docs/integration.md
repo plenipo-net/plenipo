@@ -382,6 +382,51 @@ custom `statusFetcher` should pass the bound on.
 { method: 'POST', path: '/payments', action: 'payments.transfer', counterparty, amount, maxStatusAgeSeconds: 5 }
 ```
 
+### Payment safeguards
+
+The checks above refuse every payment outside the mandate. They do not, by
+default, refuse a payment the mandate allows but the person did not want: the
+same bill signed twice by an agent, a retry without an idempotency key, a
+payment under a mandate with no payee list. A service that moves money turns
+on the safeguards of section 6.1 of the profile:
+
+```ts
+import { assertProductionConfig, createGateway } from 'plenipo';
+
+const verify = {
+  trustedIssuers,
+  audience: 'https://api.bank.example',
+  nonces: new RedisNonceStore(redis),
+  ledger: new RedisSpendingLedger(redis),
+  idempotency: new RedisIdempotencyStore(redis),
+  // Its own store, so the duplicate window (here 24 h) is independent of idempotency retention.
+  duplicates: new RedisIdempotencyStore(redis, { prefix: 'plenipo-dup', retentionSeconds: 24 * 3600 }),
+  strict: true,
+  certificateRevocation: { policy: 'hard-fail' },
+  acceptedRootAudiences: ['https://platform.example'],
+};
+assertProductionConfig(verify); // refuses to start with in-memory stores, strict off, status checks skipped
+const gateway = createGateway({ routes, verify, downstream });
+```
+
+| Option | Refuses | Code |
+| --- | --- | --- |
+| `requireIdempotency` | a call that moves money without `idem` | `IDEMPOTENCY_REQUIRED` (400) |
+| `duplicates` | the same payment (root mandate, action, payee, amount, arguments) while a record is held | `DUPLICATE_SUSPECTED` (409) |
+| `strict` | an incomplete `expected`; on payments: no `idem`, missing stores, no payee list or total in the chain, wildcard payees | `CONFIGURATION`, `IDEMPOTENCY_REQUIRED`, `MANDATE_TOO_BROAD` (403) |
+| `strict` | punycode payees, unless `allowPunycodeCounterparties` | `COUNTERPARTY_NOT_PERMITTED` |
+
+Under `strict`, payments check status lists at most 30 s old unless
+`maxStatusAgeSeconds` is set. The duplicate window is the retention of the
+`duplicates` store: put the arguments that tell two payments apart (a bill
+period, an invoice number) in the arguments the invocation covers, so two
+different payments of the same amount to the same payee are not taken for
+one. A person who really wants an identical payment again approves a new
+mandate, which starts a new scope. The MCP guard and the gateway end the
+duplicate record with the outcome of the call, as they do the idempotency key;
+a service that calls `verifyAuthorization` itself ends `decision.duplicate`
+on the `duplicates` store.
+
 ### Express
 
 `expressMiddleware(gateway)` does the same for `(req, res, next)` stacks. On

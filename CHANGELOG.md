@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased
+
+Payment safeguards (#83), from a red team of the payment moment: wrong payee, wrong amount, paying twice.
+Every payment outside the mandate was already refused; these options close what still went through with
+the defaults. All are opt-in, and what agents and wallets sign does not change.
+
+Verification
+- `duplicates`: an `IdempotencyStore` that remembers payments by root mandate, action, payee, amount and
+  arguments (`duplicateScope`). An identical payment while a record is held is refused with
+  `DUPLICATE_SUSPECTED`: the same bill signed twice by an agent, or retried with a new `idem`. The window is
+  the store's retention; a new mandate approved by the person starts a new scope. The decision carries
+  `duplicate`, ended like `idempotency`; the MCP guard and the HTTP gateway do it themselves.
+- `requireIdempotency`: a call that moves money without `idem` is refused with `IDEMPOTENCY_REQUIRED`.
+- `strict` (`StrictOptions`): requires a complete `expected`, and on money calls a ledger, idempotency and
+  duplicate stores and `idem`; refuses chains with no payee restriction, no total or wildcard payees
+  (`MANDATE_TOO_BROAD`) and punycode payees; checks status lists at most 30 s old on money calls
+  (`DEFAULT_STRICT_STATUS_AGE_SECONDS`) unless `maxStatusAgeSeconds` is set.
+- `productionConfigProblems` and `assertProductionConfig` name settings unsafe in production: in-memory
+  stores on several instances, strict off, no idempotency or duplicate store, PID status skipped,
+  certificate revocation off, any root audience accepted, long invocation ages.
+- New deny codes `IDEMPOTENCY_REQUIRED` (400), `DUPLICATE_SUSPECTED` (409), `MANDATE_TOO_BROAD` (403);
+  section 6.1 of the profile.
+
+Tests
+- `test/payment-redteam.test.ts`: 33 attacks on the payment moment, with what the defaults do.
+- `test/payment-safeguards.test.ts`: every safeguard, for the case it refuses and the case it allows.
+
 ## 0.8.0 (1 December 2026)
 
 IT-Wallet specification 1.5.0, EUDIW path: profile `it-wallet-2` and a test run against the verifier test

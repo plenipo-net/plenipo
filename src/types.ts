@@ -172,6 +172,12 @@ export type DenyCode =
   | 'IDEMPOTENCY_UNRESOLVED'
   /** An attempt with this idempotency key already executed; the decision may carry its stored result. */
   | 'ALREADY_EXECUTED'
+  /** The call moves money and the service requires an idempotency key (`idem`) on such calls. */
+  | 'IDEMPOTENCY_REQUIRED'
+  /** An identical payment under the same root mandate ran, or is running, within the duplicate window. */
+  | 'DUPLICATE_SUSPECTED'
+  /** The chain does not restrict payees or totals, or uses payee patterns, that this service refuses for payments. */
+  | 'MANDATE_TOO_BROAD'
   /** An unexpected error (a store or registry that threw). Details only in `detail`. */
   | 'INTERNAL';
 
@@ -212,6 +218,13 @@ export type Decision =
        * reservation; an attempt never ended blocks the key until reconciled.
        */
       idempotency?: { key: string; attempt: string };
+      /**
+       * Present when the service keeps a duplicate store (`VerifyOptions.duplicates`) and the call moves money:
+       * the attempt that now holds the payment's duplicate record. The caller ends it on that store with the
+       * outcome of the action, exactly as `idempotency`: `executed` keeps the record for the store's retention,
+       * `not_executed` frees it.
+       */
+      duplicate?: { key: string; attempt: string };
       /**
        * RFC 7638 SHA-256 thumbprint of the PID holder key (`cnf.jwk`). Distinguishes people with the same
        * name; a wallet that uses a fresh key per PID copy yields a different value per copy.
