@@ -103,13 +103,14 @@ export function idempotencyScope(audience: string, chainHashValue: string, idem:
 }
 
 /**
- * The key under which a duplicate store (`VerifyOptions.duplicates`) remembers a payment: bound to the
- * service audience, to the root mandate the person approved and to what the payment does (its
- * `requestFingerprint`). Agents, delegations and idempotency keys do not change it, so the same payment
- * signed again under the same approval meets the same record; a new approval by the person starts anew.
+ * The key under which a duplicate store (`VerifyOptions.duplicates`) remembers a payment: bound to the root
+ * mandate the person approved and to what the payment does (its `requestFingerprint`). Agents, delegations,
+ * idempotency keys and the service audience do not change it, so the same payment signed again under the
+ * same approval meets the same record, through every channel (an MCP server and a REST API) of a service
+ * that shares one store; a new approval by the person starts anew.
  */
-export function duplicateScope(audience: string, rootMandateHash: string, fingerprint: string): string {
-  return sha256(canonicalize({ typ: 'plenipo-duplicate', aud: audience, root: rootMandateHash, fp: fingerprint }));
+export function duplicateScope(rootMandateHash: string, fingerprint: string): string {
+  return sha256(canonicalize({ typ: 'plenipo-duplicate', root: rootMandateHash, fp: fingerprint }));
 }
 
 /**

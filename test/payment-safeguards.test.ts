@@ -159,6 +159,36 @@ describe('duplicates', () => {
     expect(again).toMatchObject({ decision: 'DENY', code: 'DUPLICATE_SUSPECTED' });
   });
 
+  it('answers a captured copy of the call REPLAY, not as a duplicate', async () => {
+    const m = mandate();
+    const c = await chainOf(m);
+    const o = stores();
+    const inv = await pay(c, m);
+    await settle(await verifyAuthorization(c, inv, o), o, 'executed');
+    expect(await verifyAuthorization(c, inv, o)).toMatchObject({ code: 'REPLAY' });
+  });
+
+  it('spends the nonce of a refused duplicate, so its copy is a REPLAY too', async () => {
+    const m = mandate();
+    const c = await chainOf(m);
+    const o = stores();
+    await settle(await verifyAuthorization(c, await pay(c, m), o), o, 'executed');
+    const second = await pay(c, m);
+    expect(await verifyAuthorization(c, second, o)).toMatchObject({ code: 'DUPLICATE_SUSPECTED' });
+    expect(await verifyAuthorization(c, second, o)).toMatchObject({ code: 'REPLAY' });
+  });
+
+  it('sees the same payment through another audience of the service as a duplicate', async () => {
+    const m = mandate();
+    const c = await chainOf(m);
+    const o = stores();
+    await settle(await verifyAuthorization(c, await pay(c, m), o), o, 'executed');
+    const rest = 'https://bank.example/psd2';
+    const args = argsOf({});
+    const inv = await createInvocation(agent.privateKey, { chain: c, mandateId: m.id, action: 'payments.transfer', counterparty: PAYEE, amount: EUR(4120), aud: rest, args, idempotencyKey: newIdempotencyKey() });
+    expect(await verifyAuthorization(c, inv, { ...o, audience: rest })).toMatchObject({ code: 'DUPLICATE_SUSPECTED' });
+  });
+
   it('refuses an identical payment while the first is still running', async () => {
     const m = mandate();
     const c = await chainOf(m);

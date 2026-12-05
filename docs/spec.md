@@ -232,10 +232,11 @@ party declared that it moves none.
 - **Required idempotency.** A call that moves money without `idem` is refused with `IDEMPOTENCY_REQUIRED`,
   after the scope checks (step 7). The relying party keeps idempotency keys (section 5.1).
 - **Duplicates.** The relying party remembers each payment under the hash of the canonical JSON of
-  `{ "typ": "plenipo-duplicate", "aud": <aud>, "root": hash(canonical JSON of the root mandate), "fp": <fingerprint> }`,
-  where the fingerprint is that of section 5.1. Between steps 9 and 10, a call whose record is held by an
-  attempt that executed, is running or has an unknown outcome is refused with `DUPLICATE_SUSPECTED`; the
-  nonce is not consumed. Records follow the life of idempotency keys: claimed atomically, kept for the
+  `{ "typ": "plenipo-duplicate", "root": hash(canonical JSON of the root mandate), "fp": <fingerprint> }`,
+  where the fingerprint is that of section 5.1; the audience is left out, so the same payment through two
+  channels of one relying party is one payment. Between steps 9 and 10, a call whose record is held by an
+  attempt that executed, is running or has an unknown outcome is refused with `DUPLICATE_SUSPECTED`; its
+  nonce is consumed first, so a captured copy of an earlier call is answered `REPLAY`. Records follow the life of idempotency keys: claimed atomically, kept for the
   relying party's duplicate window when executed, freed when the payment certainly did not run, and settled
   by the reconciliation of the spending reservation. The retry of one intention with the same `idem` is
   answered by step 9 and never reaches this check. A new root approved by the person starts a new scope.

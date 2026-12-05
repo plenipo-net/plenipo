@@ -421,8 +421,11 @@ Under `strict`, payments check status lists at most 30 s old unless
 `duplicates` store: put the arguments that tell two payments apart (a bill
 period, an invoice number) in the arguments the invocation covers, so two
 different payments of the same amount to the same payee are not taken for
-one. A person who really wants an identical payment again approves a new
-mandate, which starts a new scope. The MCP guard and the gateway end the
+one. The record does not name the audience: the same payment through two
+channels of the service (an MCP server and a REST API) that share the store
+is one payment, provided both cover the same arguments. A person who really
+wants an identical payment again approves a new mandate, which starts a new
+scope. The MCP guard and the gateway end the
 duplicate record with the outcome of the call, as they do the idempotency key;
 a service that calls `verifyAuthorization` itself ends `decision.duplicate`
 on the `duplicates` store.

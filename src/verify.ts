@@ -265,7 +265,13 @@ async function claimDuplicate(
   key: string,
   fingerprint: string,
   ledger: SpendingLedger | undefined,
+  consumeNonce: () => Promise<void>,
 ): Promise<{ key: string; attempt: string }> {
+  // As for idempotency refusals, the nonce is spent first: a captured copy of the call is answered REPLAY.
+  const refuse = async (message: string): Promise<never> => {
+    await consumeNonce();
+    throw new Deny('DUPLICATE_SUSPECTED', message);
+  };
   for (let round = 0; round < 3; round++) {
     const claim = await store.claim(key, fingerprint);
     if (claim.claimed) return { key, attempt: claim.attempt };
@@ -279,9 +285,9 @@ async function claimDuplicate(
       if (info?.state === 'committed') await store.resolve(key, 'executed', record.attempt);
     }
     const when = record.state === 'in_progress' ? 'is running now' : record.state === 'executed' ? 'already ran' : 'may already have run';
-    throw new Deny('DUPLICATE_SUSPECTED', `an identical payment under this mandate ${when}`);
+    return refuse(`an identical payment under this mandate ${when}`);
   }
-  throw new Deny('DUPLICATE_SUSPECTED', 'an identical payment under this mandate is running now');
+  return refuse('an identical payment under this mandate is running now');
 }
 
 /** True when a host name has a punycode label (`xn--`). */
@@ -653,7 +659,7 @@ export async function verifyAuthorization(
       //     After idempotency, so the retry of an executed call is answered ALREADY_EXECUTED.
       if (opts.duplicates && movesMoney) {
         const fp = requestFingerprint(inv);
-        dup = await claimDuplicate(opts.duplicates, duplicateScope(opts.audience, mandateHash(mandates[0]), fp), fp, opts.ledger);
+        dup = await claimDuplicate(opts.duplicates, duplicateScope(mandateHash(mandates[0]), fp), fp, opts.ledger, consumeNonce);
       }
       // 8. Atomic reservation against every total limit in the chain.
       if (needsLedger && inv.amount && opts.ledger) {
