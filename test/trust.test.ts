@@ -863,9 +863,11 @@ describe('Lists of Trusted Entities (ETSI TS 119 602)', () => {
     await expect(loadTrustedList(await op.sign(lote({ nextUpdate: null })), opts)).rejects.toThrow(/closed/);
     const future = lote({ issued: new Date(Date.now() + 86400_000), nextUpdate: new Date(Date.now() + 2 * 86400_000) });
     await expect(loadTrustedList(await op.sign(future), opts)).rejects.toThrow(/future/);
-    // The same list is fine before its NextUpdate, and refused at it.
-    const list = await loadTrustedList(await op.sign(lote()), opts);
-    await expect(loadTrustedList(await op.sign(lote()), { ...opts, now: list.nextUpdate })).rejects.toThrow(/expired/);
+    // The same list is fine before its NextUpdate, and refused at it. One document for both loads: two built a
+    // moment apart can fall on either side of a second and carry different NextUpdate values.
+    const signed = await op.sign(lote());
+    const list = await loadTrustedList(signed, opts);
+    await expect(loadTrustedList(signed, { ...opts, now: list.nextUpdate })).rejects.toThrow(/expired/);
   });
 
   it('enforces type, sequence number and validity limits', async () => {
