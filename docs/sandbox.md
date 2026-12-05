@@ -82,6 +82,13 @@ its approval, the approved chain, and signing and forwarding of the bank's tools
 behind Streamable HTTP with one store per session. `src/bridge/server.ts` exposes it as an MCP server
 with the low-level SDK server, so the bank's JSON schemas pass through unchanged.
 
+Besides the bank's tools it offers `request_mandate` (payees, limits, optionally the number of payments,
+the payee accounts and a confirmation threshold), `mandate_status`, `revoke_mandate`,
+`explain_last_decision` and `confirm_payment`. When the bank answers `CONFIRMATION_REQUIRED`,
+`confirm_payment` asks the platform for a one-time confirmation of that payment and returns the wallet link;
+once the person approved it, the next `transfer` with the same payee and amount carries it, and the bridge
+forgets it after use.
+
 ## Limits
 
 - One process; restarting loses mandates and PIDs (the shared stores keep ledger, nonces and sessions).

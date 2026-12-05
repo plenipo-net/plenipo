@@ -316,7 +316,11 @@ computes this (default 120 + 60 + 60 = 240 s); the stores default to 600 s.
 A shorter retention re-opens replay. Every nonce store exposes its configured
 value as `retentionSeconds` (`InMemoryNonceStore` reports `Infinity`), so the
 verifier can refuse a configuration where it is shorter than its acceptance
-window.
+window. A service that accepts mandates with `limits.confirm_above` also spends
+wallet confirmations in the nonce store, and they live up to 600 seconds:
+`nonceRetentionSeconds({ …, confirmations: true })` covers them (600 + skew +
+margin), and the verifier refuses with `CONFIGURATION` when a confirmation is
+needed and the retention is shorter.
 
 `namespace` separates uses of the same table or key space. Invocation nonces and
 OpenID4VP response sessions must never share a namespace: the OpenID4VP `state`

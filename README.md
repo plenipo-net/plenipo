@@ -168,6 +168,7 @@ const bookTrain = guardTool<{ route: string; price_cents: number }>(handler, {
 | Keys in a KMS or HSM (`ExternalSigner`) | `plenipo` | this README |
 | Shared stores on Postgres and Redis: ledger, nonces, idempotency keys, sessions, revocation | `plenipo` | [stores](docs/stores.md) |
 | Idempotent retries: one signed key per intention, at most one attempt runs | `plenipo` | [spec](docs/spec.md), [integration](docs/integration.md) |
+| Payment safeguards: duplicate detection, strict mode for calls that move money, payee accounts (IBAN) with Verification of Payee, a cap on the number of payments, wallet confirmation above a threshold | `plenipo` | [spec](docs/spec.md) section 6, [integration](docs/integration.md), [threat model](docs/threat-model.md) |
 | Bank integration: HTTP gateway, problem+json errors, status list service, audit log, OPA and Cedar export | `plenipo` | [integration](docs/integration.md) |
 | MCP guard | `plenipo/mcp` | [design](docs/design.md) |
 | Test PID provider, wallet and CA (development only) | `plenipo/testing` | [examples](examples/README.md) |
