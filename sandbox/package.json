@@ -18,25 +18,25 @@
     "bridge": "npm run build:bridge --silent && node dist/bridge.js"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.11.0",
+    "@anthropic-ai/sdk": "^1.16.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "jose": "^6.2.18",
+    "jose": "^6.2.19",
     "plenipo": "file:..",
     "qrcode": "^1.5.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/qrcode": "^1.5.6",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=22"
   },
   "optionalDependencies": {
-    "ioredis": "^6.0.0",
+    "ioredis": "^6.1.1",
     "pg": "^8.23.1"
   }
 }
