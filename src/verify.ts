@@ -3,8 +3,8 @@ import { mandateHash } from './encoding.js';
 import { DelegationError, isSdJwtDelegation, verifyDelegateSdJwt, type DelegationFormat } from './delegate-sdjwt.js';
 import { argsHash, chainHash } from './invocation.js';
 import { nowSeconds } from './mandate.js';
-import type { NonceStore, RevocationRegistry, SpendingLedger } from './registry.js';
-import { duplicateScope, idempotencyScope, requestFingerprint, type IdempotencyRecord, type IdempotencyStore } from './idempotency.js';
+import { InMemoryNonceStore, InMemoryRevocationRegistry, InMemorySpendingLedger, type NonceStore, type RevocationRegistry, type SpendingLedger } from './registry.js';
+import { duplicateScope, idempotencyScope, InMemoryIdempotencyStore, requestFingerprint, type IdempotencyRecord, type IdempotencyStore } from './idempotency.js';
 import type { RepresentationVerifyOptions } from './legal.js';
 import { checkAttestationCertificates, checkAttestationStatus, checkPidStatus, RootError, verifyRoot, type EmandateVerifyOptions } from './root.js';
 import { checkStatus, StatusUnavailableError, httpsOrigin, type StatusFetcher, type StatusListCache } from './status.js';
@@ -108,7 +108,8 @@ export interface VerifyOptions {
    * requires `ledger`, `idempotency` and `duplicates`, implies `requireIdempotency`, refuses chains where no
    * mandate restricts payees or sets a total and mandates with wildcard payee patterns (MANDATE_TOO_BROAD),
    * refuses punycode payees (COUNTERPARTY_NOT_PERMITTED), and checks status lists no older than
-   * `maxStatusAgeSeconds` (default 30) unless `maxStatusAgeSeconds` is set on these options.
+   * `maxStatusAgeSeconds` (default 30) unless `maxStatusAgeSeconds` is set on these options. It refuses
+   * in-memory stores (CONFIGURATION) unless `singleInstance` says the service is a single process.
    */
   strict?: boolean | StrictOptions;
   /** This relying party's identifier; must equal the invocation `aud`. */
@@ -169,6 +170,12 @@ export interface StrictOptions {
   allowPunycodeCounterparties?: boolean;
   /** Maximum age of a status list on money calls when `maxStatusAgeSeconds` is not set. Default 30. */
   maxStatusAgeSeconds?: number;
+  /**
+   * The service runs as one process, so in-memory stores see every call. Default false: strict mode refuses
+   * the in-memory nonce store, ledger, idempotency and duplicate stores and revocation registry, with which a
+   * second instance, or the same one after a restart, accepts a replay or spends a total again.
+   */
+  singleInstance?: boolean;
 }
 
 /** Default bound on the age of a status list for money calls under `strict`, in seconds. */
@@ -322,6 +329,18 @@ export async function verifyAuthorization(
     if (!opts?.nonces) throw new Deny('CONFIGURATION', 'a nonce store is required to prevent replay');
     const strict: StrictOptions | undefined = opts.strict ? (opts.strict === true ? {} : opts.strict) : undefined;
     if (strict) {
+      if (!strict.singleInstance) {
+        const inMemory = [
+          opts.nonces instanceof InMemoryNonceStore && 'nonces',
+          opts.ledger instanceof InMemorySpendingLedger && 'ledger',
+          opts.idempotency instanceof InMemoryIdempotencyStore && 'idempotency',
+          opts.duplicates instanceof InMemoryIdempotencyStore && 'duplicates',
+          opts.revocation instanceof InMemoryRevocationRegistry && 'revocation',
+        ].filter((x): x is string => typeof x === 'string');
+        if (inMemory.length) {
+          throw new Deny('CONFIGURATION', `strict mode refuses in-memory stores (${inMemory.join(', ')}) unless singleInstance is set`);
+        }
+      }
       const e = opts.expected;
       if (!e || e.action === undefined || e.counterparty === undefined || e.amount === undefined || e.args === undefined) {
         throw new Deny('CONFIGURATION', 'strict mode needs expected action, counterparty, amount and args (null where the call has none)');

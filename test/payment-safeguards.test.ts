@@ -317,7 +317,12 @@ describe('duplicates', () => {
 });
 
 describe('strict mode', () => {
-  const strictOpts = (extra: Partial<VerifyOptions> = {}, p: Payment = {}): VerifyOptions => ({ ...stores(), strict: true, expected: expectedOf(p), ...extra });
+  const strictOpts = (extra: Partial<VerifyOptions> = {}, p: Payment = {}): VerifyOptions => ({
+    ...stores(),
+    strict: { singleInstance: true },
+    expected: expectedOf(p),
+    ...extra,
+  });
 
   it('allows a payment under a narrow mandate', async () => {
     const m = mandate();
@@ -329,8 +334,8 @@ describe('strict mode', () => {
     const m = mandate();
     const c = await chainOf(m);
     const inv = await pay(c, m);
-    expect(await verifyAuthorization(c, inv, { ...stores(), strict: true })).toMatchObject({ code: 'CONFIGURATION' });
-    expect(await verifyAuthorization(c, inv, { ...stores(), strict: true, expected: { action: 'payments.transfer', counterparty: PAYEE, amount: EUR(4120) } })).toMatchObject({
+    expect(await verifyAuthorization(c, inv, { ...stores(), strict: { singleInstance: true } })).toMatchObject({ code: 'CONFIGURATION' });
+    expect(await verifyAuthorization(c, inv, { ...stores(), strict: { singleInstance: true }, expected: { action: 'payments.transfer', counterparty: PAYEE, amount: EUR(4120) } })).toMatchObject({
       code: 'CONFIGURATION',
     });
     for (const k of ['ledger', 'idempotency', 'duplicates'] as const) {
@@ -364,7 +369,7 @@ describe('strict mode', () => {
     const m = mandate({ counterparties: ['*.acquaviva.example'] });
     const c = await chainOf(m);
     const p = { payee: 'pay.acquaviva.example' };
-    allow(await verifyAuthorization(c, await pay(c, m, p), strictOpts({ strict: { allowWildcardCounterparties: true } }, p)));
+    allow(await verifyAuthorization(c, await pay(c, m, p), strictOpts({ strict: { singleInstance: true, allowWildcardCounterparties: true } }, p)));
   });
 
   it('refuses punycode payees unless the service opts in', async () => {
@@ -373,7 +378,7 @@ describe('strict mode', () => {
     const c = await chainOf(m);
     const p = { payee: host };
     expect(await verifyAuthorization(c, await pay(c, m, p), strictOpts({}, p))).toMatchObject({ code: 'COUNTERPARTY_NOT_PERMITTED' });
-    allow(await verifyAuthorization(c, await pay(c, m, p), strictOpts({ strict: { allowPunycodeCounterparties: true } }, p)));
+    allow(await verifyAuthorization(c, await pay(c, m, p), strictOpts({ strict: { singleInstance: true, allowPunycodeCounterparties: true } }, p)));
   });
 
   it('leaves calls that move no money alone, even under a broad mandate', async () => {
@@ -381,7 +386,31 @@ describe('strict mode', () => {
     const c = await chainOf(m);
     const { ledger: _l, idempotency: _i, duplicates: _d, ...o } = stores();
     const inv = await createInvocation(agent.privateKey, { chain: c, mandateId: m.id, action: 'account.read', aud: AUD, args: {} });
-    allow(await verifyAuthorization(c, inv, { ...o, strict: true, expected: { action: 'account.read', counterparty: null, amount: null, args: {} } }));
+    allow(await verifyAuthorization(c, inv, { ...o, strict: { singleInstance: true }, expected: { action: 'account.read', counterparty: null, amount: null, args: {} } }));
+  });
+
+  it('refuses in-memory stores unless the service is a single process, and accepts shared ones', async () => {
+    const m = mandate();
+    const c = await chainOf(m);
+    const d = await verifyAuthorization(c, await pay(c, m), { ...stores(), strict: true, expected: expectedOf({}) });
+    expect(d).toMatchObject({ decision: 'DENY', code: 'CONFIGURATION' });
+    if (d.decision === 'DENY') expect(d.reason).toMatch(/nonces, ledger, idempotency, duplicates/);
+    // The same stores seen through their interfaces, as a shared store would be.
+    const mem = stores();
+    const nonces: NonceStore = { consume: (n) => mem.nonces.consume(n), retentionSeconds: 3600 };
+    const ledger: SpendingLedger = {
+      spent: (k, cur) => mem.ledger.spent(k, cur),
+      reserve: (e, a) => mem.ledger.reserve(e, a),
+      commit: (r) => mem.ledger.commit(r),
+      release: (r) => mem.ledger.release(r),
+    };
+    const wrap = (s: InMemoryIdempotencyStore) => {
+      const w = Object.create(null) as InMemoryIdempotencyStore;
+      for (const k of ['claim', 'attach', 'finish', 'resolve', 'get', 'unresolved'] as const) (w as never as Record<string, unknown>)[k] = (s[k] as (...a: never[]) => unknown).bind(s);
+      return Object.assign(w, { retentionSeconds: s.retentionSeconds, leaseSeconds: s.leaseSeconds });
+    };
+    const shared = { ...mem, nonces, ledger, idempotency: wrap(mem.idempotency), duplicates: wrap(mem.duplicates) };
+    allow(await verifyAuthorization(c, await pay(c, m), { ...shared, strict: true, expected: expectedOf({}) }));
   });
 
   it(`checks status lists at most ${DEFAULT_STRICT_STATUS_AGE_SECONDS} s old on payments`, async () => {

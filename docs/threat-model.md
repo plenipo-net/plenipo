@@ -19,9 +19,9 @@ verification rules are in [spec.md](spec.md), their reasons in [design.md](desig
 | # | Threat | Control | Where | Residual risk |
 | --- | --- | --- | --- | --- |
 | T1 | Payment to a payee outside the mandate | `COUNTERPARTY_NOT_PERMITTED` on every mandate of the chain; canonical host names only | verifier | none found |
-| T2 | Payment above the per-operation or total limit, or in another currency | `LIMIT_PER_OPERATION`, `LIMIT_TOTAL` (atomic reservation), `CURRENCY_MISMATCH` | verifier, ledger | in-memory ledger on several instances: use a shared ledger (`productionConfigProblems`) |
+| T2 | Payment above the per-operation or total limit, or in another currency | `LIMIT_PER_OPERATION`, `LIMIT_TOTAL` (atomic reservation), `CURRENCY_MISMATCH` | verifier, ledger | refused under `strict` unless the service declares a single process; `productionConfigProblems` names it |
 | T3 | The agent signs one payee or amount, the service executes another | `expected` compared with the invocation; the MCP guard and the gateway derive it from the call and bind the arguments | guard, gateway | services that call `verifyAuthorization` without `expected`: `strict` requires it |
-| T4 | Replay of a captured invocation | single-use nonce, 120 s freshness, `aud`, `chain_hash` | verifier, nonce store | in-memory nonce stores on several instances: use a shared store |
+| T4 | Replay of a captured invocation | single-use nonce, 120 s freshness, `aud`, `chain_hash` | verifier, nonce store | refused under `strict` unless the service declares a single process |
 | T5 | Retry after a timeout pays twice | `idem` keys, `IDEMPOTENCY_UNRESOLVED` until reconciled, `ALREADY_EXECUTED` | verifier, idempotency store | agent without `idem`: `requireIdempotency` |
 | T6 | The same bill paid twice as a new intention (agent error, lost state, injected instruction) | duplicate records by root mandate, payee, amount and arguments: `DUPLICATE_SUSPECTED` | verifier, duplicate store | two payments that differ only in arguments the service does not bind; payments outside the window |
 | T7 | A burst of small payments under the per-operation limit | `limits.total` | verifier | no frequency or count limit in profile 0.2 (planned for 0.3) |

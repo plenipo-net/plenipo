@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+Verification
+- `strict` refuses in-memory stores (nonces, ledger, idempotency, duplicates, revocation) with
+  `CONFIGURATION`, unless `StrictOptions.singleInstance` says the service is one process. With them a
+  second instance, or the same one after a restart, accepts a replayed invocation or spends a total again.
+
 ## 0.9.0 (5 December 2026)
 
 Upgrading: nothing changes for existing callers. `DenyCode` has three new members (`IDEMPOTENCY_REQUIRED`,

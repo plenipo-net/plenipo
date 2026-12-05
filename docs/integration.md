@@ -416,7 +416,8 @@ const gateway = createGateway({ routes, verify, downstream });
 | `strict` | an incomplete `expected`; on payments: no `idem`, missing stores, no payee list or total in the chain, wildcard payees | `CONFIGURATION`, `IDEMPOTENCY_REQUIRED`, `MANDATE_TOO_BROAD` (403) |
 | `strict` | punycode payees, unless `allowPunycodeCounterparties` | `COUNTERPARTY_NOT_PERMITTED` |
 
-Under `strict`, payments check status lists at most 30 s old unless
+Under `strict` the in-memory stores are refused unless `strict: { singleInstance: true }`
+says the service is one process. Under `strict`, payments check status lists at most 30 s old unless
 `maxStatusAgeSeconds` is set. The duplicate window is the retention of the
 `duplicates` store: put the arguments that tell two payments apart (a bill
 period, an invoice number) in the arguments the invocation covers, so two
