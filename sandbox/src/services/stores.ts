@@ -51,6 +51,8 @@ export interface BankStores {
   nonces: NonceStore;
   /** Idempotency keys of transfers: a retry after an unknown outcome never pays twice. */
   idempotency: IdempotencyStore;
+  /** Duplicate records of payments: the same bill signed again under the same mandate is not paid twice. */
+  duplicates: IdempotencyStore;
   /** Present for shared stores: the sweep, the unresolved list and reconciliation. */
   reservations?: {
     sweep(): Promise<number>;
@@ -123,7 +125,13 @@ export async function createStores(opts: StoreOptions = {}): Promise<SandboxStor
     case 'memory':
       return {
         kind,
-        bank: { kind, ledger: new InMemorySpendingLedger(), nonces: new InMemoryNonceStore(), idempotency: new InMemoryIdempotencyStore() },
+        bank: {
+          kind,
+          ledger: new InMemorySpendingLedger(),
+          nonces: new InMemoryNonceStore(),
+          idempotency: new InMemoryIdempotencyStore(),
+          duplicates: new InMemoryIdempotencyStore(),
+        },
         platform: { requestSessions: new InMemoryMandateSessionStore(), responseSessions: new InMemoryNonceStore() },
         housekeeping: async () => {},
         close: async () => {},
@@ -146,7 +154,8 @@ export async function createStores(opts: StoreOptions = {}): Promise<SandboxStor
       const idempotency = new PostgresIdempotencyStore(pool, naming);
       return {
         kind,
-        bank: { kind, ledger, nonces, idempotency, reservations: reservationsOf(ledger) },
+        // Duplicate records live in the idempotency table: their keys have their own scope, and the window is its retention.
+        bank: { kind, ledger, nonces, idempotency, duplicates: idempotency, reservations: reservationsOf(ledger) },
         platform: { requestSessions, responseSessions },
         housekeeping: async () => {
           await nonces.sweep();
@@ -176,6 +185,7 @@ export async function createStores(opts: StoreOptions = {}): Promise<SandboxStor
           ledger,
           nonces: new RedisNonceStore(redis, { prefix, retentionSeconds: NONCE_RETENTION }),
           idempotency: new RedisIdempotencyStore(redis, { prefix }),
+          duplicates: new RedisIdempotencyStore(redis, { prefix: `${prefix}-dup` }),
           reservations: reservationsOf(ledger),
         },
         platform: { requestSessions: new RedisMandateSessionStore(redis, { prefix }), responseSessions: createRedisResponseSessionStore(redis, { prefix }) },

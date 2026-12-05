@@ -124,6 +124,7 @@ export async function startBank(opts: BankOptions): Promise<BankService> {
     ledger: new InMemorySpendingLedger(),
     nonces: new InMemoryNonceStore(),
     idempotency: new InMemoryIdempotencyStore(),
+    duplicates: new InMemoryIdempotencyStore(),
   };
   // Admin switch: the next transfer debits the account and then throws, like a core banking call that times
   // out after the money left. The guard then leaves the reservation pending (unknown outcome).
@@ -196,6 +197,9 @@ export async function startBank(opts: BankOptions): Promise<BankService> {
       ledger: stores.ledger,
       // Transfers carry idempotency keys: a retry after an unknown outcome is answered, never paid again.
       idempotency: stores.idempotency,
+      // The same payment signed again under the same mandate (the same bill, a retry with a new key) is refused
+      // with DUPLICATE_SUSPECTED for 24 hours: the retention of this store.
+      duplicates: stores.duplicates,
       requiredPrincipalClaims: ['given_name', 'family_name', 'birthdate'],
       // TS12 e-mandate roots are experimental and opt-in; the sandbox accepts them bound to the PID.
       emandate: { allowPidBinding: true },
@@ -461,7 +465,7 @@ export async function startBank(opts: BankOptions): Promise<BankService> {
       if (d.code === 'ALREADY_EXECUTED' && d.replay?.result !== undefined) {
         return sendJson(res, 200, { ...(JSON.parse(d.replay.result) as Record<string, unknown>), replay: true });
       }
-      const conflict = d.code === 'ALREADY_EXECUTED' || d.code.startsWith('IDEMPOTENCY_');
+      const conflict = d.code === 'ALREADY_EXECUTED' || d.code === 'DUPLICATE_SUSPECTED' || d.code.startsWith('IDEMPOTENCY_');
       return sendJson(res, conflict ? 409 : 403, { decision: 'DENY', code: d.code, reason: d.reason });
     }
     const acct = accountFor(d);
@@ -473,7 +477,11 @@ export async function startBank(opts: BankOptions): Promise<BankService> {
       result = acct ? run(acct, d.invocation.mandate) : fail('no_account', 'no account for this person');
     } catch (e) {
       if (attempt) await stores.idempotency.finish(attempt.key, attempt.attempt, 'unknown').catch(() => undefined);
+      if (d.duplicate) await stores.duplicates.finish(d.duplicate.key, d.duplicate.attempt, 'unknown').catch(() => undefined);
       throw e;
+    }
+    if (d.duplicate) {
+      await stores.duplicates.finish(d.duplicate.key, d.duplicate.attempt, result.isError ? 'not_executed' : 'executed').catch(() => undefined);
     }
     const body = { decision: 'ALLOW', ...(result.structuredContent ?? {}) };
     if (attempt) {
@@ -616,8 +624,11 @@ export async function startBank(opts: BankOptions): Promise<BankService> {
     sendJson(res, 200, { state });
   });
   // ---- Idempotency keys whose payment has an unknown outcome ----
+  // Duplicate records of payments with an unknown outcome are listed and settled here too: they block the same
+  // payment until someone says whether the money left.
+  const keyStores = stores.duplicates === stores.idempotency ? [stores.idempotency] : [stores.idempotency, stores.duplicates];
   router.get('/api/idempotency', async (_req, res) => {
-    const open = await stores.idempotency.unresolved({ limit: 100 });
+    const open = (await Promise.all(keyStores.map((s) => s.unresolved({ limit: 100 })))).flat();
     sendJson(res, 200, { unresolved: open.map((r) => ({ key: r.key, attempt: r.attempt, state: r.state, reservation: r.reservation ?? null })) });
   });
   router.post('/admin/idempotency/:key/resolve', async (req, res) => {
@@ -626,9 +637,9 @@ export async function startBank(opts: BankOptions): Promise<BankService> {
     if (body.outcome !== 'executed' && body.outcome !== 'not_executed') throw new HttpError(400, 'outcome must be executed or not_executed');
     // The attempt listed by /api/idempotency: an outcome learned about it never settles a newer attempt.
     if (typeof body.attempt !== 'string') throw new HttpError(400, 'attempt required, as listed by /api/idempotency');
-    let changed: boolean;
+    let changed = false;
     try {
-      changed = await stores.idempotency.resolve(req.params.key, body.outcome, body.attempt);
+      for (const store of keyStores) changed = (await store.resolve(req.params.key, body.outcome, body.attempt)) || changed;
     } catch {
       throw new HttpError(400, 'invalid key or attempt');
     }

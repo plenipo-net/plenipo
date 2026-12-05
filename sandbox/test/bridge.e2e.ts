@@ -261,8 +261,11 @@ describe('MCP bridge restarted after a payment with an unknown outcome', () => {
     const after = Number((await run(c, 'get_balance')).structuredContent!.balance_cents);
     expect(before - after).toBe(6230);
 
-    // A deliberate second payment of the same amount is a new call with a new key.
-    const again = await run(c, 'transfer', pay);
+    // The same payment again is a new call with a new key, and the bank takes it for a duplicate of the one
+    // that ran; another bill of the same amount is paid.
+    expect(text(await run(c, 'transfer', pay))).toMatch(/^plenipo: DENY DUPLICATE_SUSPECTED/);
+    expect(Number((await run(c, 'get_balance')).structuredContent!.balance_cents)).toBe(after);
+    const again = await run(c, 'transfer', { ...pay, reference: 'Lumen 2026-10' });
     expect(again.isError).toBeFalsy();
     expect(Number((await run(c, 'get_balance')).structuredContent!.balance_cents)).toBe(after - 6230);
     await c.close();

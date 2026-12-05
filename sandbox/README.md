@@ -84,6 +84,7 @@ Each prints PASS or FAIL against the expected outcome, step by step.
 | `replay` | A captured signed call is sent twice | ALLOW, then `REPLAY` |
 | `concurrent` | Two 60 euro payments at once against a 100 total | exactly one ALLOW, one `LIMIT_TOTAL` |
 | `idempotent-retry` | The answer to a payment is lost; the agent sends the same call again with the same idempotency key | the stored result of the first payment, paid once; the same key for another amount is `IDEMPOTENCY_CONFLICT` |
+| `duplicate-bill` | The agent pays a bill, then pays the same bill again as a new call, with a new key or none, and through the REST API | `DUPLICATE_SUSPECTED` every time, debited once; another bill to the same payee is paid |
 | `retry-after-crash` | Core banking times out after debiting; the agent retries with the same key | `IDEMPOTENCY_UNRESOLVED` until the bank reconciles, then `ALREADY_EXECUTED`; debited once (not run on request in a public sandbox) |
 | `expired` | A one-hour mandate, then the bank clock moved one hour ahead | ALLOW, then `EXPIRED` |
 | `pid-revoked` | The PID provider revokes Luca's PID | `PID_REVOKED` at the bank; the platform refuses a new mandate from that PID; reinstated afterwards |

@@ -23,6 +23,12 @@ Verification
 - New deny codes `IDEMPOTENCY_REQUIRED` (400), `DUPLICATE_SUSPECTED` (409), `MANDATE_TOO_BROAD` (403);
   section 6.1 of the profile.
 
+Sandbox
+- The bank keeps duplicate records of payments (24 h), in memory, in the Postgres idempotency table or in
+  Redis, and lists and settles those with an unknown outcome with the idempotency keys. New scenario
+  `duplicate-bill` (22 in all): the same bill paid again with a new key, without a key and through the REST
+  API is refused with `DUPLICATE_SUSPECTED`, debited once. The MCP bridge explains the new codes.
+
 Tests
 - `test/payment-redteam.test.ts`: 33 attacks on the payment moment, with what the defaults do.
 - `test/payment-safeguards.test.ts`: every safeguard, for the case it refuses and the case it allows.

@@ -184,6 +184,9 @@ export const DENY_EXPLANATIONS: Record<string, string> = {
   IDEMPOTENCY_UNRESOLVED: 'the bank does not know yet whether the earlier attempt of this call was executed; it must check before anything else happens',
   IDEMPOTENCY_CONFLICT: 'this retry does not match the call it claims to repeat',
   ALREADY_EXECUTED: 'the earlier attempt of this call was already executed: nothing was paid a second time',
+  DUPLICATE_SUSPECTED: 'an identical payment under this mandate was already made (or is being made): nothing was paid a second time. If the person really wants to pay it again, they approve a new mandate',
+  IDEMPOTENCY_REQUIRED: 'the bank requires an idempotency key on payments',
+  MANDATE_TOO_BROAD: 'the bank does not accept payments under a mandate without a payee list or a total limit; ask the person for a narrower mandate',
 };
 
 /**
@@ -191,7 +194,7 @@ export const DENY_EXPLANATIONS: Record<string, string> = {
  * denial may come before the bank even looked at the key (a suspended mandate, a stale invocation), so the
  * call stays open and its next identical call reuses the key.
  */
-const SETTLES = new Set(['ALREADY_EXECUTED', 'IDEMPOTENCY_CONFLICT']);
+const SETTLES = new Set(['ALREADY_EXECUTED', 'IDEMPOTENCY_CONFLICT', 'DUPLICATE_SUSPECTED']);
 
 const euroToCents = (v: number) => Math.round(v * 100);
 

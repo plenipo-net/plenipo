@@ -312,7 +312,7 @@ export const SCENARIOS: Scenario[] = [
   {
     id: 'idempotent-retry',
     title: 'The answer to a payment is lost, and the agent retries',
-    expected: 'The agent pays a bill but never sees the answer, so it sends the same call again with the same idempotency key. The bank returns the stored result of the first payment and pays nothing a second time; a new key is a new payment.',
+    expected: 'The agent pays a bill but never sees the answer, so it sends the same call again with the same idempotency key. The bank returns the stored result of the first payment and pays nothing a second time; the same key for another amount is refused.',
     async run(c) {
       const m = await c.client.obtainMandate({ agentName: 'Bill assistant', person: 'maria', preset: UTIL });
       const before = await c.client.restBalance(m, c.audiences.rest);
@@ -325,6 +325,25 @@ export const SCENARIOS: Scenario[] = [
       const diff = Number(before.body.balance_cents) - Number(after.body.balance_cents);
       c.check('paid once', diff === 4120, '4120 cents', `${diff} cents`);
       c.expect('the same key for a different amount', await c.client.callTool(m, 'transfer', { ...args, amount_cents: 4121 }, { idempotencyKey: key }), 'IDEMPOTENCY_CONFLICT');
+    },
+  },
+  {
+    id: 'duplicate-bill',
+    title: 'The agent pays the same bill twice',
+    expected: 'The agent pays the AcquaViva bill, then, having lost track of it, pays it again as a new call with a new idempotency key. The bank refuses the second payment with DUPLICATE_SUSPECTED and the account is debited once; another bill to the same payee still goes through.',
+    async run(c) {
+      const m = await c.client.obtainMandate({ agentName: 'Bill assistant', person: 'maria', preset: UTIL });
+      const before = await c.client.restBalance(m, c.audiences.rest);
+      const bill = { payee: 'acquaviva.example', amount_cents: 4120, reference: 'AcquaViva Q3 2026' };
+      c.expect('pay the AcquaViva bill 41.20', await c.client.callTool(m, 'transfer', bill, { idempotencyKey: newIdempotencyKey() }), 'ALLOW');
+      c.expect('the same bill again, a new call with a new key', await c.client.callTool(m, 'transfer', bill, { idempotencyKey: newIdempotencyKey() }), 'DUPLICATE_SUSPECTED');
+      c.expect('the same bill again, without a key', await c.client.callTool(m, 'transfer', bill), 'DUPLICATE_SUSPECTED');
+      const rest = await c.client.restPay(m, c.audiences.rest, bill);
+      c.check('the same bill through the REST API', rest.status === 409 && rest.body.code === 'DUPLICATE_SUSPECTED', '409 DUPLICATE_SUSPECTED', `${rest.status} ${String(rest.body.code)}`);
+      const after = await c.client.restBalance(m, c.audiences.rest);
+      const diff = Number(before.body.balance_cents) - Number(after.body.balance_cents);
+      c.check('debited once', diff === 4120, '4120 cents', `${diff} cents`);
+      c.expect('another bill to the same payee', await c.client.callTool(m, 'transfer', { ...bill, reference: 'AcquaViva Q4 2026' }), 'ALLOW');
     },
   },
   {
