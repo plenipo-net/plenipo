@@ -1,0 +1,31 @@
+{
+  "name": "plenipo-verifier-service",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Plenipo verifier as a service: a reverse proxy that verifies mandates in front of an HTTP API, configured from a file",
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": {
+    "lib": "npm --prefix .. run build",
+    "build": "npm run lib --silent && tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "typecheck": "npm run lib --silent && tsc --noEmit",
+    "test": "npm run lib --silent && vitest run"
+  },
+  "dependencies": {
+    "plenipo": "file:.."
+  },
+  "optionalDependencies": {
+    "ioredis": "^6.1.1",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

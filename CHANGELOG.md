@@ -9,6 +9,10 @@
 - `conformance/`: a runner that checks the test vectors against the `plenipo` package as published on npm
   (pinned) or against another implementation through a small adapter, with a JSON report; CI runs it
   against npm and against the commit (#47).
+- `server/`: the verifier as a service (#37). A reverse proxy in front of an HTTP API, configured from a JSON
+  file (trust, stores, routes with JSON pointers to payee and amount), with `/healthz`, `/readyz`, Prometheus
+  metrics, the ledger sweep and a container image. It refuses to start when `productionConfigProblems` finds
+  the configuration unsafe.
 
 ## 0.11.0 (5 December 2026)
 

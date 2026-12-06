@@ -513,6 +513,13 @@ Denials on protected routes are audited even when they come from
 unauthenticated requests, so put rate limiting in front of the gateway; it does
 not limit request rates itself.
 
+### As a service
+
+Relying parties that do not run Node can deploy the gateway as a container in front of their API:
+[`server/`](../server/README.md) builds an image configured from a JSON file (trust, stores, routes with
+JSON pointers to the payee and the amount), with `/healthz`, `/readyz` and Prometheus metrics on a separate
+port. It refuses to start with a configuration that `productionConfigProblems` finds unsafe.
+
 ## 4. Errors
 
 Denials are RFC 9457 problem documents (`application/problem+json`,

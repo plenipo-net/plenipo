@@ -1,0 +1,32 @@
+{
+  "listen": { "port": 8080 },
+  "admin": { "port": 9090 },
+  "upstream": "http://payments-api:3000",
+  "audience": "https://api.bank.example",
+  "trust": {
+    "anchorsFile": "/etc/plenipo/pid-provider-cas.pem"
+  },
+  "acceptedRootAudiences": ["x509_hash:REPLACE-WITH-THE-AGENT-PLATFORM-CLIENT-ID"],
+  "stores": { "kind": "postgres", "url": "env:PLENIPO_STORE_URL" },
+  "requireIdempotency": true,
+  "duplicateWindowSeconds": 86400,
+  "certificateRevocation": "hard-fail",
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/accounts/:account/payments",
+      "action": "payments.transfer",
+      "counterparty": { "json": "/payee/host" },
+      "amount": { "value": { "json": "/amount/minor" }, "currency": { "json": "/amount/currency" } },
+      "account": { "json": "/payee/iban" },
+      "maxStatusAgeSeconds": 30
+    },
+    {
+      "method": "GET",
+      "path": "/accounts/:account/balance",
+      "action": "accounts.read",
+      "counterparty": null,
+      "amount": null
+    }
+  ]
+}
