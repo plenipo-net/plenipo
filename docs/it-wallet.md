@@ -67,8 +67,16 @@ carry no hash of the mandate. OpenID4VP 1.0 asks a wallet to refuse a request wh
 it does not recognise; this behaviour does not. Plenipo refuses such a response with `TX_DATA_MISMATCH`
 ("the wallet returned no transaction_data_hashes"), so no mandate is ever taken as approved; the test
 `a wallet that ignores transaction_data is refused` in `test/it-wallet-1.5.test.ts` reproduces the app's key
-binding JWT. A run with the app is still needed to see where it stops with a relying party outside the
-IT-Wallet federation and certificate root, as the sandbox is.
+binding JWT. The run with the app, on 6 December 2026 with the IO app and an active IT-Wallet on an iPhone, confirmed
+where it stops with a relying party outside the IT-Wallet federation and certificate root, as the sandbox
+is. A `continua.io.pagopa.it/itw/auth` link to an `it-wallet-2` request of the sandbox (`x509_hash`,
+`request_uri_method=post`) opened the app; the app fetched the request object by POST and showed "Questo
+ente non è verificato" ("this party is not verified": IO shares data only with verified and certified
+parties), then posted an `access_denied` error response with the right `state` about 100 ms after the
+fetch. No consent screen, no data. A request that had expired gave "Comunicazione interrotta" (generate a
+new QR code). To go further a verifier needs to be in the IT-Wallet trust framework (a Trust Chain on the
+federation path, or an access certificate under the app's root on the EUDIW path), and even then the app
+would not show the mandate until it supports transaction data.
 
 ## Version 1.5.0 and profile it-wallet-2
 
