@@ -56,3 +56,27 @@ jobs:
         working-directory: sandbox
       - run: npm test
         working-directory: sandbox
+
+  # Test vectors against the package as published on npm (pinned in conformance/package.json), and against
+  # the library built from this commit (#47).
+  conformance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: conformance
+      - name: Vectors against plenipo from npm
+        run: npm test
+        working-directory: conformance
+      - run: npm ci && npm run build
+      - name: Vectors against this commit
+        run: node run.mjs --impl implementations/plenipo-local.mjs --report report-local.json
+        working-directory: conformance
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: conformance-report
+          path: conformance/report*.json

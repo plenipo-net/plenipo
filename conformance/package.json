@@ -1,0 +1,16 @@
+{
+  "name": "plenipo-conformance",
+  "private": true,
+  "description": "Runs the Plenipo test vectors against an implementation, by default the plenipo package as published on npm",
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node run.mjs --report report.json"
+  },
+  "dependencies": {
+    "plenipo": "0.8.0"
+  }
+}

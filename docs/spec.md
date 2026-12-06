@@ -356,7 +356,9 @@ accepts them only when configured to, and their formats may change in a minor re
 
 [`test-vectors/plenipo-0.2.json`](../test-vectors/plenipo-0.2.json) holds chains, invocations and the
 decisions a conforming verifier reaches, with the trusted PID provider key and the verifier clock for
-each. `npm run vectors` regenerates them; the committed file is the reference.
+each. `npm run vectors` regenerates them; the committed file is the reference. The runner in
+[`conformance/`](../conformance/README.md) checks an implementation against them, by default the package
+as published on npm.
 
 ## 11. Versioning
 

@@ -6,6 +6,9 @@
   did not show the mandate and may not support transaction data. The code stays `TX_DATA_MISMATCH`.
 - `docs/it-wallet.md`: what the IO app does with transaction data, from its source code (December 2026):
   it drops them and its key binding JWT carries no hashes. New test reproducing that response.
+- `conformance/`: a runner that checks the test vectors against the `plenipo` package as published on npm
+  (pinned) or against another implementation through a small adapter, with a JSON report; CI runs it
+  against npm and against the commit (#47).
 
 ## 0.11.0 (5 December 2026)
 
