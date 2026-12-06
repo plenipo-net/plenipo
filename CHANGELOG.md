@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.12.0 (6 December 2026)
+
+The verifier as a container in front of an existing HTTP API, a runner that checks an implementation against
+the test vectors, and what the IT-Wallet app does today with transaction data.
+
+Upgrading: nothing changes in the library API. A key binding JWT without `transaction_data_hashes` is still
+refused with `TX_DATA_MISMATCH`, now with a message that names the cause.
 
 - A key binding JWT without `transaction_data_hashes` is refused with a message that says so: the wallet
   did not show the mandate and may not support transaction data. The code stays `TX_DATA_MISMATCH`.
@@ -13,6 +19,11 @@
   file (trust, stores, routes with JSON pointers to payee and amount), with `/healthz`, `/readyz`, Prometheus
   metrics, the ledger sweep and a container image. It refuses to start when `productionConfigProblems` finds
   the configuration unsafe.
+- Sandbox: when a wallet refuses a request it records the reason the wallet gives (`error_description`), and
+  the feed explains a transfer the bank could not execute because it holds no account for that person.
+- Sandbox: a request for a payment confirmation closes before the confirmation it asks for expires (at most
+  5 minutes), and the confirmation lasts 600 seconds, so a late approval in the wallet is no longer reported
+  as successful and then refused by the bank.
 
 ## 0.11.0 (5 December 2026)
 

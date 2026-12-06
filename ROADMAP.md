@@ -13,13 +13,16 @@ Plenipo is experimental. This is the direction, not a commitment to dates.
   through the federation Trust Chain.
 - A profile for wallets that cannot show a new transaction data type, using the OpenID4VP
   `transaction_data` mechanism they already support.
-- Verifier as a service: a container image with configuration, health checks and metrics.
 - Key management adapters for at least one cloud KMS and for PKCS#11.
 
 - An independent security audit of the verifier and the payment safeguards before 1.0 (issue #91). The
   safeguards themselves came from an internal red team of the moment of payment and shipped in 0.9.0 to
   0.11.0: duplicate detection, strict mode, payee accounts, a cap on payments and wallet confirmation above
   a threshold ([docs/threat-model.md](docs/threat-model.md)).
+
+Shipped in 0.12.0: the verifier as a service ([server/](server/README.md), a container image with
+configuration, health checks and metrics) and a conformance runner for the test vectors
+([conformance/](conformance/README.md)).
 
 ## Later
 
