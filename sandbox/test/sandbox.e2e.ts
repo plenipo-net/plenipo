@@ -242,6 +242,22 @@ describe('the sandbox surface', () => {
     expect(s.error).toBeUndefined();
   });
 
+  it('records the reason a wallet gives for refusing, as short printable text', async () => {
+    const req = await env.client.requestMandate({ agentName: 'Refusal reason', preset: 'utilities' });
+    const jwt = await (await fetch(req.request_uri)).text();
+    const { state } = JSON.parse(Buffer.from(jwt.split('.')[1], 'base64url').toString()) as { state: string };
+    const res = await fetch(req.request_uri.replace('/request/', '/response/'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ error: 'access_denied', error_description: `Il servizio non è attendibile\n\u202e${'x'.repeat(300)}`, state }).toString(),
+    });
+    expect(res.status).toBe(200);
+    const events = (await (await fetch(`${sb.urls.platform}/events`)).json()) as Array<{ type: string; request_id?: string; error_description?: string }>;
+    const refused = events.find((e) => e.type === 'mandate_refused' && e.request_id === req.request_id);
+    expect(refused?.error_description).toMatch(/^Il servizio non è attendibile x+$/);
+    expect(refused!.error_description!.length).toBe(160);
+  });
+
   it('bodies above the limit are refused', async () => {
     const res = await fetch(`${sb.urls.platform}/api/requests`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: 'x'.repeat(300 * 1024) });
     expect(res.status).toBe(413);

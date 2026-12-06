@@ -497,7 +497,13 @@ export async function startPlatform(opts: PlatformOptions): Promise<PlatformServ
       if (!s || body.state !== s.state) throw new HttpError(400, 'invalid_request');
       r.state = 'refused';
       r.error = /^[a-z_]{1,40}$/.test(body.error) ? body.error : 'unknown_error';
-      events.append('mandate_refused', { request_id: r.id, mandate_id: r.mandate.id, error: r.error });
+      // The wallet's reason, when it gives one (the IO app sends the title of its failure screen): printable
+      // text only and short, since the event feed is public and the body is not authenticated.
+      const description =
+        typeof body.error_description === 'string'
+          ? body.error_description.replace(/[^\p{L}\p{N}\p{P}\p{Zs}]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 160)
+          : '';
+      events.append('mandate_refused', { request_id: r.id, mandate_id: r.mandate.id, error: r.error, ...(description ? { error_description: description } : {}) });
       return;
     }
     const payload: Record<string, unknown> = { ...body };
