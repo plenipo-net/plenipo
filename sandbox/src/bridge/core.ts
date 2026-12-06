@@ -197,6 +197,12 @@ export const DENY_EXPLANATIONS: Record<string, string> = {
   MANDATE_TOO_BROAD: 'the bank does not accept payments under a mandate without a payee list or a total limit; ask the person for a narrower mandate',
 };
 
+/** Plain-language reading of the errors the bank returns when it did not execute an allowed call. */
+export const ERROR_EXPLANATIONS: Record<string, string> = {
+  no_account:
+    "the verifier allowed the call, but the bank holds no account for the person who approved the mandate: the given name, family name and birth date in their PID must match an account holder (in the sandbox, for example Maria Rossi born 1984-03-12)",
+};
+
 /**
  * Deny codes that settle a call: the earlier attempt ran, or the key belongs to another request. Any other
  * denial may come before the bank even looked at the key (a suspended mandate, a stale invocation), so the
@@ -668,6 +674,7 @@ export class BridgeCore {
       mandate_id: state.mandate.id,
       decision: deny ? 'DENY' : isError ? 'ERROR' : 'ALLOW',
       ...(deny ? { code: deny, why: DENY_EXPLANATIONS[deny] } : {}),
+      ...(!deny && isError && typeof data?.error === 'string' ? { code: data.error, ...(ERROR_EXPLANATIONS[data.error] ? { why: ERROR_EXPLANATIONS[data.error] } : {}) } : {}),
       text: text.slice(0, 300),
     });
     return { text, isError, data };

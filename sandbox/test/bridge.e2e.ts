@@ -199,6 +199,11 @@ describe('MCP bridge over stdio', () => {
     expect(ask.isError).toBeFalsy();
     const c = ask.structuredContent!;
     expect(text(ask)).toContain(c.wallet_url);
+    // The request closes before the confirmation it carries expires (10 minutes): one approved at the last
+    // moment can still be used.
+    const open = (Date.parse(c.expires_at as string) - Date.now()) / 1000;
+    expect(open).toBeGreaterThan(240);
+    expect(open).toBeLessThanOrEqual(300);
     // Not confirmed yet: the bridge attaches nothing and the bank still asks for it.
     expect(text(await call('transfer', lumen))).toMatch(/^plenipo: DENY CONFIRMATION_REQUIRED/);
     await walletApprove(c.client_id, c.request_uri);

@@ -16,6 +16,7 @@ import {
   createMandate,
   createPaymentConfirmation,
   createMandateRequest,
+  MAX_CONFIRMATION_SECONDS,
   signCompactJwt,
   signMandateRequestObject,
   PID_VCT,
@@ -47,6 +48,8 @@ import { IT_WALLET_DEFAULT_CLAIMS, IT_WALLET_EUDIW_SCHEME, IT_WALLET_PID_VCT, ty
 
 type ItProfile = 'it-wallet-1' | 'it-wallet-2';
 /** Stands in for the ETSI trusted list of PID providers that profile it-wallet-2 names in the DCQL query (simulated). */
+/** Longest time a payment confirmation request stays open, in seconds (the confirmation itself lasts 10 minutes). */
+const CONFIRMATION_REQUEST_SECONDS = 300;
 const SANDBOX_TRUSTED_LIST = 'https://trusted-list.sandbox.plenipo.net/pid-providers';
 import type { ClaimDisclosure } from 'plenipo';
 import { counterpartyLabel, formatEuro, formatTime, payeeAccounts, PRESETS, scopeLine, type MandateSpec } from '../catalog.js';
@@ -326,6 +329,15 @@ export async function startPlatform(opts: PlatformOptions): Promise<PlatformServ
     return a;
   }
 
+  /**
+   * How long a confirmation request stays open: half of what is left of the confirmation (at most 5 minutes),
+   * so a confirmation approved at the last moment still leaves as long again to make the payment.
+   */
+  function confirmationRequestSeconds(mandate: Mandate): number {
+    const left = mandate.exp - Math.floor(Date.now() / 1000);
+    return Math.max(60, Math.min(CONFIRMATION_REQUEST_SECONDS, Math.floor(left / 2)));
+  }
+
   async function createRequest(
     agentName: string,
     spec: MandateSpec,
@@ -350,6 +362,9 @@ export async function startPlatform(opts: PlatformOptions): Promise<PlatformServ
     const it2 = o.profile === 'it-wallet-2';
     const req = await createMandateRequest({
       mandate,
+      // A confirmation must still be valid when the person approves it: its request closes well before the
+      // confirmation expires, leaving the agent time to make the payment.
+      ...(o.confirmation ? { lifetimeSeconds: confirmationRequestSeconds(mandate) } : {}),
       clientId: it ? itClientId : clientId,
       responseUri: `${publicUrl}/response/${id}`,
       disclose: o.disclose ?? (it ? [...IT_WALLET_DEFAULT_CLAIMS, 'birthdate'] : ['given_name', 'family_name', 'birthdate']),
@@ -805,7 +820,14 @@ export async function startPlatform(opts: PlatformOptions): Promise<PlatformServ
     });
     let mandate: Mandate;
     try {
-      mandate = createPaymentConfirmation({ agentJwk: m.mandate.agent.jwk, action: body.action, counterparty: body.counterparty, amount, ...(account ? { account } : {}) });
+      mandate = createPaymentConfirmation({
+        agentJwk: m.mandate.agent.jwk,
+        action: body.action,
+        counterparty: body.counterparty,
+        amount,
+        ...(account ? { account } : {}),
+        ttlSeconds: MAX_CONFIRMATION_SECONDS,
+      });
     } catch (e) {
       throw new HttpError(400, (e as Error).message);
     }
