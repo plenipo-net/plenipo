@@ -234,6 +234,22 @@ describe('IT-Wallet 1.5.0, response', () => {
     await expect(handleMandateResponse(body, req.session, responseOptions())).rejects.toThrow(/nonce/);
   });
 
+  it('a wallet that ignores transaction_data is refused: no mandate is approved without its hash', async () => {
+    // The key binding JWT of the IO app as of December 2026 (io-react-native-wallet, prepareVpToken):
+    // aud, nonce, sd_hash and iat, without transaction_data_hashes. The person never saw the mandate.
+    const req = await eudiwRequest();
+    const body = await wallet.respond(req.requestObject!, {
+      tamperKeyBinding: (_q, kb) => {
+        delete kb.transaction_data_hashes;
+        delete kb.transaction_data_hashes_alg;
+      },
+    });
+    await expect(handleMandateResponse(body, req.session, responseOptions())).rejects.toMatchObject({
+      code: 'TX_DATA_MISMATCH',
+      message: expect.stringMatching(/no transaction_data_hashes/),
+    });
+  });
+
   it('RPR-13: a response encrypted with A256GCM is accepted', async () => {
     const req = await eudiwRequest();
     const body = await wallet.respond(req.requestObject!, { enc: 'A256GCM' });

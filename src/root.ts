@@ -538,6 +538,14 @@ function requireTransactionDataHash(kb: Record<string, unknown>, transactionData
   const hashes = kb.transaction_data_hashes;
   const alg = kb.transaction_data_hashes_alg ?? 'sha-256';
   if (alg !== 'sha-256') throw new RootError('TX_DATA_MISMATCH', `unsupported transaction_data_hashes_alg ${String(alg)}`);
+  if (hashes === undefined) {
+    // A wallet that does not support transaction data may drop it and present the PID alone: the
+    // person was never shown the mandate.
+    throw new RootError(
+      'TX_DATA_MISMATCH',
+      'the wallet returned no transaction_data_hashes: it did not show or approve the mandate (it may not support transaction data)',
+    );
+  }
   if (!Array.isArray(hashes) || !hashes.includes(sha256(transactionData))) {
     throw new RootError('TX_DATA_MISMATCH', 'the wallet did not approve this mandate');
   }

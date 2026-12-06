@@ -39,10 +39,36 @@ November 2026), together with the key binding `aud`, which OpenID4VP 1.0 sets to
 identifier with its prefix, as Plenipo checks it. A wallet built on the current Italian text could
 expect a different encoding: the first run with an Italian wallet has to check both.
 
-The open question is the one no relying party can settle in code: whether the IT-Wallet app shows a
-transaction data type it does not know, such as `plenipo_mandate`, to the person and signs it, or refuses
-the request. The specification says that for mdoc credentials a wallet refuses types the issuer has not
-authorised; it says nothing more for SD-JWT VC. Only a run with an Italian wallet answers it.
+The open question was whether the IT-Wallet app shows a transaction data type it does not know, such as
+`plenipo_mandate`, to the person and signs it, or refuses the request. The specification says that for mdoc
+credentials a wallet refuses types the issuer has not authorised; it says nothing more for SD-JWT VC.
+
+### What the IO app does, from its source code (December 2026)
+
+The IO app and its wallet library are open source. Read at `pagopa/io-app` commit `73308ed` (4 December
+2026) and `pagopa/io-react-native-wallet` commit `71f97a6` (3 December 2026), with
+`@pagopa/io-wallet-oid4vp` 1.5.8:
+
+- A remote request reaches the app as `https://continua.io.pagopa.it/itw/auth?client_id=…&request_uri=…`
+  (a link, or a QR code framed in the app), and only with the new IT-Wallet active.
+- With an `openid_federation` client identifier, or one that starts with `https://`, the app builds and
+  verifies a Trust Chain to the IT-Wallet trust anchor before it fetches the request object, and stops with
+  "untrusted relying party" otherwise. With `x509_hash` it fetches the request object and checks its `x5c`
+  against the app's own root certificate.
+- The request object schema of the OpenID4VP package accepts `transaction_data`, but the wallet library maps
+  the request object to `client_id`, `client_metadata`, `dcql_query`, `iss`, `nonce`, `response_mode`,
+  `response_type`, `response_uri`, `state`, `trust_chain` and `x5c`: `transaction_data` is dropped.
+- The key binding JWT carries `aud`, `nonce`, `sd_hash` and `iat` (`prepareVpToken`), never
+  `transaction_data_hashes`.
+
+So today the app neither shows a mandate nor refuses the request: if a relying party it trusts asked for a
+PID with a `plenipo_mandate`, the person would see a plain request for their data and the response would
+carry no hash of the mandate. OpenID4VP 1.0 asks a wallet to refuse a request whose transaction data type
+it does not recognise; this behaviour does not. Plenipo refuses such a response with `TX_DATA_MISMATCH`
+("the wallet returned no transaction_data_hashes"), so no mandate is ever taken as approved; the test
+`a wallet that ignores transaction_data is refused` in `test/it-wallet-1.5.test.ts` reproduces the app's key
+binding JWT. A run with the app is still needed to see where it stops with a relying party outside the
+IT-Wallet federation and certificate root, as the sandbox is.
 
 ## Version 1.5.0 and profile it-wallet-2
 
