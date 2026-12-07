@@ -3,13 +3,14 @@
  * keeps it in the tab's sessionStorage and reads the JSON endpoints with it. Everything the log holds came
  * from the network, so it is written with textContent, never as HTML.
  */
+import { HEAD_TAGS } from '../brand.js';
 export function auditPage(): string {
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
+${HEAD_TAGS}
 <title>Plenipo MCP audit</title>
 <style>
   :root { --ink:#16202a; --quiet:#5b6875; --line:#dfe4ea; --bg:#ffffff; --tint:#f4f7fa; --accent:#1f5fbf; --deny:#b3261e; --ok:#1e7a46; }

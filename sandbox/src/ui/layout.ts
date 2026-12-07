@@ -1,5 +1,6 @@
 /** Shared page shell and styles for the sandbox web pages. No external assets: everything is inline. */
 import { escapeHtml } from '../http.js';
+import { HEAD_TAGS } from '../brand.js';
 
 export const BASE_CSS = `
 :root{
@@ -73,7 +74,7 @@ export function page(opts: {
   head?: string;
 }): string {
   const nav = (opts.nav ?? []).map(([label, href]) => `<a href="${escapeHtml(href)}">${escapeHtml(label)}</a>`).join('');
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${HEAD_TAGS}
 <title>${escapeHtml(opts.title)}</title><style>${BASE_CSS}</style>${opts.head ?? ''}</head>
 <body style="--svc:${SERVICE_COLORS[opts.service]}">
 <header class="top"><span class="chip"></span><div><h1>${escapeHtml(opts.title)}</h1>${

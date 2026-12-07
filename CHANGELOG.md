@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Sandbox: every host of the hosted sandbox answers `robots.txt` with `Disallow: /` and sends
+  `X-Robots-Tag: noindex` on every response; pages carry a description, noindex and the plenipo.net
+  favicons, which the front door serves to every host without the demo login.
+
 ## 0.12.0 (6 December 2026)
 
 The verifier as a container in front of an existing HTTP API, a runner that checks an implementation against

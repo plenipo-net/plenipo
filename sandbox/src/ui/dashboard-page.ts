@@ -1,5 +1,6 @@
 /** The live dashboard page. Self-contained: no external scripts, fonts or styles. */
 import { BASE_CSS } from './layout.js';
+import { HEAD_TAGS } from '../brand.js';
 
 const CSS = `
 body{--svc:var(--accent)}
@@ -199,7 +200,7 @@ es.onmessage = (m) => { try { apply(JSON.parse(m.data)); render(); } catch (e) {
 render();
 `;
 
-export const DASHBOARD_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+export const DASHBOARD_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${HEAD_TAGS}
 <title>Plenipo Sandbox · live</title><style>${BASE_CSS}${CSS}</style></head><body>
 <header class="top"><span class="chip"></span><div><h1>Plenipo Sandbox</h1><div class="sub">A person's EUDI wallet authorises an AI agent; the bank verifies every call. Live.</div></div><nav id="links"></nav></header>
 <div class="wrap">

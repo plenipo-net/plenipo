@@ -10,6 +10,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { icon, NOINDEX, ROBOTS_TXT } from './brand.js';
 
 export interface FrontOptions {
   host: string;
@@ -69,7 +70,7 @@ export async function startFront(opts: FrontOptions): Promise<RunningFront> {
   }
 
   function fail(res: ServerResponse, status: number, text: string, headers: Record<string, string> = {}) {
-    res.writeHead(status, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', ...headers });
+    res.writeHead(status, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': NOINDEX, ...headers });
     res.end(text);
   }
 
@@ -98,6 +99,14 @@ export async function startFront(opts: FrontOptions): Promise<RunningFront> {
     } catch {
       return fail(res, 400, 'bad request');
     }
+    // Search engines stay out of every host, and every host has the plenipo.net favicons, without the demo login.
+    if (path === '/robots.txt') return fail(res, 200, ROBOTS_TXT, { 'cache-control': 'public, max-age=86400' });
+    const ico = icon(path);
+    if (ico) {
+      res.writeHead(200, { 'content-type': ico.type, 'cache-control': 'public, max-age=604800', 'x-robots-tag': NOINDEX });
+      res.end(ico.body);
+      return;
+    }
     if (!isOpen(host, path) && !authorized(req)) {
       return fail(res, 401, 'demo login required', { 'www-authenticate': 'Basic realm="Plenipo sandbox", charset="UTF-8"' });
     }
@@ -115,6 +124,7 @@ export async function startFront(opts: FrontOptions): Promise<RunningFront> {
       (upRes) => {
         const out = { ...upRes.headers };
         for (const h of HOP_BY_HOP) delete out[h];
+        out['x-robots-tag'] = NOINDEX;
         res.writeHead(upRes.statusCode ?? 502, out);
         // Server-Sent Events and MCP streams go through as they come.
         res.flushHeaders();

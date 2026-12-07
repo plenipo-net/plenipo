@@ -4,6 +4,7 @@
  */
 import { request } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
 import { hostRoutes, openPaths, startFront, type RunningFront } from '../src/front.js';
 import { startSandbox, type Sandbox } from '../src/sandbox.js';
 
@@ -37,6 +38,31 @@ afterAll(async () => {
 });
 
 describe('front door', () => {
+  it('keeps every host out of search engines and serves the plenipo.net favicons without the login', async () => {
+    for (const host of [DOMAIN, `wallet.${DOMAIN}`, `mcp.${DOMAIN}`]) {
+      const robots = await get(host, '/robots.txt');
+      expect(robots.status).toBe(200);
+      expect(robots.body).toBe('User-agent: *\nDisallow: /\n');
+      expect(robots.headers['x-robots-tag']).toBe('noindex, nofollow, noarchive');
+    }
+    const ico = await new Promise<Buffer>((resolve, reject) => {
+      const u = new URL(front.url);
+      request({ hostname: u.hostname, port: u.port, path: '/favicon.ico', headers: { host: DOMAIN } }, (res) => {
+        const parts: Buffer[] = [];
+        res.on('data', (c: Buffer) => parts.push(c));
+        res.on('end', () => resolve(Buffer.concat(parts)));
+      }).on('error', reject).end();
+    });
+    // sha256 of https://plenipo.net/favicon.ico on 7 December 2026.
+    expect(createHash('sha256').update(ico).digest('hex')).toBe('bb7913db26f8c650569944da98670b030340792f5aa302ac5ed0f09dcc2c7a11');
+    expect((await get(DOMAIN, '/')).headers['x-robots-tag']).toBe('noindex, nofollow, noarchive');
+    const dash = await get(DOMAIN, '/', { headers: auth });
+    expect(dash.headers['x-robots-tag']).toBe('noindex, nofollow, noarchive');
+    expect(dash.body).toContain('<meta name="robots" content="noindex, nofollow, noarchive">');
+    expect(dash.body).toContain('<meta name="description" content="Plenipo public sandbox');
+    expect(dash.body).toContain('href="/favicon.ico"');
+  });
+
   it('dispatches by host name behind the demo login', async () => {
     expect((await get(DOMAIN, '/')).status).toBe(401);
     expect((await get(DOMAIN, '/')).headers['www-authenticate']).toMatch(/Basic/);
