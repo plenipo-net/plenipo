@@ -11,6 +11,6 @@
     "test": "node run.mjs --report report.json"
   },
   "dependencies": {
-    "plenipo": "0.8.0"
+    "plenipo": "0.12.0"
   }
 }
