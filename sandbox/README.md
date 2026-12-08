@@ -203,6 +203,12 @@ for MCP clients that connect to a URL instead of starting a process (Claude on t
 connector, Claude Desktop remote connectors). The endpoint is `/mcp`, or `/mcp/<SANDBOX_MCP_TOKEN>`
 when a token is set.
 
+To tell testers apart, give each one the endpoint followed by `/tester/<label>` (lower case letters,
+digits, `.`, `-` and `_`, up to 32 characters), for example `/mcp/<SANDBOX_MCP_TOKEN>/tester/mario`. The
+sessions opened there carry the label in the audit log and in the webhook. A hosted client connects from
+its provider's servers, so without a label the log cannot say which person is behind a session. The label
+is a name, not a credential: the token still decides who gets in, and anyone with it can choose a label.
+
 Every MCP session gets its own bridge. Its first `request_mandate` starts a journey (agent key, mandate
 request, mandate) under a demo code of six characters, given to Claude in that answer and in every
 `mandate_status`. A client may open several connections for one conversation, so the journey belongs
@@ -247,6 +253,8 @@ scanner. One JSON object per line:
 | `initialize` | a client opens a session | `sid`, `client` (name and version it declares), `protocol`, `capabilities` |
 | `rpc` | a request on a session other than a tool call | `sid`, `method` (`tools/list`, `ping`...) |
 | `tool` | a tool call, after it ends | `sid`, `tool`, `args` (names only), `ok`, `ms`, `decision` and `code` for bank tools, `demo` |
+
+Events of a session opened on a tester URL also carry `who`, the tester label.
 | `stream` | GET (notification stream) or DELETE (end) on a session | `sid`, `method` |
 | `session_closed` | the gateway closes a session | `sid`, `reason`, `used`, `seconds`, `demo` |
 | `reject` | a request to the endpoint refused | `status`, `reason` (`unknown_session`, `no_session:tools/list`, `session_rate_limit`...) |
@@ -261,7 +269,8 @@ directory (`.hash-key`), not derived from a token.
 Everything in an event comes from the network, so the log is bounded: strings and lists are clipped,
 refusals and probes are written up to 300 a minute and counted beyond (`dropped`), a day's file stops
 at 20 MB, and reading holds one line at a time. The summary calls a session `listed` when it listed the tools and called
-none, which is what a registry check does, and `used` when it called a tool.
+none, which is what a registry check does, and `used` when it called a tool. It also counts sessions, tool
+calls and demo codes per tester label (`testers`).
 
 With `SANDBOX_AUDIT_DIR` the log goes to one file per UTC day (`mcp-YYYY-MM-DD.jsonl`), kept
 `SANDBOX_AUDIT_RETENTION_DAYS` (90); without it, the last 5000 events stay in memory until the restart.
@@ -276,7 +285,8 @@ When the directory cannot be written the gateway says so and carries on in memor
 | `/admin/mcp-audit/raw/<YYYY-MM-DD>` | one day's file as written |
 
 The JSON endpoints need `Authorization: Bearer <token>`. `SANDBOX_AUDIT_WEBHOOK_URL` hears about each
-new client (a name, user agent and address not seen in the last day) and about the first tool call of
+new client (a name, user agent, network and tester label not seen in the last day; the network is the
+address cut to its /24 or /48, because hosted clients connect from many addresses of their provider) and about the first tool call of
 each session, at most 30 times an hour: a JSON `{ text, content, event }` that Slack and Discord
 webhooks read, or with `SANDBOX_AUDIT_WEBHOOK_FORMAT=text` the line alone, for
 [ntfy](https://ntfy.sh) and the like.
@@ -350,6 +360,8 @@ the guard checks the invocation against the actual call regardless.
 | `SANDBOX_AUDIT_RETENTION_DAYS` | 90 | Days of audit files kept |
 | `SANDBOX_AUDIT_IP` | `truncate` | Client addresses in the audit log: `truncate` (/24, /48), `full` or `none` |
 | `SANDBOX_AUDIT_WEBHOOK_URL`, `SANDBOX_AUDIT_WEBHOOK_FORMAT` | none, `json` | Notified of new clients and first tool calls; `text` sends the line alone |
+| `SANDBOX_AUDIT_WEBHOOK_EVENTS` | `all` | `tools` sends first tool calls only, no new-client messages |
+| `SANDBOX_AUDIT_WEBHOOK_MUTE` | none | Comma-separated tester labels whose sessions are logged but not sent to the webhook |
 | `SANDBOX_DOMAIN`, `SANDBOX_FRONT_PORT`, `SANDBOX_FRONT_HOST` | none, none, `0.0.0.0` | Hosted: one public port dispatching by host name (`src/front.ts`) |
 | `SANDBOX_DEMO_LOGIN` | none | Hosted: `user:password` basic auth in front of everything a wallet, an MCP client or a showcase page does not need |
 | `SANDBOX_RESTART_AT` | none | Hosted: `HH:MM` UTC; the process exits then and the platform restarts it clean |

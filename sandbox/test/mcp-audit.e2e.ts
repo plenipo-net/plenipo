@@ -12,7 +12,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startSandbox, type Sandbox } from '../src/sandbox.js';
-import { clip, McpAudit, truncateIp } from '../src/services/mcp-audit.js';
+import { clip, McpAudit, testerLabel, truncateIp } from '../src/services/mcp-audit.js';
 
 const TOKEN = 'path-token-0123456789abcdef';
 const AUDIT = 'audit-secret-0123456789';
@@ -93,6 +93,69 @@ describe('audit helpers', () => {
       expect(got).toHaveLength(2);
       expect(got[0].type).toMatch(/^text\/plain/);
       expect(got.map((g) => g.body)).toEqual(['Plenipo MCP: new client one 1', 'Plenipo MCP: new client two 1']);
+    } finally {
+      await new Promise((r) => srv.close(r));
+    }
+  });
+
+  it('announces a hosted client once across its provider addresses, names testers and mutes the owner', async () => {
+    const got: string[] = [];
+    const srv = createServer((req, res) => {
+      let body = '';
+      req.on('data', (c) => (body += c));
+      req.on('end', () => {
+        got.push(body);
+        res.end();
+      });
+    });
+    await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
+    try {
+      const url = `http://127.0.0.1:${(srv.address() as AddressInfo).port}/topic`;
+      expect(testerLabel(' Mario.Rossi ')).toBe('mario.rossi');
+      expect(testerLabel('-x')).toBeUndefined();
+      expect(testerLabel('a b')).toBeUndefined();
+      expect(testerLabel('x'.repeat(33))).toBeUndefined();
+
+      const a = new McpAudit({ webhookUrl: url, webhookFormat: 'text', hashKey: 'k', webhookMute: ['fabio'] });
+      const claude = { name: 'Anthropic/ClaudeAI', version: '1.0.0' };
+      // Three addresses of the same provider network: one client, one message.
+      for (const [sid, ip] of [['s1', '160.79.106.21'], ['s2', '160.79.106.87'], ['s3', '160.79.106.140']] as const) {
+        a.record({ ev: 'initialize', sid, client: claude, ...a.caller(ip, 'Claude-User') });
+      }
+      expect(a.caller('160.79.106.21', 'x').ip_hash).not.toBe(a.caller('160.79.106.87', 'x').ip_hash);
+      // A tester is news on its own, and so is its first tool call.
+      const mario = a.caller('160.79.106.33', 'Claude-User', 'mario');
+      expect(mario.who).toBe('mario');
+      a.record({ ev: 'initialize', sid: 's4', client: claude, ...mario });
+      a.record({ ev: 'tool', sid: 's4', tool: 'request_mandate', ok: true, demo: 'ABCDEF', ...mario });
+      // The owner's own sessions are logged and never sent.
+      const fabio = a.caller('160.79.106.34', 'Claude-User', 'fabio');
+      a.record({ ev: 'initialize', sid: 's5', client: claude, ...fabio });
+      a.record({ ev: 'tool', sid: 's5', tool: 'transfer', ok: true, ...fabio });
+
+      const until = Date.now() + 3000;
+      while (got.length < 3 && Date.now() < until) await new Promise((r) => setTimeout(r, 20));
+      await new Promise((r) => setTimeout(r, 200));
+      expect(got).toEqual([
+        'Plenipo MCP: new client Anthropic/ClaudeAI 1.0.0 (Claude-User) from 160.79.106.0',
+        'Plenipo MCP: new client Anthropic/ClaudeAI 1.0.0 (Claude-User) from 160.79.106.0, tester mario',
+        'Plenipo MCP: Anthropic/ClaudeAI 1.0.0 called request_mandate, demo code ABCDEF, tester mario',
+      ]);
+
+      const s = await a.summary();
+      expect(s.testers.map((t) => t.who).sort()).toEqual(['fabio', 'mario']);
+      expect(s.testers.find((t) => t.who === 'mario')).toMatchObject({ sessions: 1, used_sessions: 1, tool_calls: 1, demos: ['ABCDEF'] });
+      expect(s.sessions.find((x) => x.sid === 's4')?.who).toBe('mario');
+
+      // Tool calls only: no new-client messages at all.
+      got.length = 0;
+      const b = new McpAudit({ webhookUrl: url, webhookFormat: 'text', webhookEvents: 'tools' });
+      b.record({ ev: 'initialize', sid: 't1', client: { name: 'glama', version: '1' } });
+      b.record({ ev: 'tool', sid: 't1', tool: 'get_balance', ok: true });
+      const until2 = Date.now() + 3000;
+      while (got.length < 1 && Date.now() < until2) await new Promise((r) => setTimeout(r, 20));
+      await new Promise((r) => setTimeout(r, 200));
+      expect(got).toEqual(['Plenipo MCP: glama 1 called get_balance']);
     } finally {
       await new Promise((r) => srv.close(r));
     }
@@ -289,6 +352,34 @@ describe('audit of the hosted MCP gateway', () => {
       ]),
     );
     expect(texts.filter((t) => /called/.test(t))).toHaveLength(1);
+  });
+
+  it('marks the sessions opened on a tester URL, and treats other suffixes as probes', async () => {
+    const client = new Client({ name: 'tester-client', version: '1.0.0' });
+    const transport = new StreamableHTTPClientTransport(new URL(`${sb.urls.agent}/mcp/${TOKEN}/tester/mario`));
+    await client.connect(transport);
+    await client.callTool({ name: 'request_mandate', arguments: { payees: ['lumen-energia.example'], per_payment_eur: 10, total_eur: 10, days: 1, purpose: 'test' } });
+    await client.close();
+    for (const path of [`/mcp/${TOKEN}/tester/Mario`, `/mcp/${TOKEN}/tester/a%20b`, `/mcp/${TOKEN}/tester`, `/mcp/${TOKEN}/tester/mario/x`, '/mcp/not-the-token/tester/mario']) {
+      expect((await fetch(`${sb.urls.agent}${path}`, { method: 'POST', body: '{}' })).status).toBe(404);
+    }
+
+    await sb.agentGateway!.audit.flush();
+    const s = await (await api('/summary')).json();
+    expect(s.testers).toEqual([expect.objectContaining({ who: 'mario', sessions: 1, used_sessions: 1, tool_calls: 1 })]);
+    const session = (s.sessions as Array<Record<string, any>>).find((x) => x.client === 'tester-client 1.0.0');
+    expect(session).toMatchObject({ who: 'mario', kind: 'used' });
+    const probes = (s.probes as Array<{ path: string }>).map((p) => p.path);
+    expect(probes).toEqual(expect.arrayContaining(['POST /mcp/<token>/tester/Mario', 'POST /mcp/<token>/tester']));
+
+    const until = Date.now() + 5000;
+    while (!heard.some((h) => /tester mario/.test(h.text) && /called/.test(h.text)) && Date.now() < until) await new Promise((r) => setTimeout(r, 50));
+    expect(heard.map((h) => h.text)).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/new client tester-client 1\.0\.0 .*, tester mario$/),
+        expect.stringMatching(/tester-client 1\.0\.0 called request_mandate(, demo code [A-Z2-9]{6})?, tester mario$/),
+      ]),
+    );
   });
 
   it('serves the log only with the audit token, and the page without data', async () => {

@@ -48,6 +48,8 @@ primary_region = "fra"
   # The MCP audit log: one file per day on the volume, kept 90 days; addresses truncated.
   SANDBOX_AUDIT_DIR = "/data/audit"
   SANDBOX_AUDIT_RETENTION_DAYS = "90"
+  # The owner's own sessions (connector URL ending in /tester/fabio) are logged but not posted to Slack.
+  SANDBOX_AUDIT_WEBHOOK_MUTE = "fabio"
   # The request object certificate and its CA, created on the first start and kept across restarts: wallet
   # builds trust the CA, published at https://platform.sandbox.plenipo.net/rp-ca.pem.
   SANDBOX_RP_DIR = "/data/rp"

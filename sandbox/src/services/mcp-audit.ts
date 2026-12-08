@@ -15,6 +15,10 @@
  * refusals and probes are counted rather than written past a rate, each day's file has a size cap, and
  * reading never holds more than one day's lines and the requested number of events.
  *
+ * A session may carry a tester label, taken from the endpoint's path (`/mcp/<token>/tester/<label>`): the
+ * owner gives each tester a URL of their own, and the log and the webhook say who acted. The label is a
+ * name, not a credential: the path token still decides who gets in.
+ *
  * An optional webhook hears about new clients and about the first tool call of each session.
  */
 import { createHash, createHmac, randomBytes } from 'node:crypto';
@@ -51,6 +55,8 @@ export interface AuditEvent {
   ip?: string;
   ip_hash?: string;
   ua?: string;
+  /** Tester label of the session, from the endpoint's path. */
+  who?: string;
   [key: string]: unknown;
 }
 
@@ -58,6 +64,17 @@ export interface Caller {
   ip?: string;
   ip_hash?: string;
   ua?: string;
+  who?: string;
+}
+
+/** A tester label: lower case letters, digits, dot, dash and underscore, 1 to 32 characters. */
+export const TESTER_RE = /^[a-z0-9][a-z0-9._-]{0,31}$/;
+
+/** The tester label as stored, or undefined when it is not a valid one. */
+export function testerLabel(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const v = value.trim().toLowerCase();
+  return TESTER_RE.test(v) ? v : undefined;
 }
 
 export interface McpAuditOptions {
@@ -78,6 +95,10 @@ export interface McpAuditOptions {
   webhookFormat?: 'json' | 'text';
   /** Webhook calls per hour at most, for each of the two kinds (default 30). */
   webhooksPerHour?: number;
+  /** `all` (default): new clients and first tool calls; `tools`: first tool calls only. */
+  webhookEvents?: 'all' | 'tools';
+  /** Tester labels whose sessions are logged but never sent to the webhook (the owner's own, say). */
+  webhookMute?: string[];
   /** Events kept in memory (default 5000). */
   memoryEvents?: number;
   /** Refusals and probes written per minute at most, together (default 300); the rest are counted. */
@@ -91,6 +112,7 @@ export interface McpAuditOptions {
 export interface SessionSummary {
   sid: string;
   client?: string;
+  who?: string;
   ua?: string;
   ip?: string;
   ip_hash?: string;
@@ -111,6 +133,8 @@ export interface AuditSummary {
   totals: { sessions: number; used_sessions: number; tool_calls: number; rejects: number; probes: number; dropped: number; callers: number };
   by_day: Array<{ day: string; sessions: number; used_sessions: number; tool_calls: number; rejects: number; probes: number }>;
   clients: Array<{ client: string; ua?: string; sessions: number; used_sessions: number; tool_calls: number; callers: number; first: string; last: string }>;
+  /** Sessions per tester label; sessions without a label are not listed here. */
+  testers: Array<{ who: string; sessions: number; used_sessions: number; tool_calls: number; demos: string[]; first: string; last: string }>;
   tools: Record<string, { calls: number; allow: number; deny: number; error: number; ok: number }>;
   rejects: Record<string, number>;
   probes: Array<{ path: string; count: number; last: string }>;
@@ -223,8 +247,10 @@ export class McpAudit {
   }
 
   /** The caller fields of an event, as the log stores them. */
-  caller(ip: string | undefined, ua: unknown): Caller {
+  caller(ip: string | undefined, ua: unknown, who?: unknown): Caller {
     const c: Caller = {};
+    const label = testerLabel(who);
+    if (label) c.who = label;
     if (ip && ip !== 'unknown' && this.ipMode !== 'none') {
       c.ip = this.ipMode === 'full' ? clip(ip, 60) : truncateIp(ip);
     }
@@ -429,6 +455,7 @@ export class McpAudit {
       s.ip ??= e.ip;
       s.ip_hash ??= e.ip_hash;
       s.ua ??= e.ua;
+      if (typeof e.who === 'string') s.who ??= e.who;
       if (typeof e.demo === 'string') s.demo = e.demo;
       if (e.ev === 'initialize') {
         s.started = e.ts;
@@ -472,6 +499,19 @@ export class McpAudit {
       clients.set(key, c);
     }
 
+    const testers = new Map<string, AuditSummary['testers'][number]>();
+    for (const s of sessions.values()) {
+      if (!s.who) continue;
+      const t = testers.get(s.who) ?? { who: s.who, sessions: 0, used_sessions: 0, tool_calls: 0, demos: [], first: s.started, last: s.last };
+      t.sessions++;
+      if (s.kind === 'used') t.used_sessions++;
+      t.tool_calls += s.methods['tools/call'] ?? 0;
+      if (s.demo && !t.demos.includes(s.demo) && t.demos.length < 50) t.demos.push(s.demo);
+      if (s.started < t.first) t.first = s.started;
+      if (s.last > t.last) t.last = s.last;
+      testers.set(s.who, t);
+    }
+
     const list = [...sessions.values()].filter((s) => s.methods.initialize || s.tools.length);
     return {
       from,
@@ -491,6 +531,7 @@ export class McpAudit {
         .map(({ hashes, ...c }) => ({ ...c, callers: hashes.size }))
         .sort((a, b) => b.last.localeCompare(a.last))
         .slice(0, 500),
+      testers: [...testers.values()].sort((a, b) => b.last.localeCompare(a.last)).slice(0, 500),
       tools,
       rejects,
       probes: [...probes.values()].sort((a, b) => b.count - a.count).slice(0, 50),
@@ -506,26 +547,32 @@ export class McpAudit {
     }
     let text: string | undefined;
     let kind: 'client' | 'tool' = 'client';
+    const who = typeof e.who === 'string' ? e.who : undefined;
+    const by = who ? `, tester ${who}` : '';
+    if (who && this.opts.webhookMute?.includes(who)) return;
     if (e.ev === 'initialize') {
       const client = clientLabel(e);
       if (e.sid) {
         this.sessionClient.set(e.sid, client);
         if (this.sessionClient.size > 5000) this.sessionClient.delete(this.sessionClient.keys().next().value!);
       }
-      const sig = `${client}|${e.ua ?? ''}|${e.ip_hash ?? ''}`;
+      if (this.opts.webhookEvents === 'tools') return;
+      // A client is the same client across the addresses of one network: hosted MCP clients (Claude on the
+      // web, Claude Code) connect from many addresses of their provider, and each one is not news.
+      const sig = `${client}|${e.ua ?? ''}|${typeof e.ip === 'string' ? truncateIp(e.ip.replace(/\/48$/, '')) : ''}|${who ?? ''}`;
       const seen = this.announced.get(sig);
       const now = this.now();
       if (seen === undefined || now - seen > 86_400_000) {
         this.announced.set(sig, now);
         if (this.announced.size > 5000) this.announced.delete(this.announced.keys().next().value!);
-        text = `Plenipo MCP: new client ${client}${e.ua ? ` (${e.ua})` : ''}${e.ip ? ` from ${e.ip}` : ''}`;
+        text = `Plenipo MCP: new client ${client}${e.ua ? ` (${e.ua})` : ''}${e.ip ? ` from ${e.ip}` : ''}${by}`;
       }
     } else if (e.ev === 'tool' && e.sid && !this.toolSeen.has(e.sid)) {
       this.toolSeen.add(e.sid);
       if (this.toolSeen.size > 5000) this.toolSeen.delete(this.toolSeen.values().next().value!);
       kind = 'tool';
       const client = this.sessionClient.get(e.sid) ?? 'a client';
-      text = `Plenipo MCP: ${client} called ${String(e.tool)}${e.decision ? ` (${String(e.decision)}${e.code ? ` ${String(e.code)}` : ''})` : ''}${e.demo ? `, demo code ${String(e.demo)}` : ''}`;
+      text = `Plenipo MCP: ${client} called ${String(e.tool)}${e.decision ? ` (${String(e.decision)}${e.code ? ` ${String(e.code)}` : ''})` : ''}${e.demo ? `, demo code ${String(e.demo)}` : ''}${by}`;
     }
     if (!text || !this.opts.webhookUrl) return;
     // Two budgets: a flood of made-up clients cannot hide the sessions that act.

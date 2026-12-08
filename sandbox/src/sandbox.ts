@@ -212,6 +212,8 @@ export async function startSandbox(options: SandboxOptions = {}): Promise<Sandbo
         ipMode: auditSettings?.ip,
         webhookUrl: auditSettings?.webhookUrl,
         webhookFormat: auditSettings?.webhookFormat,
+        webhookEvents: auditSettings?.webhookEvents,
+        webhookMute: auditSettings?.webhookMute,
         log: (line) => console.log(`[agent] ${line}`),
       });
       agentGateway = await startAgentGateway({

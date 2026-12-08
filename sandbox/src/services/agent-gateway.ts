@@ -16,6 +16,9 @@
  * methods and tools called and their outcome, refusals, and requests to other paths. With an audit token
  * the log is readable at /admin/mcp-audit.
  *
+ * A tester label in the path (`/mcp/<token>/tester/<label>`) marks the sessions of one person in the audit
+ * log and in the webhook, so that the owner can tell who tried what. It is a name, not a credential.
+ *
  * Public exposure is bounded: an optional secret path token, a cap on open sessions, idle timeouts
  * (short for connections that never call a tool), a global rate of new sessions and a per-session rate of
  * requests. Remote MCP clients connect from their provider's servers, so the client address says little
@@ -30,7 +33,7 @@ import { BridgeCore, MemoryStateStore, type BridgeStateStore } from '../bridge/c
 import { BRIDGE_INSTRUCTIONS, createBridgeServer } from '../bridge/server.js';
 import { HttpError, listen, readBody, Router, sendHtml, sendJson, sendText, type Request, type RunningServer } from '../http.js';
 import { auditPage } from '../ui/audit-page.js';
-import { clip, McpAudit, type Caller } from './mcp-audit.js';
+import { clip, McpAudit, testerLabel, type Caller } from './mcp-audit.js';
 import { runScenario, SCENARIOS, type ScenarioEnv } from '../scenarios.js';
 
 export interface AgentGatewayOptions {
@@ -160,7 +163,7 @@ export async function startAgentGateway(opts: AgentGatewayOptions): Promise<Agen
     const p = opts.token ? path.split(opts.token).join('<token>') : path;
     return p.length > 120 ? `${p.slice(0, 120)}…` : p;
   };
-  const callerOf = (req: Request) => audit.caller(clientIp(req), req.headers['user-agent']);
+  const callerOf = (req: Request, who?: string) => audit.caller(clientIp(req), req.headers['user-agent'], who);
   const reject = (req: Request, status: number, reason: string, sid?: string) =>
     audit.record({ ev: 'reject', status, reason, method: req.method, ...(sid ? { sid: short(sid) } : {}), ...callerOf(req) });
 
@@ -177,11 +180,19 @@ export async function startAgentGateway(opts: AgentGatewayOptions): Promise<Agen
     return req.raw.socket.remoteAddress ?? 'unknown';
   }
 
-  function pathOk(path: string): boolean {
-    const rest = path.slice('/mcp'.length);
-    if (!tokenBytes) return rest === '' || rest === '/';
-    const got = Buffer.from(rest.replace(/^\//, '').replace(/\/$/, ''));
-    return got.length === tokenBytes.length && timingSafeEqual(got, tokenBytes);
+  /**
+   * Whether a path is the MCP endpoint: `/mcp/<token>` (or `/mcp` without a token), optionally followed by
+   * `/tester/<label>`. Returns the label ('' without one), or undefined when the path is something else.
+   */
+  function endpointOf(path: string): string | undefined {
+    const parts = path.slice('/mcp'.length).split('/').filter(Boolean);
+    if (tokenBytes) {
+      const got = Buffer.from(parts.shift() ?? '');
+      if (got.length !== tokenBytes.length || !timingSafeEqual(got, tokenBytes)) return undefined;
+    }
+    if (parts.length === 0) return '';
+    if (parts.length !== 2 || parts[0] !== 'tester') return undefined;
+    return testerLabel(parts[1]) === parts[1] ? parts[1] : undefined;
   }
 
   async function drop(id: string, why: string) {
@@ -363,7 +374,8 @@ export async function startAgentGateway(opts: AgentGatewayOptions): Promise<Agen
   router.onNotFound((req) => audit.record({ ev: 'probe', method: req.method, path: shownPath(req.path), ...callerOf(req) }));
 
   router.mount('/mcp', async (req, res) => {
-    if (!pathOk(req.path)) {
+    const who = endpointOf(req.path);
+    if (who === undefined) {
       audit.record({ ev: 'probe', method: req.method, path: shownPath(req.path), ...callerOf(req) });
       throw new HttpError(404, 'not_found');
     }
@@ -414,7 +426,7 @@ export async function startAgentGateway(opts: AgentGatewayOptions): Promise<Agen
         reject(req, 503, 'new_sessions_rate_limit');
         return rpcError(res, 503, 'The sandbox has taken too many new connections this hour: try again later', { 'retry-after': '600' });
       }
-      const s = await open(ip, callerOf(req), (body as { params: Parameters<typeof open>[2] }).params ?? {});
+      const s = await open(ip, callerOf(req, who || undefined), (body as { params: Parameters<typeof open>[2] }).params ?? {});
       return s.transport.handleRequest(req.raw, res, body);
     }
     if (req.method === 'GET' || req.method === 'DELETE') {

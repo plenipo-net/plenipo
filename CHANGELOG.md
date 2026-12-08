@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Sandbox: tester URLs for the hosted MCP gateway. A session opened on `/mcp/<token>/tester/<label>`
+  carries that label in the audit log (sessions, a new "Testers" table on `/admin/mcp-audit`) and in the
+  webhook messages, so the owner can tell who tried what; the label is a name, not a credential.
+  `SANDBOX_AUDIT_WEBHOOK_MUTE` keeps chosen labels out of the webhook, `SANDBOX_AUDIT_WEBHOOK_EVENTS=tools`
+  sends first tool calls only. A client is now announced once per day for its network (/24), not once
+  per address: hosted clients such as Claude on the web connect from many addresses of their provider,
+  and each new address was reported as a new client.
 - Sandbox: every host of the hosted sandbox answers `robots.txt` with `Disallow: /` and sends
   `X-Robots-Tag: noindex` on every response; pages carry a description, noindex and the plenipo.net
   favicons, which the front door serves to every host without the demo login.

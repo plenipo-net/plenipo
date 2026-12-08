@@ -57,6 +57,9 @@ ${HEAD_TAGS}
   <div id="err"></div>
   <section id="data" hidden>
     <div class="tiles" id="tiles"></div>
+    <h2>Testers</h2>
+    <p class="quiet">sessions opened on a URL ending in /tester/&lt;label&gt;</p>
+    <div class="scroll"><table id="testers"></table></div>
     <h2>Clients</h2>
     <div class="scroll"><table id="clients"></table></div>
     <h2>Recent sessions</h2>
@@ -113,11 +116,13 @@ ${HEAD_TAGS}
       .forEach(function (t) { var d = el('div', null, 'tile'); d.appendChild(el('b', t[1])); d.appendChild(el('span', t[0], 'quiet')); tiles.appendChild(d); });
     table('clients', ['Client', 'User agent', 'Sessions', 'Used', 'Tool calls', 'Callers', 'First seen', 'Last seen'],
       s.clients.map(function (c) { return [c.client, c.ua || '', c.sessions, c.used_sessions, c.tool_calls, c.callers, when(c.first), when(c.last)]; }), [2, 3, 4, 5]);
-    table('sessions', ['Session', 'Client', 'Kind', 'Methods', 'Tools', 'Demo', 'Address', 'Started', 'Last', 'Closed'],
+    table('testers', ['Tester', 'Sessions', 'Used', 'Tool calls', 'Demo codes', 'First seen', 'Last seen'],
+      (s.testers || []).map(function (t) { return [t.who, t.sessions, t.used_sessions, t.tool_calls, t.demos.join(', '), when(t.first), when(t.last)]; }), [1, 2, 3]);
+    table('sessions', ['Session', 'Tester', 'Client', 'Kind', 'Methods', 'Tools', 'Demo', 'Address', 'Started', 'Last', 'Closed'],
       s.sessions.map(function (x) {
         var kind = el('span', x.kind, 'tag ' + (x.kind === 'used' ? 'used' : ''));
         var methods = Object.keys(x.methods).map(function (k) { return k + ' ' + x.methods[k]; }).join(', ');
-        return [el('code', x.sid), x.client || '', kind, methods, x.tools.join(', '), x.demo || '', x.ip || x.ip_hash || '', when(x.started), when(x.last), x.closed || ''];
+        return [el('code', x.sid), x.who || '', x.client || '', kind, methods, x.tools.join(', '), x.demo || '', x.ip || x.ip_hash || '', when(x.started), when(x.last), x.closed || ''];
       }));
     table('tools', ['Tool', 'Calls', 'Allow', 'Deny', 'Error', 'Other ok'],
       Object.keys(s.tools).sort(function (a, b) { return s.tools[b].calls - s.tools[a].calls; }).map(function (k) { var t = s.tools[k]; return [k, t.calls, t.allow, t.deny, t.error, t.ok]; }), [1, 2, 3, 4, 5]);

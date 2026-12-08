@@ -72,6 +72,10 @@ export interface AuditSettings {
   webhookUrl?: string;
   /** `json` (default) or `text` (the line alone, for ntfy). */
   webhookFormat?: 'json' | 'text';
+  /** `all` (default) or `tools`: first tool calls only, no new-client messages. */
+  webhookEvents?: 'all' | 'tools';
+  /** Tester labels never sent to the webhook. */
+  webhookMute?: string[];
 }
 
 export const DEFAULT_IDENTITIES: Identities = {
@@ -138,6 +142,12 @@ export function optionsFromEnv(env = process.env): SandboxOptions {
               ip: env.SANDBOX_AUDIT_IP === 'full' || env.SANDBOX_AUDIT_IP === 'none' ? env.SANDBOX_AUDIT_IP : undefined,
               webhookUrl: env.SANDBOX_AUDIT_WEBHOOK_URL || undefined,
               webhookFormat: env.SANDBOX_AUDIT_WEBHOOK_FORMAT === 'text' ? 'text' : undefined,
+              webhookEvents: env.SANDBOX_AUDIT_WEBHOOK_EVENTS === 'tools' ? 'tools' : undefined,
+              webhookMute: env.SANDBOX_AUDIT_WEBHOOK_MUTE
+                ? env.SANDBOX_AUDIT_WEBHOOK_MUTE.split(',')
+                    .map((v) => v.trim().toLowerCase())
+                    .filter(Boolean)
+                : undefined,
             },
           }
         : undefined,
