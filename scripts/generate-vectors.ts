@@ -92,6 +92,16 @@ async function main() {
   await add('allow-payment', 'A payment to a listed payee within the per-operation limit.', single, agent.privateKey, bills.id, pay('acquaviva.example', 8950), { decision: 'ALLOW' });
   await add('deny-counterparty', 'A payee the mandate does not list.', single, agent.privateKey, bills.id, pay('example.org', 1000), { decision: 'DENY', code: 'COUNTERPARTY_NOT_PERMITTED', at: 0 });
   await add('deny-per-operation', 'An amount above the per-operation limit.', single, agent.privateKey, bills.id, pay('lumen-energia.example', 15001), { decision: 'DENY', code: 'LIMIT_PER_OPERATION', at: 0 });
+  const confirmBills = createMandate({
+    agentJwk: agent.publicJwk,
+    actions: ['payments.transfer'],
+    counterparties: ['acquaviva.example'],
+    limits: { currency: 'EUR', per_operation: 15000, total: 30000, confirm_above: 5000 },
+    ttlSeconds: 30 * 86400,
+    purpose: 'Pay household bills with confirmation above EUR 50',
+  });
+  const confirmChain: MandateChain = { root: await wallet.approveMandate(confirmBills), delegations: [] };
+  await add('deny-confirmation-required', 'An amount above confirm_above without wallet confirmation.', confirmChain, agent.privateKey, confirmBills.id, pay('acquaviva.example', 8950), { decision: 'DENY', code: 'CONFIRMATION_REQUIRED' });
   await add('deny-currency', 'An amount in a currency other than the limits currency.', single, agent.privateKey, bills.id, { action: 'payments.transfer', counterparty: 'acquaviva.example', amount: { value: 1000, currency: 'USD' } }, { decision: 'DENY', code: 'CURRENCY_MISMATCH', at: 0 });
   await add('deny-action', 'An action the mandate does not cover.', single, agent.privateKey, bills.id, { action: 'cards.block', counterparty: 'acquaviva.example' }, { decision: 'DENY', code: 'ACTION_NOT_PERMITTED', at: 0 });
   await add('deny-audience', 'An invocation addressed to another relying party.', single, agent.privateKey, bills.id, { ...pay('acquaviva.example', 1000), aud: 'https://other.example' }, { decision: 'DENY', code: 'AUDIENCE_MISMATCH' });
