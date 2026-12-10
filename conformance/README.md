@@ -26,10 +26,10 @@ another language through a child process or HTTP; the runner only compares outco
 
 ```json
 {
-  "implementation": "plenipo 0.12.0 (npm)",
+  "implementation": "plenipo 0.13.0 (npm)",
   "profile": "plenipo-0.2",
-  "vectors": 15,
-  "passed": 15,
+  "vectors": 16,
+  "passed": 16,
   "failed": 0,
   "results": [{ "id": "allow-payment", "expected": { "decision": "ALLOW" }, "actual": { "decision": "ALLOW" }, "pass": true }]
 }
