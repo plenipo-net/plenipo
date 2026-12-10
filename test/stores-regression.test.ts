@@ -200,6 +200,7 @@ describe.skipIf(!pgEngine.ok || !redisEngine.ok)('OPS-ST-1: shared request sessi
     const plain = await createMandateRequest({ mandate: plainMandate(), clientId: CLIENT_ID, responseUri: 'https://agents.example/vp/3' });
     const v1 = JSON.parse(await serializeSession(plain.session));
     v1.v = 1;
+    delete v1.expiresAt; // version 1 never stored it
     const back = await deserializeSession(JSON.stringify(v1));
     expect(back.state).toBe(plain.session.state);
     expect(back.mandate).toBeUndefined();

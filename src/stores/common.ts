@@ -232,6 +232,8 @@ interface SerializedSession {
   mandateId: string;
   responseMode: 'direct_post' | 'direct_post.jwt';
   createdAt: number;
+  /** Version 2 only, optional: written since `expiresAt` was added; sessions stored before have none. */
+  expiresAt?: number;
   decryptionKey?: JWK;
   mandate?: Mandate;
   extraQueries?: string[];
@@ -252,6 +254,12 @@ export async function serializeSession(session: MandateRequestSession): Promise<
     responseMode: session.responseMode,
     createdAt: session.createdAt,
   };
+  if (session.expiresAt !== undefined) {
+    if (!Number.isSafeInteger(session.expiresAt) || session.expiresAt <= session.createdAt) {
+      throw new TypeError('session expiresAt must be an integer after createdAt');
+    }
+    s.expiresAt = session.expiresAt;
+  }
   if (session.decryptionKey) {
     const jwk = await exportJWK(session.decryptionKey);
     s.decryptionKey = { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y, d: jwk.d };
@@ -301,7 +309,12 @@ export async function deserializeSession(text: string): Promise<MandateRequestSe
   }
   if (s.responseMode !== 'direct_post' && s.responseMode !== 'direct_post.jwt') throw new TypeError('stored session has an unknown response mode');
   if (!Number.isSafeInteger(s.createdAt)) throw new TypeError('stored session has no creation time');
-  if (s.v === 1 && (s.mandate !== undefined || s.extraQueries !== undefined)) throw new TypeError('stored session has members its version does not define');
+  if (s.v === 1 && (s.mandate !== undefined || s.extraQueries !== undefined || s.expiresAt !== undefined)) {
+    throw new TypeError('stored session has members its version does not define');
+  }
+  if (s.expiresAt !== undefined && (!Number.isSafeInteger(s.expiresAt) || s.expiresAt <= s.createdAt)) {
+    throw new TypeError('stored session has an invalid expiry');
+  }
   const mandate = s.mandate !== undefined ? checkStoredMandate(s.mandate, s.mandateId) : undefined;
   const extraQueries = s.extraQueries !== undefined ? checkExtraQueries(s.extraQueries) : undefined;
   let decryptionKey: CryptoKey | undefined;
@@ -319,6 +332,7 @@ export async function deserializeSession(text: string): Promise<MandateRequestSe
     mandateId: s.mandateId,
     responseMode: s.responseMode,
     createdAt: s.createdAt,
+    ...(s.expiresAt !== undefined ? { expiresAt: s.expiresAt } : {}),
     ...(decryptionKey ? { decryptionKey } : {}),
     ...(mandate ? { mandate } : {}),
     ...(extraQueries ? { extraQueries } : {}),

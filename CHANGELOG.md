@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Stores: request sessions kept in Postgres or Redis now keep `expiresAt`. `serializeSession` dropped it,
+  so after a store round trip only `maxAgeSeconds` (default 600) applied and a shorter `lifetimeSeconds`,
+  such as the one of a payment confirmation request, was not enforced. The session format stays version 2
+  with an optional `expiresAt`; sessions stored before still load and keep the previous behaviour until
+  they expire. Reported by @lucarocchi in #120.
 - Sandbox: tester URLs for the hosted MCP gateway. A session opened on `/mcp/<token>/tester/<label>`
   carries that label in the audit log (sessions, a new "Testers" table on `/admin/mcp-audit`) and in the
   webhook messages, so the owner can tell who tried what; the label is a name, not a credential.
