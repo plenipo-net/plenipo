@@ -60,6 +60,8 @@ export {
   checkStatus,
   StatusUnavailableError,
   defaultStatusFetcher,
+  mirroredStatusFetcher,
+  MAX_STATUS_SOURCES,
   StatusListCache,
   StatusListPublisher,
   DEFAULT_STATUS_TTL_SECONDS,
@@ -67,6 +69,7 @@ export {
   STATUS_SUSPENDED,
   STATUS_VALID,
   type StatusFetcher,
+  type MirroredStatusFetcherOptions,
   type StatusReference,
 } from './status.js';
 export {

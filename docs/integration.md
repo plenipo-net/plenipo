@@ -382,6 +382,39 @@ custom `statusFetcher` should pass the bound on.
 { method: 'POST', path: '/payments', action: 'payments.transfer', counterparty, amount, maxStatusAgeSeconds: 5 }
 ```
 
+### Status lists from mirrors
+
+A list that cannot be fetched is a denial, so every call that needs a fresh
+list depends on the server that publishes it. A status list token is signed
+and names its URI in `sub`, so a copy served from somewhere else is verified
+exactly like the original: `mirroredStatusFetcher` reads the same list from
+the sources you configure, in order, and returns the first answer that can be
+the list published at the original URI.
+
+```ts
+import { mirroredStatusFetcher } from 'plenipo';
+
+const statusFetcher = mirroredStatusFetcher({
+  mirrors: {
+    'https://platform.example/status/1': [
+      'https://cdn.example/platform/status/1',
+      'https://status-copies.bank.example/platform/1',
+    ],
+  },
+  // original: 'first' (default), 'last' or 'never'
+});
+```
+
+Mirror URLs come from your configuration only, never from a credential, a
+mandate or a list, and every source keeps the guarantees of the default
+fetcher (HTTPS only, no redirects, 5 s, 1 MB). At most four sources are tried
+for one list. A mirror can make a list unavailable or stale, never valid when
+it is not: a list signed by a key the verifier does not trust is refused, and
+when every source fails the call is denied as before. A mirror bounds how long
+a revocation can go unnoticed only as well as it refreshes its copy:
+`maxStatusAgeSeconds` is passed to every source as `Cache-Control: max-age`,
+and the list's own `exp` still applies.
+
 ### Payment safeguards
 
 The checks above refuse every payment outside the mandate. They do not, by

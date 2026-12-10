@@ -4,7 +4,7 @@
  * a credential or mandate points to one entry with `status.status_list = { uri, idx }`.
  */
 import { signCompactJwt, type SigningKey } from './signer.js';
-import { decodeProtectedHeader, importJWK, jwtVerify } from 'jose';
+import { decodeJwt, decodeProtectedHeader, importJWK, jwtVerify } from 'jose';
 import { StatusList, verifyStatusListJwtClaims, zStatusListJwtHeader } from '@owf/token-status-list';
 import { randomInt } from 'node:crypto';
 import { inflateSync } from 'node:zlib';
@@ -57,6 +57,96 @@ export const defaultStatusFetcher: StatusFetcher = async (uri, opts) => {
   }
   return Buffer.concat(chunks).toString('utf8').trim();
 };
+
+/** Most sources a mirrored fetcher tries for one list: each may take up to 5 s with the default fetcher. */
+export const MAX_STATUS_SOURCES = 4;
+
+export interface MirroredStatusFetcherOptions {
+  /**
+   * Mirror URLs for an original status list URI, in the order to try them. They come from the relying party's
+   * configuration only, never from a credential, a mandate or a list. A URI without mirrors is read from its
+   * original location alone.
+   */
+  mirrors: Readonly<Record<string, readonly string[]>> | ((uri: string) => readonly string[]);
+  /** Where the original URI goes among the sources: `first` (default), `last` or `never`. */
+  original?: 'first' | 'last' | 'never';
+  /** Fetcher used for every source. Default `defaultStatusFetcher`; a custom one must keep its guarantees. */
+  fetcher?: StatusFetcher;
+}
+
+function assertHttpsUrl(url: string, what: string): void {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    throw new Error(`${what} is not a URL`);
+  }
+  if (u.protocol !== 'https:') throw new Error(`${what} must use https`);
+}
+
+/**
+ * The token, if it can be the list published at `uri`: a JWT of type statuslist+jwt whose `sub` is `uri`.
+ * Nothing here is trusted; `checkStatus` still verifies signature, `sub`, `iat` and `exp`. It only lets the
+ * fetcher move on from a source that answers with something else, such as an error page or another list.
+ */
+function plausibleListFor(token: string, uri: string): boolean {
+  try {
+    const header = decodeProtectedHeader(token) as Record<string, unknown>;
+    if (header.typ !== 'statuslist+jwt' && header.typ !== 'application/statuslist+jwt') return false;
+    return decodeJwt(token).sub === uri;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A fetcher that reads the same status list from several sources, in order, and returns the first answer that
+ * can be the list published at the original URI. A status list token is signed and names its URI in `sub`, so a
+ * copy served by a mirror is verified exactly like the original: a mirror can make a list unavailable or stale,
+ * never valid when it is not. If every source fails the fetch fails, and the call is denied as before.
+ *
+ * A mirror bounds how long a revocation can go unnoticed only as well as it refreshes its copy: `maxAgeSeconds`
+ * is forwarded to every source as `Cache-Control: max-age`, and the list's own `exp` still applies.
+ */
+export function mirroredStatusFetcher(opts: MirroredStatusFetcherOptions): StatusFetcher {
+  const original = opts.original ?? 'first';
+  if (original !== 'first' && original !== 'last' && original !== 'never') throw new Error('original must be first, last or never');
+  const fetcher = opts.fetcher ?? defaultStatusFetcher;
+  const check = (uri: string, mirrors: readonly string[]): string[] => {
+    if (!Array.isArray(mirrors)) throw new Error(`mirrors for ${uri} must be an array`);
+    for (const m of mirrors) {
+      if (typeof m !== 'string') throw new Error(`mirrors for ${uri} must be strings`);
+      assertHttpsUrl(m, `mirror ${m}`);
+    }
+    return [...mirrors];
+  };
+  // A table is checked once, when the fetcher is built, so a bad entry fails at startup and not during a payment.
+  const table =
+    typeof opts.mirrors === 'function'
+      ? undefined
+      : new Map(Object.entries(opts.mirrors).map(([uri, mirrors]) => (assertHttpsUrl(uri, `status list ${uri}`), [uri, check(uri, mirrors)])));
+  const lookup = typeof opts.mirrors === 'function' ? opts.mirrors : undefined;
+
+  return async (uri, fetchOpts) => {
+    assertHttpsUrl(uri, 'status list');
+    const mirrors = table ? (table.get(uri) ?? []) : check(uri, lookup!(uri) ?? []);
+    const ordered = original === 'first' ? [uri, ...mirrors] : original === 'last' ? [...mirrors, uri] : mirrors;
+    const sources = [...new Set(ordered)];
+    if (sources.length === 0) throw new Error(`no source for status list ${uri}`);
+    if (sources.length > MAX_STATUS_SOURCES) throw new Error(`status list ${uri} has more than ${MAX_STATUS_SOURCES} sources`);
+    const failures: string[] = [];
+    for (const source of sources) {
+      try {
+        const token = await (fetchOpts ? fetcher(source, fetchOpts) : fetcher(source));
+        if (typeof token === 'string' && plausibleListFor(token, uri)) return token;
+        failures.push(`${httpsOrigin(source) ?? source}: not the list published at ${uri}`);
+      } catch (e) {
+        failures.push(`${httpsOrigin(source) ?? source}: ${(e as Error)?.message ?? String(e)}`);
+      }
+    }
+    throw new Error(`status list unavailable from ${sources.length} source(s): ${failures.join('; ')}`);
+  };
+}
 
 /**
  * Default `ttl` of the status lists this library publishes, in seconds. Verifiers and HTTP caches may keep a

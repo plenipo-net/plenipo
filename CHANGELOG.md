@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Status lists can be read from mirrors: `mirroredStatusFetcher` tries the original URI and the mirrors the
+  relying party configures, in order, and returns the first answer that can be the list published at the
+  original URI. The token is still verified as before (signature, `sub` equal to the original URI, `iat`,
+  `exp`), so a mirror can make a list unavailable or stale, never valid; when every source fails the call is
+  denied as before. At most four sources per list. Documented in `docs/integration.md`. Part of #122.
 - Stores: request sessions kept in Postgres or Redis now keep `expiresAt`. `serializeSession` dropped it,
   so after a store round trip only `maxAgeSeconds` (default 600) applied and a shorter `lifetimeSeconds`,
   such as the one of a payment confirmation request, was not enforced. The session format stays version 2
