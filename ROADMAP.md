@@ -20,6 +20,10 @@ Plenipo is experimental. This is the direction, not a commitment to dates.
   0.11.0: duplicate detection, strict mode, payee accounts, a cap on payments and wallet confirmation above
   a threshold ([docs/threat-model.md](docs/threat-model.md)).
 
+Shipped in 0.13.0: mandate requests over the W3C Digital Credentials API, so a web page or an Android app
+hands the request to the wallet without a QR code, contributed by @lucarocchi (#117), and status lists read
+from mirrors (#122).
+
 Shipped in 0.12.0: the verifier as a service ([server/](server/README.md), a container image with
 configuration, health checks and metrics) and a conformance runner for the test vectors
 ([conformance/](conformance/README.md)).

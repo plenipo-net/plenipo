@@ -13,7 +13,7 @@ Plenipo gives AI agents the same thing, with one difference: the powers are neve
 Every mandate has a scope, limits and an expiry, every sub-delegation can only narrow it,
 and the person can revoke it at any time.
 
-> Status: 0.12.0, experimental. The cryptography is real; the banks in the examples and the sandbox
+> Status: 0.13.0, experimental. The cryptography is real; the banks in the examples and the sandbox
 > are test doubles. The public sandbox accepts PIDs from the EU test issuer and has been run end to end
 > with walt.id Wallet API 2 and with Plenipo builds of the EUDI reference wallet on Android and iOS
 > ([docs/interop.md](docs/interop.md)); a signed Android build is available to try on a phone
