@@ -5,7 +5,7 @@
  */
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { createGateway, httpRevocationFetcher, productionConfigProblems, toNodeListener, type Gateway, type VerifyOptions } from 'plenipo';
+import { createGateway, httpRevocationFetcher, mirroredStatusFetcher, productionConfigProblems, toNodeListener, type Gateway, type VerifyOptions } from 'plenipo';
 import type { ServiceConfig } from './config.js';
 import { Metrics } from './metrics.js';
 import { toGatewayRoute } from './routes.js';
@@ -62,6 +62,15 @@ export function verifyOptions(cfg: ServiceConfig, stores: Stores): Omit<VerifyOp
     ...(cfg.trust.pidProvidersWithoutStatus.length ? { pidProvidersWithoutStatus: cfg.trust.pidProvidersWithoutStatus } : {}),
     ...(cfg.acceptedRootAudiences.length ? { acceptedRootAudiences: cfg.acceptedRootAudiences } : {}),
     pidStatus: cfg.pidStatus,
+    ...(cfg.statusMirrors
+      ? {
+          statusFetcher: mirroredStatusFetcher({
+            mirrors: cfg.statusMirrors.lists,
+            original: cfg.statusMirrors.original,
+            maxCopyAgeSeconds: cfg.statusMirrors.maxCopyAgeSeconds,
+          }),
+        }
+      : {}),
     requireIdempotency: cfg.requireIdempotency,
     ...(cfg.strict ? { strict: cfg.stores.singleInstance ? { singleInstance: true } : true } : {}),
   };

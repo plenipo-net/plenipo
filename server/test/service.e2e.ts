@@ -5,7 +5,7 @@ import { authorizationHeaders, createInvocation, createMandate, generateAgentKey
 import { createTestPidProvider, createTestWallet } from 'plenipo/testing';
 import { ConfigError, parseConfig, type ServiceConfig } from '../src/config.js';
 import { resolvePointer } from '../src/routes.js';
-import { startService, type RunningService } from '../src/service.js';
+import { startService, verifyOptions, type RunningService } from '../src/service.js';
 
 const AUDIENCE = 'https://api.bank.example';
 
@@ -144,6 +144,22 @@ describe('configuration', () => {
     expect(c.stores.url).toBe('postgres://db/plenipo');
     expect(c.production).toBe(true);
     expect(() => parseConfig(baseConfig({ stores: { kind: 'redis', url: 'env:MISSING' } }), {}, () => '')).toThrow(/MISSING/);
+  });
+
+  it('reads status list mirrors, with their order and copy age, and refuses unsafe ones at start-up', () => {
+    const list = 'https://platform.example/status/1';
+    const c = parse({ statusMirrors: { lists: { [list]: ['https://cdn.example/status/1'] }, maxCopyAgeSeconds: 'ttl' } });
+    expect(c.statusMirrors).toEqual({ lists: { [list]: ['https://cdn.example/status/1'] }, original: 'first', maxCopyAgeSeconds: 'ttl' });
+    expect(typeof verifyOptions(c, {} as any).statusFetcher).toBe('function');
+    expect(parse({}).statusMirrors).toBeUndefined();
+    expect(verifyOptions(parse({}), {} as any).statusFetcher).toBeUndefined();
+    expect(() => parse({ statusMirrors: { lists: { [list]: ['http://cdn.example/status/1'] } } })).toThrow(/must use https/);
+    expect(() => parse({ statusMirrors: { lists: { [list]: [] } } })).toThrow(/non-empty array/);
+    expect(() => parse({ statusMirrors: { lists: {} } })).toThrow(/at least one/);
+    expect(() => parse({ statusMirrors: { lists: { [list]: ['https://a.example/s', 'https://b.example/s', 'https://c.example/s', 'https://d.example/s'] } } })).toThrow(/more than 4 sources/);
+    expect(() => parse({ statusMirrors: { lists: { [list]: ['https://cdn.example/status/1'] }, maxCopyAgeSeconds: -5 } })).toThrow(/maxCopyAgeSeconds/);
+    expect(() => parse({ statusMirrors: { lists: { [list]: ['https://cdn.example/status/1'] }, original: 'sometimes' } })).toThrow(/first, last or never/);
+    expect(() => parse({ statusMirrors: { lists: { [list]: ['https://cdn.example/status/1'] }, fallback: true } })).toThrow(/unknown member/);
   });
 
   it('resolves JSON pointers as RFC 6901 says', () => {

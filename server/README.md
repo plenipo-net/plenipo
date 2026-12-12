@@ -43,6 +43,7 @@ check off.
 | `production` | `true` unless memory | Refuse to start when `productionConfigProblems` finds anything. |
 | `unmatched` | `deny` | What happens to a request no route matches. |
 | `sweepSeconds` | `60` | How often stale reservations are counted as spent (Postgres, Redis). |
+| `statusMirrors` | | Copies of status lists for when their server does not answer: `{ lists: { <list URI>: [<mirror URL>, …] }, original?, maxCopyAgeSeconds? }`, as `mirroredStatusFetcher` in the library. |
 | `listen`, `admin` | `0.0.0.0:8080`, `0.0.0.0:9090` | Listeners. |
 | `routes` | required | See below. |
 

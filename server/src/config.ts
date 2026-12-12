@@ -5,6 +5,7 @@
  */
 import { readFileSync } from 'node:fs';
 import type { JWK } from 'jose';
+import { MAX_STATUS_SOURCES, mirroredStatusFetcher, type MirroredStatusFetcherOptions } from 'plenipo';
 
 /** Where a value comes from in the request. */
 export type ValueSource =
@@ -36,6 +37,14 @@ export interface IssuerConfig {
 
 export type StoreKind = 'memory' | 'postgres' | 'redis';
 
+/** Copies of status lists to read when the original server does not answer (see `mirroredStatusFetcher`). */
+export interface StatusMirrorsConfig {
+  /** Original status list URI to its mirror URLs, in the order to try them. */
+  lists: Record<string, string[]>;
+  original: NonNullable<MirroredStatusFetcherOptions['original']>;
+  maxCopyAgeSeconds: NonNullable<MirroredStatusFetcherOptions['maxCopyAgeSeconds']>;
+}
+
 export interface ServiceConfig {
   listen: { host: string; port: number };
   /** Health checks and metrics, on their own port so they are not exposed with the API. */
@@ -59,6 +68,8 @@ export interface ServiceConfig {
   unmatched: 'deny' | 'pass';
   /** Ledger sweep interval in seconds (Postgres and Redis); 0 turns it off. */
   sweepSeconds: number;
+  /** Mirrors of status lists; absent when every list is read from its original server only. */
+  statusMirrors?: StatusMirrorsConfig;
   routes: RouteConfig[];
 }
 
@@ -179,6 +190,33 @@ function issuer(x: unknown, i: number): IssuerConfig {
   return { iss, jwk: x.jwk as JWK, ...(x.withoutStatusList === true ? { withoutStatusList: true } : {}) };
 }
 
+function statusMirrors(x: unknown): StatusMirrorsConfig {
+  const where = 'statusMirrors';
+  if (!isObj(x)) throw new ConfigError(`${where} must be an object`);
+  only(x, where, ['lists', 'original', 'maxCopyAgeSeconds']);
+  if (!isObj(x.lists) || Object.keys(x.lists).length === 0) throw new ConfigError(`${where}.lists must map at least one status list URI to its mirrors`);
+  const lists: Record<string, string[]> = {};
+  for (const [uri, mirrors] of Object.entries(x.lists)) {
+    if (!Array.isArray(mirrors) || mirrors.length === 0 || !mirrors.every((m) => typeof m === 'string' && m.length > 0)) {
+      throw new ConfigError(`${where}.lists["${uri}"] must be a non-empty array of URLs`);
+    }
+    lists[uri] = [...mirrors];
+  }
+  const original = (x.original ?? 'first') as StatusMirrorsConfig['original'];
+  const maxCopyAgeSeconds = (x.maxCopyAgeSeconds ?? 'request') as StatusMirrorsConfig['maxCopyAgeSeconds'];
+  // The library checks https, the original's position and the copy age when the fetcher is built: fail at start-up.
+  try {
+    mirroredStatusFetcher({ mirrors: lists, original, maxCopyAgeSeconds });
+  } catch (e) {
+    throw new ConfigError(`${where}: ${(e as Error).message}`);
+  }
+  for (const [uri, mirrors] of Object.entries(lists)) {
+    const sources = new Set(original === 'never' ? mirrors : [uri, ...mirrors]).size;
+    if (sources > MAX_STATUS_SOURCES) throw new ConfigError(`${where}.lists["${uri}"] gives more than ${MAX_STATUS_SOURCES} sources`);
+  }
+  return { lists, original, maxCopyAgeSeconds };
+}
+
 function pemBlocks(text: string, where: string): string[] {
   const blocks = text.match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g) ?? [];
   if (blocks.length === 0) throw new ConfigError(`${where} holds no PEM certificate`);
@@ -190,7 +228,7 @@ export function parseConfig(raw: unknown, env: NodeJS.ProcessEnv = process.env, 
   only(raw, 'config', [
     'listen', 'admin', 'upstream', 'audience', 'trust', 'acceptedRootAudiences', 'pidStatus', 'strict',
     'requireIdempotency', 'duplicateWindowSeconds', 'certificateRevocation', 'production', 'stores', 'unmatched',
-    'sweepSeconds', 'routes',
+    'sweepSeconds', 'statusMirrors', 'routes',
   ]);
   const listen = isObj(raw.listen) ? raw.listen : {};
   const admin = isObj(raw.admin) ? raw.admin : {};
@@ -240,6 +278,7 @@ export function parseConfig(raw: unknown, env: NodeJS.ProcessEnv = process.env, 
     stores: { kind, ...(url ? { url } : {}), ...(prefix ? { prefix } : {}), singleInstance: bool(stores, 'singleInstance', 'stores', false) },
     unmatched,
     sweepSeconds: sweepSeconds as number,
+    ...(raw.statusMirrors !== undefined ? { statusMirrors: statusMirrors(raw.statusMirrors) } : {}),
     routes,
   };
 }
