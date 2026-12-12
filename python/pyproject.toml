@@ -1,0 +1,30 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "plenipo"
+version = "0.0.1"
+description = "Mandates, not full powers: the Python agent side of Plenipo (in development)."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+authors = [{ name = "Plenipo" }]
+keywords = ["eudi-wallet", "ai-agents", "mandates", "openid4vp", "sd-jwt"]
+classifiers = [
+  "Development Status :: 1 - Planning",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Topic :: Security :: Cryptography",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://plenipo.net"
+Source = "https://github.com/plenipo-net/plenipo"
+Issues = "https://github.com/plenipo-net/plenipo/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/plenipo"]
