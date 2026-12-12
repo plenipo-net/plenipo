@@ -72,6 +72,20 @@ export interface MirroredStatusFetcherOptions {
   original?: 'first' | 'last' | 'never';
   /** Fetcher used for every source. Default `defaultStatusFetcher`; a custom one must keep its guarantees. */
   fetcher?: StatusFetcher;
+  /**
+   * How old a copy served by a mirror may be, measured from the `iat` it carries; the original URI is never held
+   * to it. A copy older than this is skipped and the next source is tried, ending with the original when it is
+   * among the sources; if no source has a list recent enough, the fetch fails and the call is denied.
+   *
+   * - `'request'` (default): the maximum age the caller asks for (`maxStatusAgeSeconds`), or else the list's
+   *   own `ttl`; no limit when neither is set.
+   * - `'ttl'`: the list's own `ttl`, or else the maximum age the caller asks for. For issuers that sign a new
+   *   list rarely, whose copies would always look older than a payment bound of a few seconds.
+   * - a number of seconds.
+   */
+  maxCopyAgeSeconds?: 'request' | 'ttl' | number;
+  /** Clock in seconds, for tests. Default the system clock. */
+  now?: () => number;
 }
 
 function assertHttpsUrl(url: string, what: string): void {
@@ -100,18 +114,45 @@ function plausibleListFor(token: string, uri: string): boolean {
 }
 
 /**
+ * Why a copy from a mirror is too old to use, or undefined when it is recent enough. Like `plausibleListFor` it
+ * reads the token without trusting it: a copy that passes is then verified by `checkStatus`, signature included,
+ * so a mirror that forges `iat` only gets its copy refused.
+ */
+function staleCopy(token: string, limit: 'request' | 'ttl' | number, requested: number | undefined, now: number): string | undefined {
+  let payload: Record<string, unknown>;
+  try {
+    payload = decodeJwt(token) as Record<string, unknown>;
+  } catch {
+    return 'not a list';
+  }
+  const ttl = typeof payload.ttl === 'number' && Number.isFinite(payload.ttl) && payload.ttl >= 0 ? payload.ttl : undefined;
+  const bound = typeof limit === 'number' ? limit : limit === 'ttl' ? (ttl ?? requested) : (requested ?? ttl);
+  if (bound === undefined) return undefined;
+  const iat = payload.iat;
+  if (typeof iat !== 'number' || !Number.isFinite(iat)) return 'copy without iat';
+  const age = now - iat;
+  return age > bound ? `copy issued ${Math.round(age)} s ago, older than ${bound} s` : undefined;
+}
+
+/**
  * A fetcher that reads the same status list from several sources, in order, and returns the first answer that
  * can be the list published at the original URI. A status list token is signed and names its URI in `sub`, so a
  * copy served by a mirror is verified exactly like the original: a mirror can make a list unavailable or stale,
  * never valid when it is not. If every source fails the fetch fails, and the call is denied as before.
  *
  * A mirror bounds how long a revocation can go unnoticed only as well as it refreshes its copy: `maxAgeSeconds`
- * is forwarded to every source as `Cache-Control: max-age`, and the list's own `exp` still applies.
+ * is forwarded to every source as `Cache-Control: max-age`, the list's own `exp` still applies, and a copy older
+ * than `maxCopyAgeSeconds` (by its `iat`) is skipped in favour of the next source.
  */
 export function mirroredStatusFetcher(opts: MirroredStatusFetcherOptions): StatusFetcher {
   const original = opts.original ?? 'first';
   if (original !== 'first' && original !== 'last' && original !== 'never') throw new Error('original must be first, last or never');
   const fetcher = opts.fetcher ?? defaultStatusFetcher;
+  const copyLimit = opts.maxCopyAgeSeconds ?? 'request';
+  if (copyLimit !== 'request' && copyLimit !== 'ttl' && !(typeof copyLimit === 'number' && Number.isFinite(copyLimit) && copyLimit >= 0)) {
+    throw new Error("maxCopyAgeSeconds must be 'request', 'ttl' or a non-negative number of seconds");
+  }
+  const clock = opts.now ?? (() => Date.now() / 1000);
   const check = (uri: string, mirrors: readonly string[]): string[] => {
     if (!Array.isArray(mirrors)) throw new Error(`mirrors for ${uri} must be an array`);
     for (const m of mirrors) {
@@ -138,8 +179,14 @@ export function mirroredStatusFetcher(opts: MirroredStatusFetcherOptions): Statu
     for (const source of sources) {
       try {
         const token = await (fetchOpts ? fetcher(source, fetchOpts) : fetcher(source));
-        if (typeof token === 'string' && plausibleListFor(token, uri)) return token;
-        failures.push(`${httpsOrigin(source) ?? source}: not the list published at ${uri}`);
+        if (typeof token !== 'string' || !plausibleListFor(token, uri)) {
+          failures.push(`${httpsOrigin(source) ?? source}: not the list published at ${uri}`);
+          continue;
+        }
+        // The original is the authority on its own list; only copies are held to an age.
+        const stale = source === uri ? undefined : staleCopy(token, copyLimit, fetchOpts?.maxAgeSeconds, Math.floor(clock()));
+        if (stale === undefined) return token;
+        failures.push(`${httpsOrigin(source) ?? source}: ${stale}`);
       } catch (e) {
         failures.push(`${httpsOrigin(source) ?? source}: ${(e as Error)?.message ?? String(e)}`);
       }

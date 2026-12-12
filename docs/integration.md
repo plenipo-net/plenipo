@@ -415,6 +415,22 @@ a revocation can go unnoticed only as well as it refreshes its copy:
 `maxStatusAgeSeconds` is passed to every source as `Cache-Control: max-age`,
 and the list's own `exp` still applies.
 
+A copy is also held to an age, read from the `iat` it carries: one older than
+`maxCopyAgeSeconds` is skipped and the next source is tried, ending with the
+original when it is among the sources, and if no source has a recent enough
+list the call is denied. The original is never held to it, since it is the
+authority on its own list. By default (`'request'`) the bound is the
+`maxStatusAgeSeconds` of the call, or else the list's own `ttl`. For issuers
+that sign a new list rarely, whose copies would always look older than a
+payment bound of a few seconds, use `'ttl'`; or give a number of seconds.
+
+```ts
+mirroredStatusFetcher({ mirrors, maxCopyAgeSeconds: 'ttl' });
+```
+
+The verifier service (`server/`) takes the same settings in its configuration
+file, under `statusMirrors`.
+
 ### Payment safeguards
 
 The checks above refuse every payment outside the mandate. They do not, by

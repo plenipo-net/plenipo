@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Status lists from mirrors (#122): a copy is held to an age, read from the `iat` it carries. One older than
+  `maxCopyAgeSeconds` is skipped and the next source is tried, ending with the original when it is among
+  the sources; the original is never held to it. By default the bound is the `maxStatusAgeSeconds` of the
+  call, or else the list's own `ttl`; `'ttl'` suits issuers that sign a new list rarely, and a number sets
+  it in seconds. Proposed by Alberto Viotto in the public discussion that started #122.
+  Upgrading from 0.13: with mirrors configured, a copy older than the call's `maxStatusAgeSeconds` is no
+  longer accepted; set `maxCopyAgeSeconds: 'ttl'` or a number to keep accepting it.
+- Verifier service: `statusMirrors` in the configuration file reads status lists from mirrors, with the
+  same order and copy age settings; checked at start-up.
 - Python package for agents, in `python/` (#40), first part: canonical JSON and hashes, ES256 signing
   through a `Signer` (an in-memory key, or a KMS or HSM behind a small adapter), the mandate chain with
   `chain_hash`, mandate validation, and delegation with the attenuation rules checked before signing. Its
