@@ -14,6 +14,8 @@ Plenipo is experimental. This is the direction, not a commitment to dates.
 - A profile for wallets that cannot show a new transaction data type, using the OpenID4VP
   `transaction_data` mechanism they already support.
 - Key management adapters for at least one cloud KMS and for PKCS#11.
+- An agent package for Python, in [python/](python/README.md) and on PyPI as `plenipo` (#40): keys, the
+  mandate chain and delegation are in, signed invocations and the HTTP and MCP bindings follow.
 
 - An independent security audit of the verifier and the payment safeguards before 1.0 (issue #91). The
   safeguards themselves came from an internal red team of the moment of payment and shipped in 0.9.0 to
@@ -31,7 +33,7 @@ configuration, health checks and metrics) and a conformance runner for the test 
 ## Later
 
 - A stable 1.0 API and profile, with a conformance suite that other implementations can run.
-- A verifier SDK for Java and an agent SDK for Python.
+- A verifier SDK for Java.
 - Following TS12 and a European representation attestation as they settle, and moving those
   extensions out of `plenipo/experimental` when they do.
 - Zero-knowledge predicates on the PID.
