@@ -1,6 +1,6 @@
 # Plenipo for Python agents
 
-The agent side of [Plenipo](../docs/spec.md) in Python: hold the agent key and the mandate chain the
+The agent side of [Plenipo](https://github.com/plenipo-net/plenipo/blob/main/docs/spec.md) in Python: hold the agent key and the mandate chain the
 person approved, and delegate a narrower mandate to another agent. Verification stays on the bank side,
 in the TypeScript library of this repository.
 

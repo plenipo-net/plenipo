@@ -1,3 +1,7 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
 [project]
 name = "plenipo"
 version = "0.1.0.dev0"
@@ -6,11 +10,17 @@ readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
-dependencies = ["cryptography>=42"]
+authors = [{ name = "Plenipo" }]
+keywords = ["eudi-wallet", "ai-agents", "mandates", "openid4vp", "sd-jwt"]
 classifiers = [
-    "Programming Language :: Python :: 3",
-    "Topic :: Security :: Cryptography",
+  "Development Status :: 2 - Pre-Alpha",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Topic :: Security :: Cryptography",
+  "Typing :: Typed",
 ]
+dependencies = ["cryptography>=42"]
 
 [project.urls]
 Homepage = "https://plenipo.net"
@@ -18,12 +28,11 @@ Source = "https://github.com/plenipo-net/plenipo"
 Issues = "https://github.com/plenipo-net/plenipo/issues"
 Specification = "https://github.com/plenipo-net/plenipo/blob/main/docs/spec.md"
 
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
-
 [dependency-groups]
 dev = ["pytest>=8"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/plenipo"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
