@@ -4,6 +4,7 @@ version = "0.1.0.dev0"
 description = "Plenipo for AI agents: hold the agent key and the mandate chain, delegate and sign invocations"
 readme = "README.md"
 license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = ["cryptography>=42"]
 classifiers = [
@@ -12,7 +13,9 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/plenipo-net/plenipo"
+Homepage = "https://plenipo.net"
+Source = "https://github.com/plenipo-net/plenipo"
+Issues = "https://github.com/plenipo-net/plenipo/issues"
 Specification = "https://github.com/plenipo-net/plenipo/blob/main/docs/spec.md"
 
 [build-system]
