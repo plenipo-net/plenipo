@@ -1,4 +1,4 @@
-name: release-python
+name: python-release
 
 # Publishes the Python package in python/ to PyPI through trusted publishing: GitHub proves the
 # identity of this workflow to PyPI with OIDC, so no PyPI token is stored anywhere. The project must be
