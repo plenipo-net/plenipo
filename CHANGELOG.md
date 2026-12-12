@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Python package for agents, in `python/` (#40), first part: canonical JSON and hashes, ES256 signing
+  through a `Signer` (an in-memory key, or a KMS or HSM behind a small adapter), the mandate chain with
+  `chain_hash`, mandate validation, and delegation with the attenuation rules checked before signing. Its
+  tests run in the conformance job against the test vectors, and against the TypeScript library built from
+  the same commit: the same validation errors and hashes, and delegations signed in Python accepted by the
+  verifier. Signed invocations and the HTTP and MCP bindings follow.
 - `MandateRequestOptions` is now a union: `responseUri` for a QR code or link request, or `dcApi` for the
   Digital Credentials API, never both. A QR code or link request without `responseUri` fails to compile again,
   as before 0.13.0; the run-time checks are unchanged. The options common to both are
