@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `createInvocation` refuses an empty or non-string `counterparty` instead of leaving it out of the invocation
+  in silence; leave it absent when the action has none. The Python package does the same (#133).
 - Status lists from mirrors (#122): a copy is held to an age, read from the `iat` it carries. One older than
   `maxCopyAgeSeconds` is skipped and the next source is tried, ending with the original when it is among
   the sources; the original is never held to it. By default the bound is the `maxStatusAgeSeconds` of the

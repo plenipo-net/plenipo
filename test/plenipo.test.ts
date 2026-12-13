@@ -272,6 +272,15 @@ describe('scope and invocation', () => {
     expect((await verifyAuthorization(chain, inv, { ...baseOpts(), nonces })).decision).toBe('ALLOW');
     expect(await verifyAuthorization(chain, inv, { ...baseOpts(), nonces })).toMatchObject({ code: 'REPLAY' });
   });
+
+  it('refuses to sign an empty or non-string counterparty', async () => {
+    const { m, chain } = await setup();
+    const base = { chain, mandateId: m.id, action: 'travel.book', amount: { value: 100, currency: 'EUR' }, aud: AUD };
+    await expect(createInvocation(agent.privateKey, { ...base, counterparty: '' })).rejects.toThrow(/counterparty must be a non-empty string/);
+    await expect(createInvocation(agent.privateKey, { ...base, counterparty: 42 as unknown as string })).rejects.toThrow(/counterparty must be a non-empty string/);
+    const none = await createInvocation(agent.privateKey, base);
+    expect(JSON.parse(Buffer.from(none.split('.')[1]!, 'base64url').toString())).not.toHaveProperty('counterparty');
+  });
 });
 
 describe('MCP guard', () => {

@@ -49,6 +49,9 @@ export function chainHash(chain: MandateChain): string {
 /** The agent signs what it is about to do, with the key named in its mandate. */
 export async function createInvocation(agentKey: SigningKey, input: InvocationInput): Promise<string> {
   if (!input.chain || typeof input.chain !== 'object') throw new Error('createInvocation needs the chain it is presented with');
+  if (input.counterparty !== undefined && (typeof input.counterparty !== 'string' || input.counterparty === '')) {
+    throw new Error('counterparty must be a non-empty string, or absent when the action has none');
+  }
   if (input.idempotencyKey !== undefined) {
     if (typeof input.idempotencyKey !== 'string' || !IDEMPOTENCY_KEY_RE.test(input.idempotencyKey)) {
       throw new Error('idempotencyKey must be 16 to 128 base64url characters');
@@ -58,7 +61,7 @@ export async function createInvocation(agentKey: SigningKey, input: InvocationIn
   const payload: InvocationPayload = {
     mandate: input.mandateId,
     action: input.action,
-    ...(input.counterparty ? { counterparty: input.counterparty } : {}),
+    ...(input.counterparty !== undefined ? { counterparty: input.counterparty } : {}),
     ...(input.amount ? { amount: input.amount } : {}),
     aud: input.aud,
     nonce: input.nonce ?? randomUUID(),
