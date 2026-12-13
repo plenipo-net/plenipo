@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Sandbox: the request path in the Digital Credentials API script of the approval page is written with
+  `scriptString`, which escapes `<`, `>`, `&` and U+2028/U+2029 inside the JSON literal, so the inline script
+  stays closed whatever the value holds (CodeQL `js/bad-code-sanitization`, alert 5). The id is a server UUID
+  today, so nothing was exploitable.
 - `createInvocation` refuses an empty or non-string `counterparty` instead of leaving it out of the invocation
   in silence; leave it absent when the action has none. The Python package does the same (#133).
 - Status lists from mirrors (#122): a copy is held to an age, read from the `iat` it carries. One older than

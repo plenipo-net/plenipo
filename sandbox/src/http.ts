@@ -256,6 +256,15 @@ export async function boundedFetch(
   return { status: res.status, contentType: res.headers.get('content-type') ?? '', text: Buffer.concat(chunks).toString('utf8') };
 }
 
+/**
+ * A string as a JavaScript literal that is safe inside an inline <script>: JSON, with the characters that could
+ * close the element or start an HTML comment (<, >, &) and the line separators U+2028 and U+2029 written as
+ * \u escapes, whatever the value contains.
+ */
+export function scriptString(s: string): string {
+  return JSON.stringify(String(s)).replace(/[<>&\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+}
+
 export function escapeHtml(s: unknown): string {
   return String(s ?? '')
     .replace(/&/g, '&amp;')

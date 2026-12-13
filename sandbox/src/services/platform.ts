@@ -61,7 +61,7 @@ const SANDBOX_TRUSTED_LIST = 'https://trusted-list.sandbox.plenipo.net/pid-provi
 import type { ClaimDisclosure } from 'plenipo';
 import { counterpartyLabel, formatEuro, formatTime, payeeAccounts, PRESETS, scopeLine, type MandateSpec } from '../catalog.js';
 import { EventLog, eventsHandler } from '../events.js';
-import { escapeHtml, HttpError, listen, readFields, redirect, Router, sendHtml, sendJson, sendText, type Request, type RunningServer } from '../http.js';
+import { escapeHtml, HttpError, listen, readFields, redirect, Router, scriptString, sendHtml, sendJson, sendText, type Request, type RunningServer } from '../http.js';
 import { autoRefresh, page } from '../ui/layout.js';
 
 export interface PlatformOptions {
@@ -308,7 +308,7 @@ const DC_API_BUTTON = `<div id="dc-api" hidden><p><button class="primary" type="
  * Digital Credentials API button when the browser supports it, and posts the wallet's answer to the platform.
  */
 function dcApiScript(id: string): string {
-  const base = JSON.stringify(`/requests/${encodeURIComponent(id)}`);
+  const base = scriptString(`/requests/${encodeURIComponent(id)}`);
   return `<script>(function(){var busy=false,base=${base};
 setInterval(function(){if(!busy)location.reload()},2000);
 document.addEventListener('DOMContentLoaded',function(){
