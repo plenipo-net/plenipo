@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.14.0 (14 December 2026)
+
+The agent package for Python, contributed by @lucarocchi (#40) and released on PyPI as `plenipo` 0.1.0, and
+status list mirrors whose copies are held to an age (#122).
+
+Upgrading: with status list mirrors configured, a copy older than the call's `maxStatusAgeSeconds` is no
+longer accepted; set `maxCopyAgeSeconds: 'ttl'` or a number to keep accepting it. `createInvocation` now
+throws on an empty or non-string `counterparty`: leave it absent when the action has none.
 
 - Sandbox: the request path in the Digital Credentials API script of the approval page is written with
   `scriptString`, which escapes `<`, `>`, `&` and U+2028/U+2029 inside the JSON literal, so the inline script

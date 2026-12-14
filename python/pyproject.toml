@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "plenipo"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Plenipo for AI agents: hold the agent key and the mandate chain, delegate and sign invocations"
 readme = "README.md"
 license = "Apache-2.0"

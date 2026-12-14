@@ -14,15 +14,16 @@ Plenipo gives AI agents the same thing, with one difference: the powers are neve
 Every mandate has a scope, limits and an expiry, every sub-delegation can only narrow it,
 and the person can revoke it at any time.
 
-> Status: 0.13.0, experimental. The cryptography is real; the banks in the examples and the sandbox
+> Status: 0.14.0, experimental. The cryptography is real; the banks in the examples and the sandbox
 > are test doubles. The public sandbox accepts PIDs from the EU test issuer and has been run end to end
 > with walt.id Wallet API 2 and with Plenipo builds of the EUDI reference wallet on Android and iOS
 > ([docs/interop.md](docs/interop.md)); a signed Android build is available to try on a phone
 > (<https://plenipo.net/try>). Since 0.9 the library has optional payment-time protections (duplicate
 > bills, strict mode, payment count, payee accounts, confirmation in the wallet above an amount), and
 > since 0.12 the verifier also runs as a service in front of an existing API (`server/`); since 0.13 a web page
-> or an Android app can hand a mandate request to the wallet over the Digital Credentials API. The agent side
-> for Python is in progress in [python/](python/README.md) (#40), published on PyPI as `plenipo`. The code went
+> or an Android app can hand a mandate request to the wallet over the Digital Credentials API; since 0.14 an
+> agent written in Python holds its mandate and signs invocations with the `plenipo` package on PyPI
+> ([python/](python/README.md)). The code went
 > through security reviews by independent AI review agents at every release and an internal red team of
 > the moment of payment, and their findings are fixed (see [CHANGELOG.md](CHANGELOG.md)); it has not yet
 > been audited by an external security firm (#91). Do not use it to protect real money or real data yet.
