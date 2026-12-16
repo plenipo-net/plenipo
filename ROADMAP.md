@@ -13,11 +13,15 @@ Plenipo is experimental. This is the direction, not a commitment to dates.
   through the federation Trust Chain.
 - A profile for wallets that cannot show a new transaction data type, using the OpenID4VP
   `transaction_data` mechanism they already support.
-- Key management adapters for at least one cloud KMS and for PKCS#11.
+- A key management adapter for PKCS#11, for keys held in an HSM (issue #39).
 - An independent security audit of the verifier and the payment safeguards before 1.0 (issue #91). The
   safeguards themselves came from an internal red team of the moment of payment and shipped in 0.9.0 to
   0.11.0: duplicate detection, strict mode, payee accounts, a cap on payments and wallet confirmation above
   a threshold ([docs/threat-model.md](docs/threat-model.md)).
+
+Shipped as a separate package: `plenipo-aws-kms` 0.1.0 on npm ([aws-kms/](aws-kms/README.md)), a signer
+whose private key stays in AWS KMS, for delegations, invocations, request objects, status lists and audit
+log records, contributed by @lucarocchi (#38).
 
 Shipped in 0.14.0: the agent package for Python, `plenipo` 0.1.0 on PyPI ([python/](python/README.md)),
 with keys, the mandate chain, delegation, signed invocations and the HTTP and MCP bindings, contributed by
