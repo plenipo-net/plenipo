@@ -37,3 +37,9 @@ PLENIPO_TEST_KMS_ENDPOINT=http://127.0.0.1:5006 npm test
 
 To record `p256.json` again: `PLENIPO_KMS_ENDPOINT=http://127.0.0.1:5006 npm run record`.
 moto (5.2, December 2026) cannot be used for either: it hashes a `DIGEST` message again before signing it.
+
+## Releases
+
+The package is published on npm from this repository: a tag `aws-kms-vX.Y.Z` matching the version in
+`package.json` runs `.github/workflows/aws-kms-release.yml`, which tests and publishes through npm trusted
+publishing, with provenance. Changes are listed in [CHANGELOG.md](CHANGELOG.md).

@@ -1,0 +1,58 @@
+name: aws-kms-release
+
+# Publishes the AWS KMS signer in aws-kms/ (`plenipo-aws-kms`) to npm when a tag aws-kms-vX.Y.Z is pushed,
+# through npm trusted publishing: GitHub proves the identity of this workflow to npm with OIDC, so no npm
+# token is stored anywhere, and the package gets a provenance statement. npm accepts trusted publishing
+# only for a package that already exists: its first version is published by hand, then the package is
+# configured on npmjs.com with this repository, this workflow file and the `npm` environment.
+on:
+  push:
+    tags: ['aws-kms-v*.*.*']
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      id-token: write   # to prove this workflow's identity to npm
+    services:
+      kms:
+        # AWS KMS emulator, as in the aws-kms job of ci.yml.
+        image: nsmithuk/local-kms:3.11.7
+        ports: ['5006:8080']
+    env:
+      PLENIPO_TEST_KMS_ENDPOINT: http://127.0.0.1:5006
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: The tag matches aws-kms/package.json
+        run: |
+          test "aws-kms-v$(node -p "require('./aws-kms/package.json').version")" = "$GITHUB_REF_NAME" \
+            || { echo "tag $GITHUB_REF_NAME does not match aws-kms/package.json"; exit 1; }
+      - run: npm install -g npm@^11.5.1
+      - run: npm ci
+      - run: npm ci
+        working-directory: aws-kms
+      - run: npm run typecheck
+        working-directory: aws-kms
+      - run: npm test
+        working-directory: aws-kms
+      - run: npm run build
+        working-directory: aws-kms
+      - name: Skip npm if this version is already published
+        id: npm
+        working-directory: aws-kms
+        run: |
+          v="$(node -p "require('./package.json').version")"
+          if npm view "plenipo-aws-kms@$v" version >/dev/null 2>&1; then
+            echo "plenipo-aws-kms@$v is already on npm"; echo "published=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.npm.outputs.published != 'true'
+        run: npm publish --access public
+        working-directory: aws-kms
