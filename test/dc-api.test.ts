@@ -213,6 +213,31 @@ describe('refused Digital Credentials API requests and answers', () => {
     await expect(handleDcApiMandateResponse(toOther, req.session, responseOptions())).rejects.toThrow(/not an expected origin/);
   });
 
+  it('refuses a key binding signed before the request was made, over both transports', async () => {
+    const before = (_q: string, kb: Record<string, unknown>) => {
+      kb.iat = req.session.createdAt - 3600;
+    };
+    const req = await dcApiRequest();
+    const answer = await wallet.respondDcApi(req.digitalRequest!, ORIGIN, { tamperKeyBinding: before });
+    await expect(handleDcApiMandateResponse(answer, req.session, responseOptions())).rejects.toThrow(/before the request was made/);
+    const qr = await createMandateRequest(signedRequestOptions());
+    const body = await wallet.respond(qr.requestObject!, {
+      tamperKeyBinding: (_q, kb) => {
+        kb.iat = qr.session.createdAt - 3600;
+      },
+    });
+    await expect(handleMandateResponse(body, qr.session, responseOptions())).rejects.toThrow(/before the request was made/);
+    // Within the clock skew it is accepted.
+    const skewed = await createMandateRequest(signedRequestOptions());
+    const ok = await wallet.respond(skewed.requestObject!, {
+      tamperKeyBinding: (_q, kb) => {
+        kb.iat = skewed.session.createdAt - 30;
+      },
+    });
+    const { verified } = await handleMandateResponse(ok, skewed.session, responseOptions());
+    expect(verified.approvedAt).toBe(skewed.session.createdAt - 30);
+  });
+
   it('refuses another protocol and an unencrypted answer', async () => {
     const req = await dcApiRequest();
     const answer = await wallet.respondDcApi(req.digitalRequest!, ORIGIN);

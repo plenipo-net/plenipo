@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `handleMandateResponse` and `handleDcApiMandateResponse` refuse a key binding JWT whose `iat` is earlier
+  than the creation of the request, beyond the clock skew. That `iat` becomes the root's `approvedAt`, so a
+  wallet could otherwise record an approval time before the request existed; one in the future was
+  already refused. Found while reading the verifier along the checks an external auditor proposed for #91.
 - AWS KMS signer (#38): the package `plenipo-aws-kms`, in `aws-kms/`, turns a KMS key into an `ExternalSigner`
   (`awsKmsSigner({ client, keyId })`), so delegations, invocations, request objects, status lists and audit log
   records are signed by a key that never leaves KMS. ES256 with an `ECC_NIST_P256` key; the signing input

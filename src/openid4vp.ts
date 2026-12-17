@@ -635,6 +635,11 @@ async function finishMandateResponse(
   }
   if (verified.mandate.id !== session.mandateId) throw new RootError('TX_DATA_MISMATCH', 'the response is for another mandate');
   if (verified.keyBinding.nonce !== session.nonce) throw new RootError('ROOT_INVALID', 'key binding nonce does not match the request');
+  // The key binding iat becomes approvedAt: one before the request existed would put a false approval time
+  // in the root and in the audit log. The library already refuses one in the future.
+  if (!Number.isFinite(verified.keyBinding.iat) || verified.keyBinding.iat < session.createdAt - (opts.skewSeconds ?? 60)) {
+    throw new RootError('ROOT_INVALID', 'the key binding was signed before the request was made');
+  }
   checkAudience(verified.keyBinding.aud);
   const revocation = opts.certificateRevocation;
   if (revocation && revocation.policy !== 'off' && verified.pidCertificateChain) {
