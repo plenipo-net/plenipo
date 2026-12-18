@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- PKCS#11 signer (#39): the package `plenipo-pkcs11`, in `pkcs11/`, turns a P-256 key held in an HSM or token
+  reached through PKCS#11 into an `ExternalSigner` (`pkcs11Signer({ module, token, pin, keyLabel, keyId })`).
+  ES256 with `CKM_ECDSA` over the digest of the signing input; the public key is read from `CKA_EC_POINT` and
+  every signature is checked against it. Tested in CI on Node 22 and 24 against SoftHSM2, where a delegation
+  and an invocation signed on the token are accepted by the verifier. See docs/integration.md, section 9.
+
 ## 0.14.1 (18 December 2026)
 
 A correction to the approval time recorded for a mandate, and the AWS KMS signer, released as a separate
@@ -20,7 +26,6 @@ seconds by default), is now refused. Wallets with a correct clock are not affect
   is sent as a digest. Tested against responses recorded from AWS KMS and from an emulator, and in CI
   against a KMS emulator, where a delegation and an invocation signed in KMS are accepted by the verifier.
   See docs/integration.md, section 9.
-
 ## 0.14.0 (14 December 2026)
 
 The agent package for Python, contributed by @lucarocchi (#40) and released on PyPI as `plenipo` 0.1.0, and

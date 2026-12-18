@@ -172,7 +172,7 @@ const bookTrain = guardTool<{ route: string; price_cents: number }>(handler, {
 | Wallet leg: OpenID4VP | `plenipo` | [interop](docs/interop.md) |
 | Experimental: Delegate SD-JWT links, TS12 e-mandate roots, legal persons and roles | `plenipo/experimental` | [delegation](docs/delegation.md), [root](docs/root.md) |
 | Trust: x5c chains, EU Lists of Trusted Entities (ETSI TS 119 602), CRL and OCSP | `plenipo` | [trust](docs/trust.md) |
-| Keys in a KMS or HSM (`ExternalSigner`); AWS KMS adapter | `plenipo`, `aws-kms/` | [integration](docs/integration.md) section 9 |
+| Keys in a KMS or HSM (`ExternalSigner`); AWS KMS and PKCS#11 adapters | `plenipo`, `aws-kms/`, `pkcs11/` | [integration](docs/integration.md) section 9 |
 | Shared stores on Postgres and Redis: ledger, nonces, idempotency keys, sessions, revocation | `plenipo` | [stores](docs/stores.md) |
 | Idempotent retries: one signed key per intention, at most one attempt runs | `plenipo` | [spec](docs/spec.md), [integration](docs/integration.md) |
 | Payment safeguards: duplicate detection, strict mode for calls that move money, payee accounts (IBAN) with Verification of Payee, a cap on the number of payments, wallet confirmation above a threshold | `plenipo` | [spec](docs/spec.md) section 6, [integration](docs/integration.md), [threat model](docs/threat-model.md) |

@@ -1017,3 +1017,34 @@ limit on raw messages does not apply to large request objects and status lists.
 An alias is resolved when the signer is built: moving the alias to a new key
 takes effect with the next signer built, never halfway through its use. No
 `kid` is set unless you pass one, since the key ARN names the AWS account.
+
+For an HSM or token reached through PKCS#11, the package `plenipo-pkcs11` (in
+`pkcs11/`) builds the signer from the vendor's PKCS#11 library, the token label
+and the key's label and/or id:
+
+```ts
+import { pkcs11Signer } from 'plenipo-pkcs11';
+
+const signer = await pkcs11Signer({
+  module: '/usr/lib/softhsm/libsofthsm2.so', // the PKCS#11 library of your HSM
+  token: 'plenipo', keyLabel: 'platform', pin: process.env.HSM_PIN!,
+});
+const invocation = await createInvocation(signer, { chain, mandateId, action, aud });
+await signer.close(); // closes its session
+```
+
+The key must be an EC key on P-256 with `CKA_SIGN`, with its public key object
+on the token under the same label and/or id; any other key, a selection that
+matches more than one key, and a private and public key that are not a pair
+(one test signature) are refused when the signer is built. The PIN comes
+from the caller. The public key is read once from `CKA_EC_POINT`; each signature
+is `CKM_ECDSA` over the SHA-256 digest of the signing input, which the token
+returns as r‖s, and is checked against the public key before it is used.
+Signatures on one signer run one at a time, since a PKCS#11 session holds one
+operation. The library is initialized once per process and never finalized, so
+closing a signer does not disturb other code using the same library. Login is
+per token and per process: while another session is logged in, the PIN is not
+checked again. A signer whose session is lost (HSM failover, token removed)
+keeps failing and must be built again. Keys that need the PIN for each
+signature (`CKA_ALWAYS_AUTHENTICATE`) are refused. `pkcs11js`, the binding, is a
+native module built at install time.

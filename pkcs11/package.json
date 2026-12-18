@@ -1,0 +1,66 @@
+{
+  "name": "plenipo-pkcs11",
+  "version": "0.1.0",
+  "description": "Plenipo signer for keys held in an HSM or token reached through PKCS#11: delegations, invocations, request objects and status lists signed by a key that never leaves the token",
+  "type": "module",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/plenipo-net/plenipo.git",
+    "directory": "pkcs11"
+  },
+  "homepage": "https://plenipo.net",
+  "bugs": {
+    "url": "https://github.com/plenipo-net/plenipo/issues"
+  },
+  "keywords": [
+    "plenipo",
+    "pkcs11",
+    "hsm",
+    "softhsm",
+    "jws",
+    "es256",
+    "ai-agents",
+    "mandate",
+    "eudi-wallet"
+  ],
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "scripts": {
+    "lib": "npm --prefix .. run build",
+    "build": "npm run lib --silent && tsc -p tsconfig.build.json",
+    "typecheck": "npm run lib --silent && tsc --noEmit",
+    "test": "npm run lib --silent && vitest run"
+  },
+  "dependencies": {
+    "pkcs11js": "^2.1.7"
+  },
+  "peerDependencies": {
+    "plenipo": ">=0.14.0 <1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "plenipo": "file:..",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

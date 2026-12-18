@@ -113,6 +113,29 @@ jobs:
       - run: npm test
         working-directory: aws-kms
 
+  # The PKCS#11 signer (#39), against SoftHSM2. The tests create their own token, in a temporary directory.
+  # pkcs11js is a native module, built from source at npm ci: tested on both Node versions.
+  pkcs11:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 24]
+    env:
+      PLENIPO_TEST_PKCS11_MODULE: /usr/lib/softhsm/libsofthsm2.so
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+      - run: sudo apt-get update && sudo apt-get install -y softhsm2
+      - run: npm ci
+      - run: npm ci
+        working-directory: pkcs11
+      - run: npm run typecheck
+        working-directory: pkcs11
+      - run: npm test
+        working-directory: pkcs11
+
   # The verifier service (#37): tests against Postgres and Redis, then the container image.
   server:
     runs-on: ubuntu-latest
