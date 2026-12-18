@@ -1,0 +1,73 @@
+name: pkcs11-release
+
+# Publishes the PKCS#11 signer in pkcs11/ (`plenipo-pkcs11`) to npm when a tag pkcs11-vX.Y.Z is pushed,
+# through npm trusted publishing, as aws-kms-release.yml does for the AWS KMS signer: no npm token is stored
+# anywhere, and the package gets a provenance statement. The package is configured on npmjs.com with this
+# repository, this workflow file and the `npm` environment.
+#
+# Two jobs, unlike aws-kms-release.yml: pkcs11js is a native module whose install script compiles code. The
+# job that compiles it and runs the tests has no access to the npm identity; the job that publishes installs
+# without scripts.
+on:
+  push:
+    tags: ['pkcs11-v*.*.*']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 24]
+    env:
+      PLENIPO_TEST_PKCS11_MODULE: /usr/lib/softhsm/libsofthsm2.so
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+      - name: The tag matches pkcs11/package.json
+        run: |
+          test "pkcs11-v$(node -p "require('./pkcs11/package.json').version")" = "$GITHUB_REF_NAME" \
+            || { echo "tag $GITHUB_REF_NAME does not match pkcs11/package.json"; exit 1; }
+      - run: sudo apt-get update && sudo apt-get install -y softhsm2
+      - run: npm ci
+      - run: npm ci
+        working-directory: pkcs11
+      - run: npm run typecheck
+        working-directory: pkcs11
+      - run: npm test
+        working-directory: pkcs11
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write   # to prove this workflow's identity to npm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: npm install -g npm@^11.5.1
+      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts
+        working-directory: pkcs11
+      - run: npm run build
+        working-directory: pkcs11
+      - name: Skip npm if this version is already published
+        id: npm
+        working-directory: pkcs11
+        run: |
+          v="$(node -p "require('./package.json').version")"
+          if npm view "plenipo-pkcs11@$v" version >/dev/null 2>&1; then
+            echo "plenipo-pkcs11@$v is already on npm"; echo "published=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.npm.outputs.published != 'true'
+        run: npm publish --access public
+        working-directory: pkcs11
