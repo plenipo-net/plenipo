@@ -26,7 +26,7 @@ another language through a child process or HTTP; the runner only compares outco
 
 ```json
 {
-  "implementation": "plenipo 0.14.0 (npm)",
+  "implementation": "plenipo 0.14.1 (npm)",
   "profile": "plenipo-0.2",
   "vectors": 16,
   "passed": 16,
