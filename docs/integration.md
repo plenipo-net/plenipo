@@ -809,7 +809,8 @@ follow that: identifiers, hashes and the agent's signature are kept, personal
 data is reduced to the name. To prune records past their retention period,
 keep the hash of the last pruned record and verify the remainder with
 `anchor`. Check the actual retention periods with the bank's compliance
-function; this document is not legal advice.
+function; this document is not legal advice. For a verifier in the IT-Wallet
+System, see [docs/it-wallet.md](it-wallet.md), "Audit log".
 
 **Operations.** One writer per store. A failed append makes the log re-read the
 store head before the next append; a JSONL file ending with an incomplete line

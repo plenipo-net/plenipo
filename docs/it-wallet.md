@@ -177,6 +177,78 @@ refused. Pass `disclose`, `claimPurposes` and `pidVcts` to change them.
 `createMandateRequest` refuses an `x509_hash` client identifier that does not match the signing
 certificate.
 
+## Audit log: what to keep, and for how long
+
+A bank that checks mandates keeps two kinds of record with different rules: the exchange with the wallet,
+which is a log of the IT-Wallet System, and the authorisation of a payment or a claim, which is evidence the
+bank must be able to produce for years. `AuditLog` ([docs/integration.md](integration.md), section 6) writes
+the second; this section says how to set it up so that it does not become a copy of the first. It is not
+legal advice: agree the periods with the bank's compliance function and its data protection officer.
+
+What chapter 15 of the specification (1.5.0, "General Log Retention Policies") asks of a relying party, and
+where Plenipo stands:
+
+| Rule | Plenipo |
+| --- | --- |
+| Logs of the exchanges with the wallet are kept for a limited period, at most 12 months unless a legal obligation says otherwise (chapter 15) | not written by the library: these are the logs of the platform that hosts the flow, and you set their period |
+| Logs about the data received from the wallet only for as long as the service needs, at most 24 months after the service ends or the credential expires, unless a legal obligation says otherwise (15.1.4) | you prune; the rest of the chain stays verifiable with `anchor` |
+| No presentation disclosure maps in the logs where they are not necessary (15.1.4) | not logged, unless you choose `evidence: 'full'`, which keeps the whole presentation |
+| Integrity and immutability, protection from tampering (15, A.12.4.2) | hash chain and signatures; encryption at rest and access control are yours |
+| Administrators and operators with access to the logs are themselves logged (15, A.12.4.3) | yours; status changes made through the status list service are recorded with `audit` |
+| Clocks synchronised to a reliable source (A.12.4.4) | yours; `ts` is the host clock |
+
+The two limits, 12 and 24 months, are not reconciled in the text. Where no legal obligation applies to a
+record, 12 months is the safe reading.
+
+### Configuration
+
+```ts
+import { AuditLog, JsonlFileAuditStore } from 'plenipo';
+
+const audit = new AuditLog({
+  store: new JsonlFileAuditStore('/var/log/plenipo/audit.jsonl', { fsync: true }),
+  redaction: {
+    principalClaims: [], // no name: the bank already knows its customer through principal_id
+    evidence: 'invocation', // what the agent signed; it holds no PID claim
+    principalIdClaims: ['personal_administrative_number'],
+  },
+  signer: { key: auditSigningKey, every: 1 }, // a key kept outside the host that writes the log
+});
+```
+
+- **`principalClaims: []`.** The default keeps given name and family name. A bank that can link
+  `principal_id` to its customer record does not need them in the log.
+- **`evidence`.** `'invocation'` is enough to prove what the agent signed. `'none'` keeps only hashes, and then
+  the bank has to keep the invocation elsewhere if it wants to show it. `'full'` stores the PID presentation
+  with its disclosures: use it only with a documented legal basis, and not as a default.
+- **`principal_id` is personal data.** It is a hash of the PID issuer and of the person's number, without a
+  secret, so anyone who has the number can compute the hash and find the person's records; a codice fiscale
+  can even be derived from a name, a sex, a date and a place of birth. It is a pseudonym, and the log needs
+  the same protection as the data.
+- **Amounts and payees** in the invocation say where a person spends. They are needed for the dispute; they
+  are also the reason to restrict who reads the log.
+
+### Pruning
+
+Records past their period are removed from the start of the log, never from the middle, and with the writer
+stopped: `AuditLog` assumes it is the only one to touch its store. Keep `seq` and `hash` of
+the last record removed, and pass them when you verify what is left:
+
+```ts
+const result = await verifyAuditLog(remaining, { anchor: { seq: lastRemoved.seq, hash: lastRemoved.hash } });
+```
+
+A record under a legal obligation (accounting, anti-money-laundering) has its own, longer period. If only some
+decisions fall under it, write them to a separate log, so that one period applies to the whole file and
+pruning never has to choose between records.
+
+### Erasure requests
+
+The specification lets the wallet ask a relying party to erase the attributes it presented, through the
+relying party's erasure endpoint. Plenipo does not implement that endpoint. With the configuration above the
+audit log holds no attribute of the PID, only `principal_id`; whether a record can be kept after such a request
+depends on the obligation it is kept for, and that answer belongs to the bank.
+
 ## Not yet
 
 - `openid_federation` client identifiers and an Entity Configuration for the relying party, and with them
@@ -203,4 +275,6 @@ certificate.
   plans for remote presentation, identity matching, PID and IT-Wallet ID data models)
 - Proposal on transaction data types for mandates to software agents:
   [italia/eid-wallet-it-docs#1278](https://github.com/italia/eid-wallet-it-docs/issues/1278)
+- Log retention policies, specification 1.5.0, chapter 15:
+  https://italia.github.io/eid-wallet-it-docs/releases/1.5.0/en/log-retention-policy.html
 - AgID, regulation for registration and experimentation (23 October 2026): https://www.agid.gov.it/en/node/467
