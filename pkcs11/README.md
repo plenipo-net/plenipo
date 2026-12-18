@@ -40,7 +40,9 @@ await signer.close();
   where no other session is logged in. A wrong PIN uses up one of the token's attempts, and after a few
   the token locks: do not build the signer again after `CKR_PIN_INCORRECT` without fixing the PIN.
 - A signer does not reconnect: after its session is lost (token removed, HSM failover, a session timeout, or
-  other code logging out), every signature fails. Build a new signer.
+  other code logging out), every signature fails. Close it, then build a new signer, in this order: a library
+  that was finalized and initialized again can give the new session the number of the old one, and closing
+  the old signer late would close the new session.
 - No `kid` in the JWS header unless you pass `kid`.
 
 `plenipo` is a peer dependency. `pkcs11js` is a native module, built from source when the package is
