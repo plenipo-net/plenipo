@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.14.1 (18 December 2026)
+
+A correction to the approval time recorded for a mandate, and the AWS KMS signer, released as a separate
+package.
+
+Upgrading: a wallet answer whose key binding is dated before the request, by more than the clock skew (60
+seconds by default), is now refused. Wallets with a correct clock are not affected.
+
 - `handleMandateResponse` and `handleDcApiMandateResponse` refuse a key binding JWT whose `iat` is earlier
   than the creation of the request, beyond the clock skew. That `iat` becomes the root's `approvedAt`, so a
   wallet could otherwise record an approval time before the request existed; one in the future was
