@@ -18,7 +18,7 @@
     "bridge": "npm run build:bridge --silent && node dist/bridge.js"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.20.0",
+    "@anthropic-ai/sdk": "^1.21.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "jose": "^6.3.1",
     "plenipo": "file:..",
@@ -36,7 +36,7 @@
     "node": ">=22"
   },
   "optionalDependencies": {
-    "ioredis": "^6.1.1",
+    "ioredis": "^6.2.0",
     "pg": "^8.23.1"
   }
 }
