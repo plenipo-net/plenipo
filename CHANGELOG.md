@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.15.0 (20 December 2026)
+
+Limits per calendar day, week and month, and delegation links that follow the OAuth working group draft.
+
 Upgrading: nothing changes for existing callers. A mandate with `limits.per_day`, `limits.per_week` or
 `limits.per_month` is refused by a verifier of 0.14.1 or earlier, so update relying parties, and wallets that
 check the mandate they show, before agent platforms issue them. `DenyCode` has a new member, `LIMIT_PERIOD`.
@@ -19,8 +23,13 @@ check the mandate they show, before agent platforms issue them. `DenyCode` has a
 - A representation attestation whose `powers.limits` carries a member other than `currency`, `per_operation` and
   `total` is refused (`ATTESTATION_INVALID`). It was ignored, so a role could be exceeded on a limit the register
   had stated and the verifier did not compare.
+- Python package 0.1.1: the same limits, in `validate_mandate`, `create_mandate` and `delegate`.
 - Sandbox: the platform, the wallet and the bridge (`per_month_eur`) take and show limits per period; scenario
   `monthly-limit`.
+- Delegate SD-JWT links follow `draft-ietf-oauth-delegate-sd-jwt-00`, which the OAuth working group adopted in
+  October 2026 from the individual draft. Links are now issued with `typ` `kb-sd-jwt+kb`; the earlier spelling,
+  `kb+sd-jwt+kb`, is still accepted, and verifiers since the format was introduced accept both. Still
+  experimental and off by default.
 - PKCS#11 signer (#39): the package `plenipo-pkcs11`, in `pkcs11/`, turns a P-256 key held in an HSM or token
   reached through PKCS#11 into an `ExternalSigner` (`pkcs11Signer({ module, token, pin, keyLabel, keyId })`).
   ES256 with `CKM_ECDSA` over the digest of the signing input; the public key is read from `CKA_EC_POINT` and

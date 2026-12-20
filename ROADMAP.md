@@ -24,6 +24,9 @@ Shipped as separate packages, both contributed by @lucarocchi: `plenipo-aws-kms`
 through PKCS#11 (#39), tested against SoftHSM2 and not yet on a hardware HSM. Both sign delegations,
 invocations, request objects, status lists and audit log records.
 
+Shipped in 0.15.0: limits per calendar day, week and month (`limits.per_day`, `per_week`, `per_month`), and
+delegation links that follow the OAuth working group draft of Delegate SD-JWT.
+
 Shipped in 0.14.0: the agent package for Python, `plenipo` 0.1.0 on PyPI ([python/](python/README.md)),
 with keys, the mandate chain, delegation, signed invocations and the HTTP and MCP bindings, contributed by
 @lucarocchi (#40); and mirror copies of status lists held to an age (#122).

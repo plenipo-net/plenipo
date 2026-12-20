@@ -263,7 +263,7 @@ describe('Delegate SD-JWT wire format', () => {
     expect(tail).toBe('');
     expect(rest).toHaveLength(0);
     const header = JSON.parse(Buffer.from(jwt.split('.')[0], 'base64url').toString());
-    expect(header).toEqual({ alg: 'ES256', typ: 'kb+sd-jwt+kb' });
+    expect(header).toEqual({ alg: 'ES256', typ: 'kb-sd-jwt+kb' });
     const outer = JSON.parse(Buffer.from(jwt.split('.')[1], 'base64url').toString());
     expect(Object.keys(outer).sort()).toEqual(['_sd_alg', 'delegate_payload', 'iat']);
     expect(outer.delegate_payload).toEqual([{ '...': digestOf(disclosure) }]);
@@ -275,12 +275,12 @@ describe('Delegate SD-JWT wire format', () => {
     expect(parsed).toMatchObject({ format: 'sd-jwt', payload: { mandate: child, parent_id: parent.id, parent_hash: mandateHash(parent) } });
   });
 
-  it('accepts the hyphenated typ of the draft section 6 and refuses other typ values', async () => {
+  it('accepts the typ of the individual draft, as earlier releases and the AP2 SDK write it, and refuses other typ values', async () => {
     const parent = rootMandate();
     const child = childOf(parent, sub);
     const dp = delegatePayloadFor(parent, child);
-    const hyphen = await craft({ delegatePayload: dp, header: { alg: 'ES256', typ: 'kb-sd-jwt+kb' } });
-    expect((await oneHop(hyphen, parent, child)).decision).toBe('ALLOW');
+    const legacy = await craft({ delegatePayload: dp, header: { alg: 'ES256', typ: 'kb+sd-jwt+kb' } });
+    expect((await oneHop(legacy, parent, child)).decision).toBe('ALLOW');
     const withCrit = await craft({ delegatePayload: dp, header: { alg: 'ES256', typ: DELEGATE_SDJWT_TYP, b64: true, crit: ['b64'] } });
     expect(await oneHop(withCrit, parent, child)).toMatchObject({ decision: 'DENY', code: 'DELEGATION_SIGNATURE_INVALID', at: 1 });
     for (const typ of ['kb+sd-jwt', 'kb+jwt', DELEGATION_TYP, undefined]) {

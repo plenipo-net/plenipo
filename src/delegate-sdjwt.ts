@@ -1,5 +1,5 @@
 /**
- * Sub-delegations in the Delegate SD-JWT format (draft-gco-oauth-delegate-sd-jwt-00), in a strict
+ * Sub-delegations in the Delegate SD-JWT format (draft-ietf-oauth-delegate-sd-jwt-00), in a strict
  * Plenipo profile. See docs/delegation.md for the wire format, the deviations from the draft and why
  * selective disclosure is refused inside a delegation.
  */
@@ -16,10 +16,13 @@ import {
 import { base64url, canonicalize, fromBase64url, sha256 } from './encoding.js';
 import type { DelegationPayload, Mandate } from './types.js';
 
-/** `typ` of a KB-SD-JWT+KB as registered in the draft's IANA section (A.2) and used in its section 5.1.4. */
-export const DELEGATE_SDJWT_TYP = 'kb+sd-jwt+kb';
-/** Spelling used in the draft's section 6. Accepted on input, never emitted. */
-const DELEGATE_SDJWT_TYP_ALT = 'kb-sd-jwt+kb';
+/** `typ` of a KB-SD-JWT+KB in the working group draft (sections 5.1.4 and 6, and A.2). */
+export const DELEGATE_SDJWT_TYP = 'kb-sd-jwt+kb';
+/**
+ * Spelling of the individual draft that came before it, emitted by this library up to 0.14.1 and by the AP2
+ * Python SDK. Accepted on input, never emitted.
+ */
+const DELEGATE_SDJWT_TYP_LEGACY = 'kb+sd-jwt+kb';
 /** Claim of the Delegate Payload that carries the child mandate, as a visible claim (draft section 8.2). */
 export const PLENIPO_MANDATE_CLAIM = 'plenipo_mandate';
 /** OpenID4VP transaction data type defined in the draft's section 7.1. */
@@ -234,7 +237,7 @@ export async function verifyDelegateSdJwt(token: string, parentAgentJwk: JWK): P
     throw new DelegationError('DELEGATION_SIGNATURE_INVALID', 'KB-SD-JWT header must not use crit or b64');
   }
   const typ = normalizeTyp(header.typ);
-  if (typ !== DELEGATE_SDJWT_TYP && typ !== DELEGATE_SDJWT_TYP_ALT) {
+  if (typ !== DELEGATE_SDJWT_TYP && typ !== DELEGATE_SDJWT_TYP_LEGACY) {
     throw new DelegationError('DELEGATION_SIGNATURE_INVALID', `KB-SD-JWT typ must be ${DELEGATE_SDJWT_TYP}`);
   }
   const outer = checkOuter(outerRaw);

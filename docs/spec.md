@@ -425,8 +425,8 @@ Draft of profile 0.3 (library 0.10.0): the mandate members `accounts` (section 2
 the wallet confirmation of section 6.2 with its header and `_meta` member, and the deny codes
 `CONFIRMATION_REQUIRED` and `CONFIRMATION_INVALID`; a verifier of 0.10 refuses a mandate with
 `confirm_above` as an unknown member, so a threshold the person set is never ignored. A verifier of profile 0.2 refuses a mandate that carries either member (section 2: unknown
-members are refused), so an account or a count the person approved is never ignored. The release after
-0.14.1 adds `limits.per_day`, `limits.per_week` and `limits.per_month` (section 2.4) and the deny code
+members are refused), so an account or a count the person approved is never ignored. Library
+0.15.0 adds `limits.per_day`, `limits.per_week` and `limits.per_month` (section 2.4) and the deny code
 `LIMIT_PERIOD`; a verifier of 0.14.1 or earlier refuses a mandate that carries one, as an unknown member.
 
 Later additions within profile 0.2 (library 0.9.0): the payment safeguards of section 6.1 and their deny codes

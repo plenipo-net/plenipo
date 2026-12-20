@@ -1,17 +1,18 @@
 # Delegate SD-JWT delegations
 
-> Experimental. The Delegate SD-JWT format follows an individual IETF draft that has expired, so its
-> API lives in `plenipo/experimental` and verifiers accept it only when asked to
+> Experimental. The Delegate SD-JWT format follows a draft the IETF OAuth working group adopted in
+> October 2026 and that can still change, so its API lives in `plenipo/experimental` and verifiers accept it only when asked to
 > (`delegationFormats: ['jws', 'sd-jwt']`). The compact JWS format is the stable one.
 
 Plenipo supports sub-delegations in two wire formats:
 
 - the original compact JWS, `typ: plenipo-delegation+jwt` (unchanged);
 - a Delegate SD-JWT, following
-  [draft-gco-oauth-delegate-sd-jwt-00](https://datatracker.ietf.org/doc/html/draft-gco-oauth-delegate-sd-jwt)
-  (Gareth Oliver, Google; individual draft published 21 April 2026, expired
-  23 October 2026 with no -01 and no working group successor), in a strict
-  profile defined here.
+  [draft-ietf-oauth-delegate-sd-jwt-00](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-delegate-sd-jwt-00)
+  (Gareth Oliver, Google, and Christian Bormann, SPRIND; OAuth working group,
+  26 October 2026, expires 29 April 2027), in a strict profile defined here.
+  It replaces the individual draft draft-gco-oauth-delegate-sd-jwt, which this
+  library followed up to 0.14.1.
 
 Both formats carry the same thing, a child mandate signed by the parent agent,
 and the verifier applies exactly the same checks to both. When both are enabled
@@ -47,7 +48,7 @@ approved in the transaction data).
 Protected header:
 
 ```json
-{ "alg": "ES256", "typ": "kb+sd-jwt+kb" }
+{ "alg": "ES256", "typ": "kb-sd-jwt+kb" }
 ```
 
 Payload, and nothing else:
@@ -83,7 +84,7 @@ The Delegate Payload Disclosure is the base64url encoding of the canonical JSON
   `plenipo_mandate.agent.jwk`.
 - `nbf` and `exp` repeat the mandate's window so that a verifier that knows
   only the draft still sees when the delegation expires (draft section 8.3
-  recommends a short `exp`). They must equal the mandate's values.
+  notes that a short `exp` limits the problem of revocation). They must equal the mandate's values.
 
 In draft terms every Plenipo link is a KB-SD-JWT+KB: it binds a key in `cnf`,
 and the holder of that key proves possession later, either by signing the next
@@ -114,7 +115,7 @@ parent (`attenuationViolations`), and throws otherwise, exactly like
 Delegate SD-JWT, any other as a compact JWS. A JWS never contains `~`, and each
 format checks its own `typ`, so one cannot be passed off as the other.
 
-Also exported from `plenipo/experimental`: `DELEGATE_SDJWT_TYP` (`kb+sd-jwt+kb`), `PLENIPO_MANDATE_CLAIM`
+Also exported from `plenipo/experimental`: `DELEGATE_SDJWT_TYP` (`kb-sd-jwt+kb`), `PLENIPO_MANDATE_CLAIM`
 (`plenipo_mandate`), `DELEGATE_TX_DATA_TYPE` (`delegate`),
 `MAX_DELEGATION_LENGTH` (65536) and the types `DelegationFormat`,
 `ParsedDelegation`, `DelegateTransactionData`, `DelegateTransactionDataInput`.
@@ -201,7 +202,7 @@ library messages go to `detail`, never to `reason`.
 
 ## Deviations from the draft, and ambiguities
 
-The draft is an early individual submission and is inconsistent in places.
+The draft is an early working group document and is inconsistent in places.
 Where it is ambiguous Plenipo chose the stricter reading.
 
 1. **Chain layout.** The draft concatenates the whole chain in one string,
@@ -213,21 +214,23 @@ Where it is ambiguous Plenipo chose the stricter reading.
    the chain array plays the role of the `~~` concatenation. A draft-style
    concatenated string is refused.
 2. **Binding to the previous link.** The draft binds each KB-SD-JWT to the
-   preceding component with `sd_hash` or, when that is absent,
-   `issuer_jwt_hash`. Section 5.1.3 and 5.1.4 disagree on whether `sd_hash`
-   covers the disclosures. Plenipo binds to the parent *mandate* with
+   preceding component with `sd_hash`, over that component and its disclosures,
+   or, when that is absent, with `issuer_jwt_hash`, over its signed JWT alone
+   (sections 5.1.4 and 6). Plenipo binds to the parent *mandate* with
    `parent_id` and `parent_hash` instead, as the JWS format does. This keeps
    links interchangeable between formats (a child stays valid if its parent's
    delegation is re-issued or re-encoded), and the root has no preceding
    KB-SD-JWT to hash. `sd_hash` and `issuer_jwt_hash` are refused rather than
    ignored, so no one relies on a binding Plenipo does not check.
-3. **`typ`.** Sections 2.2 and 5.1.4 and the IANA registration (A.2) use
-   `kb+sd-jwt+kb`; section 6 uses `kb-sd-jwt+kb`. Plenipo emits `kb+sd-jwt+kb`
-   and accepts both. It does not accept `kb+sd-jwt` (a final link without key
-   binding), because every Plenipo link binds a key.
+3. **`typ`.** The working group draft uses `kb-sd-jwt+kb` throughout, and
+   Plenipo emits it. The individual draft spelled it `kb+sd-jwt+kb`, which
+   Plenipo emitted up to 0.14.1 and other implementations still write (the AP2
+   Python SDK does): it is accepted on input. Verifiers of 0.14.1 and earlier
+   already accept both. `kb+sd-jwt` (a final link without key binding) is
+   refused, because every Plenipo link binds a key.
 4. **`delegate_payload`.** Section 5.1.4 calls it an "array of JSON Objects"
    that must be replaced by disclosures when there is more than one; section
-   7.1 calls it a digest. Plenipo always uses one array element in the RFC 9901
+   7.1 says the claim carries the digest. Plenipo always uses one array element in the RFC 9901
    array-element form `{"...": digest}` with its disclosure, and refuses decoys
    and multiple delegate payloads. The draft does not state the array-element
    syntax; it is inferred from RFC 9901 section 4.2.2.
@@ -242,7 +245,8 @@ Where it is ambiguous Plenipo chose the stricter reading.
    are not used and are refused. Freshness and audience are checked on the
    invocation.
 7. **Hash algorithm.** Only `sha-256`. The draft names none for
-   `delegate_payload` or `issuer_jwt_hash`.
+   `delegate_payload`, and ties `issuer_jwt_hash`, which Plenipo does not use,
+   to the algorithm of the preceding JWT.
 8. **Canonical disclosure.** RFC 9901 does not require canonical JSON in
    disclosures; Plenipo does, for the same reason as for the root transaction
    data.
@@ -275,16 +279,14 @@ It is a helper only: it is not wired into `createMandateRequest`, and Plenipo
 roots still use `plenipo_mandate`. No wallet is known to support `delegate`.
 Points the draft leaves open:
 
-- it says "the transaction_type delegate"; OpenID4VP 1.0 names the member
-  `type`, which is what the helper uses, together with the `credential_ids`
-  OpenID4VP requires;
+- it does not list `credential_ids`, which OpenID4VP 1.0 requires: the helper
+  adds it;
 - `format` is `dSD-JWT` or `dSD-JWT+KB`; the helper requires `cnf` in the
   payload for `dSD-JWT+KB`;
-- `delegate_disclosures` is described as "containing the
-  delegate_payload_disclosure", which reads as a drafting error; the helper
-  treats it as the optional list of disclosures for selectively disclosable
-  claims inside the Delegate Payload, and omits it when empty;
-- the draft says the wallet "MAY include additional decoy digests"; a Plenipo
+- `delegate_disclosures` is the optional list of disclosures for selectively
+  disclosable claims inside the Delegate Payload; the helper omits it when
+  empty;
+- the draft lets the wallet add decoy digests; a Plenipo
   verifier would refuse those, so a wallet-issued delegation meant for Plenipo
   must not use them.
 
@@ -299,9 +301,9 @@ Points the draft leaves open:
 
 ## Sources
 
-- draft-gco-oauth-delegate-sd-jwt-00:
-  <https://datatracker.ietf.org/doc/html/draft-gco-oauth-delegate-sd-jwt>,
-  status page <https://datatracker.ietf.org/doc/draft-gco-oauth-delegate-sd-jwt/>
+- draft-ietf-oauth-delegate-sd-jwt-00:
+  <https://datatracker.ietf.org/doc/html/draft-ietf-oauth-delegate-sd-jwt-00>,
+  status page <https://datatracker.ietf.org/doc/draft-ietf-oauth-delegate-sd-jwt/>
 - RFC 9901, Selective Disclosure for JSON Web Tokens:
   <https://www.rfc-editor.org/rfc/rfc9901>
 - RFC 7638, JSON Web Key Thumbprint; RFC 8785, JSON Canonicalization Scheme;
