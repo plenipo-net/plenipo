@@ -163,6 +163,9 @@ it concurrently. Ids that are not UUIDs are no-ops without a query.
 `reserve(entries, amount)` is all or nothing over the whole chain: either every
 entry with a `total` has room for `committed + pending + amount`, and the amount
 is added as pending to every entry, or nothing changes and it returns `null`.
+A mandate with limits per day, week or month adds one entry per limit, under the key
+`<mandate hash>#<period>` (for example `#month:2026-12`): one ledger row or hash field per mandate and period,
+kept like the others after the period ends.
 Entries without a total are tracked but never block. A key that appears twice
 counts once, against the tighter of its totals.
 

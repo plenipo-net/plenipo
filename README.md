@@ -139,7 +139,7 @@ const decision = await verifyAuthorization(chain, invocation, {
   mandateStatusTrust,           // who signs the mandate status lists
   audience: 'mcp://rail.example',
   nonces,                       // single-use nonce store, mandatory
-  ledger,                       // atomic spending reservations, needed for total limits
+  ledger,                       // atomic spending reservations, needed for totals and limits per period
   expected: { action: 'travel.book', counterparty: 'www.rail.example', amount: { value: 8900, currency: 'EUR' } },
 });
 // On ALLOW, commit decision.reservation after acting, or release it if you do not act.

@@ -7,6 +7,7 @@
 import { calculateJwkThumbprint } from 'jose';
 import { canonicalize, mandateHash, sha256 } from './encoding.js';
 import type { SpendingLedger } from './registry.js';
+import { PERIOD_LIMITS, periodLedgerKey } from './scope.js';
 import { principalIdentity, type PrincipalIdentity } from './principal.js';
 import type { Decision, Mandate } from './types.js';
 
@@ -18,7 +19,10 @@ export const DEFAULT_POLICY_PRINCIPAL_CLAIMS = ['given_name', 'family_name'];
 export interface PolicyExportOptions {
   /** When given, each mandate's total limit comes with what has been spent and what is left. */
   ledger?: SpendingLedger;
-  /** Evaluation time in seconds; defaults to now. */
+  /**
+   * Evaluation time in seconds; defaults to now. It also picks the period of `period_residual`: pass the time
+   * given to the verifier, when there is one, so both look at the same day, week or month.
+   */
   now?: number;
   /** IANA time zone for `local_hour` and `weekday`, e.g. `Europe/Rome`. Default `UTC`. */
   timeZone?: string;
@@ -42,6 +46,12 @@ export interface MandateLimitsView {
   spent?: number;
   /** total - spent. */
   residual?: number;
+  /** Limits per calendar day, week and month, in UTC. */
+  per_day?: number;
+  per_week?: number;
+  per_month?: number;
+  /** The least that is left in the current day, week and month, after this operation's reservation. */
+  period_residual?: number;
 }
 
 /** The OPA input document. Send it as `{"input": <this>}` to OPA's Data API. */
@@ -87,7 +97,7 @@ function localTime(epoch: number, timeZone: string): { hour: number; weekday: nu
   return { hour, weekday };
 }
 
-async function limitsView(mandates: Mandate[], currency: string | undefined, ledger: SpendingLedger | undefined): Promise<MandateLimitsView[]> {
+async function limitsView(mandates: Mandate[], currency: string | undefined, ledger: SpendingLedger | undefined, now: number): Promise<MandateLimitsView[]> {
   const out: MandateLimitsView[] = [];
   for (let i = 0; i < mandates.length; i++) {
     const m = mandates[i];
@@ -100,6 +110,15 @@ async function limitsView(mandates: Mandate[], currency: string | undefined, led
         const spent = await ledger.spent(mandateHash(m), currency ?? m.limits.currency);
         v.spent = spent;
         v.residual = m.limits.total - spent;
+      }
+    }
+    for (const k of PERIOD_LIMITS) {
+      const cap = m.limits[k];
+      if (cap === undefined) continue;
+      v[k] = cap;
+      if (ledger) {
+        const left = cap - (await ledger.spent(periodLedgerKey(m, k, now), currency ?? m.limits.currency));
+        v.period_residual = Math.min(v.period_residual ?? Infinity, left);
       }
     }
     out.push(v);
@@ -129,7 +148,7 @@ export async function toOpaInput(decision: AllowDecision, opts: PolicyExportOpti
     action: inv.action,
     counterparty: inv.counterparty ?? null,
     amount: inv.amount ? { value: inv.amount.value, currency: inv.amount.currency } : null,
-    limits: await limitsView(mandates, inv.amount?.currency, opts.ledger),
+    limits: await limitsView(mandates, inv.amount?.currency, opts.ledger, now),
     invocation: { aud: inv.aud, iat: inv.iat, nonce: inv.nonce, args_hash: inv.args_hash ?? null },
     time: { epoch: now, iso: new Date(now * 1000).toISOString(), time_zone: timeZone, local_hour: hour, weekday },
     request: opts.request ? { method: opts.request.method, path: opts.request.path } : null,
@@ -221,7 +240,7 @@ export async function toCedarRequest(decision: AllowDecision, opts: PolicyExport
     if (m.accounts) attrs.accounts = m.accounts.map((a) => a.iban);
     if (l) {
       attrs.currency = l.currency;
-      for (const k of ['per_operation', 'total', 'spent', 'residual'] as const) if (l[k] !== undefined) attrs[k] = l[k];
+      for (const k of ['per_operation', 'total', 'spent', 'residual', ...PERIOD_LIMITS, 'period_residual'] as const) if (l[k] !== undefined) attrs[k] = l[k];
     }
     entities.push({ uid: { type: T.mandate, id: m.id }, attrs, parents: i === 0 ? [principalUid] : [{ type: T.mandate, id: mandates[i - 1].id }] });
   }

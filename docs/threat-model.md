@@ -1,6 +1,6 @@
 # Threat model: the payment moment
 
-Status: December 2026, library 0.11.0, with the payment safeguards of #83 and the profile 0.3 draft members `accounts`, `limits.max_operations` and `limits.confirm_above`. This document lists what can go
+Status: December 2026, library 0.11.0, with the payment safeguards of #83 and the profile 0.3 draft members `accounts`, `limits.max_operations`, `limits.confirm_above` and the limits per period. This document lists what can go
 wrong when an agent pays under a Plenipo mandate, what stops it, and what is left to the relying party. The
 verification rules are in [spec.md](spec.md), their reasons in [design.md](design.md).
 
@@ -24,7 +24,7 @@ verification rules are in [spec.md](spec.md), their reasons in [design.md](desig
 | T4 | Replay of a captured invocation | single-use nonce, 120 s freshness, `aud`, `chain_hash` | verifier, nonce store | refused under `strict` unless the service declares a single process |
 | T5 | Retry after a timeout pays twice | `idem` keys, `IDEMPOTENCY_UNRESOLVED` until reconciled, `ALREADY_EXECUTED` | verifier, idempotency store | agent without `idem`: `requireIdempotency` |
 | T6 | The same bill paid twice as a new intention (agent error, lost state, injected instruction) | duplicate records by root mandate, payee, amount and arguments: `DUPLICATE_SUSPECTED` | verifier, duplicate store | two payments that differ only in arguments the service does not bind; payments outside the window |
-| T7 | A burst of small payments under the per-operation limit | `limits.total`; `limits.max_operations` counts payments | verifier, ledger | a count over the mandate's life, not per day: short mandates for recurring payments |
+| T7 | A burst of small payments under the per-operation limit | `limits.total`; `limits.max_operations` counts payments; `limits.per_day`, `per_week` and `per_month` cap the sum in a calendar period (`LIMIT_PERIOD`) | verifier, ledger | around a period boundary two caps can be spent close together: add `total` or a shorter period. The count is over the mandate's life, not per period |
 | T8 | A mandate too broad for payments (no payee list, no total, wildcard payees) | `strict`: `MANDATE_TOO_BROAD` | verifier | services without `strict` |
 | T9 | A payee name that reads as another (punycode homograph) | `strict` refuses `xn--` payees; wallets should show the Unicode form with a warning | verifier, wallet | services without `strict` |
 | T10 | A payee host that is not the account the money reaches (a changed register, a fraudulent account) | `accounts` in the mandate: the account the service credits must be one the person approved; `payee_account` for Verification of Payee | verifier, relying party | mandates without `accounts`, where the service's own register decides |
@@ -54,5 +54,5 @@ safeguards stopping the ones that pass; [`test/payment-confirmation.test.ts`](..
 ## Not yet covered
 
 - Verification of Payee itself stays with the relying party's PSP: the library hands it the approved holder name.
-- Limits per period (`limits.window`), beyond the count over the mandate's life.
+- A count of payments per period: `limits.max_operations` counts over the mandate's life, the limits per period cap amounts.
 - An audit by an external security firm.

@@ -35,4 +35,5 @@ another language through a child process or HTTP; the runner only compares outco
 }
 ```
 
-`--vectors <file>` runs another vector file of the same format.
+`--vectors <file>` runs another vector file of the same format. `../test-vectors/plenipo-0.3.json` holds the
+cases of the profile 0.3 draft (limits per day, week and month); releases up to 0.14.1 refuse those mandates.

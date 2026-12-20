@@ -73,7 +73,9 @@ jobs:
         working-directory: conformance
       - run: npm ci && npm run build
       - name: Vectors against this commit
-        run: node run.mjs --impl implementations/plenipo-local.mjs --report report-local.json
+        run: |
+          node run.mjs --impl implementations/plenipo-local.mjs --report report-local.json
+          node run.mjs --impl implementations/plenipo-local.mjs --vectors ../test-vectors/plenipo-0.3.json --report report-local-0.3.json
         working-directory: conformance
       # The Python agent package (#40): the vectors, and the TypeScript library built above as the verifier.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0

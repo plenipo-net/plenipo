@@ -15,9 +15,11 @@ interface VectorFile {
   }[];
 }
 
-const file = JSON.parse(readFileSync(new URL('../test-vectors/plenipo-0.2.json', import.meta.url), 'utf8')) as VectorFile;
+const files = ['plenipo-0.2', 'plenipo-0.3'].map(
+  (name) => JSON.parse(readFileSync(new URL(`../test-vectors/${name}.json`, import.meta.url), 'utf8')) as VectorFile,
+);
 
-describe(`test vectors (${file.profile})`, () => {
+describe.each(files.map((file) => [file.profile, file] as const))('test vectors (%s)', (_profile, file) => {
   it('has vectors for both outcomes', () => {
     expect(file.vectors.some((v) => v.expect.decision === 'ALLOW')).toBe(true);
     expect(file.vectors.some((v) => v.expect.decision === 'DENY')).toBe(true);

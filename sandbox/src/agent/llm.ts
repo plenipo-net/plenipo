@@ -5,7 +5,8 @@
  * whatever it decides, the bank enforces the mandate.
  */
 import type Anthropic from '@anthropic-ai/sdk';
-import { formatEuro, scopeLine } from '../catalog.js';
+import type { Limits } from 'plenipo';
+import { formatEuro, periodLimits, scopeLine } from '../catalog.js';
 import type { CallOutcome, SandboxAgentClient } from './client.js';
 
 /** Default model; override with PLENIPO_AGENT_MODEL. */
@@ -29,11 +30,11 @@ export interface LlmAgentResult {
   turns: number;
 }
 
-function systemPrompt(principal: string, scope: string, purpose: string | undefined, exp: number, limits?: { per_operation?: number; total?: number }): string {
+function systemPrompt(principal: string, scope: string, purpose: string | undefined, exp: number, limits?: Limits): string {
   return [
     `You are a payments assistant acting for ${principal}. You operate the bank account of ${principal} through the bank's tools.`,
     `${principal} gave you a mandate from their EU Digital Identity Wallet. Its purpose: "${purpose ?? 'not stated'}".`,
-    `Scope: ${scope}. ${limits?.per_operation !== undefined ? `At most ${formatEuro(limits.per_operation)} per payment. ` : ''}${limits?.total !== undefined ? `At most ${formatEuro(limits.total)} in total. ` : ''}It expires at ${new Date(exp * 1000).toISOString()}.`,
+    `Scope: ${scope}. ${limits?.per_operation !== undefined ? `At most ${formatEuro(limits.per_operation)} per payment. ` : ''}${limits?.total !== undefined ? `At most ${formatEuro(limits.total)} in total. ` : ''}${limits ? periodLimits(limits).map((p) => `At most ${formatEuro(p.amount)} per calendar ${p.unit}. `).join('') : ''}It expires at ${new Date(exp * 1000).toISOString()}.`,
     'Amounts are in euro cents in every tool. Pay only what the task asks for, using the payee ids returned by list_payees.',
     'Every call is checked by the bank against the mandate. If a tool answers "plenipo: DENY", the bank refused it: do not try to get around the refusal (no splitting payments, no other payees, no retries). Report it.',
     'When you are done, reply with a short summary for the person: what you paid, to whom, how much, and anything you could not do and why.',

@@ -138,7 +138,7 @@ function deriveExpected<Args>(opts: Pick<GuardOptions<Args>, 'action' | 'counter
 /**
  * Wraps an MCP tool handler so that it runs only when the caller presents a valid mandate chain
  * and an invocation that matches this exact call: action, counterparty, amount and arguments.
- * Spending reserved against total limits is settled from the outcome the handler states in
+ * Spending reserved against totals and limits per period is settled from the outcome the handler states in
  * `_meta['plenipo/outcome']`: committed when `executed`, released when `not-executed`, left pending when
  * `unknown`. Without a stated outcome a success commits and an `isError` result stays pending, because an
  * error reported after the action ran must not give the amount back. A throw also leaves it pending.

@@ -45,7 +45,7 @@ export function productionConfigProblems(opts: Omit<VerifyOptions, 'expected'>, 
       add('nonces', 'an in-memory nonce store: another instance, or this one after a restart, accepts the same invocation again');
     }
     if (opts.ledger instanceof InMemorySpendingLedger) {
-      add('ledger', 'an in-memory ledger: each instance spends the whole total limit, and a restart forgets what was spent');
+      add('ledger', 'an in-memory ledger: each instance spends the whole total and the whole of each period, and a restart forgets what was spent');
     }
     if (opts.idempotency instanceof InMemoryIdempotencyStore) {
       add('idempotency', 'an in-memory idempotency store: a retry that reaches another instance runs again');
@@ -59,7 +59,7 @@ export function productionConfigProblems(opts: Omit<VerifyOptions, 'expected'>, 
   }
   if (money) {
     if (!opts.strict) add('strict', 'strict mode is off: payee, total and idempotency rules for payments are left to each call');
-    if (!opts.ledger) add('ledger', 'no ledger: chains with a total limit are refused, or totals are not enforced');
+    if (!opts.ledger) add('ledger', 'no ledger: chains with a total, a limit per period or a count of payments are refused');
     if (!opts.idempotency) add('idempotency', 'no idempotency store: an agent that retries after a timeout pays twice');
     if (!opts.duplicates) add('duplicates', 'no duplicate store: the same bill signed twice by an agent is paid twice');
   }

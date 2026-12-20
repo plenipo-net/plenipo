@@ -53,6 +53,8 @@ MANDATES = [
     {**GOOD, "accounts": [{"iban": "IT60X0542811101000000123456", "name": " x"}, {"iban": "IT60X0542811101000000123456", "name": "y"}]},
     {**GOOD, "accounts": []},
     {**GOOD, "limits": {"currency": "eur", "per_operation": -1, "max_operations": 0}},
+    {**GOOD, "limits": {"currency": "EUR", "per_day": 100, "per_week": 300, "per_month": 900}},
+    {**GOOD, "limits": {"currency": "EUR", "per_month": -1, "per_day": 1.5, "per_year": 5}},
     {**GOOD, "limits": {"currency": "EUR"}},
     {**GOOD, "limits": {"currency": "EUR", "total": 1.5}},
     {**GOOD, "exp": NOW},
@@ -69,6 +71,7 @@ MANDATES = [
     {**GOOD, "purpose": "Bollette di casa: luce, acqua e telefono, €"},
 ]
 PARENT = MANDATES[1]
+MONTHLY = {**GOOD, "limits": {"currency": "EUR", "per_month": 900}}
 PAIRS = [
     (PARENT, {**PARENT, "id": "c-0000001", "delegation": {"max_depth": 1}}),
     (PARENT, {**PARENT, "actions": ["payments.*"]}),
@@ -79,6 +82,9 @@ PAIRS = [
     (MANDATES[2], {**MANDATES[2], "accounts": [{"iban": "IT60X0542811101000000123456", "name": "Other"}]}),
     (MANDATES[2], {**MANDATES[2], "accounts": [{"iban": "DE89370400440532013000", "name": "x"}]}),
     (MANDATES[2], GOOD),
+    (MONTHLY, {**MONTHLY, "limits": {"currency": "EUR", "per_month": 900, "per_day": 10}}),
+    (MONTHLY, {**MONTHLY, "limits": {"currency": "EUR", "per_month": 901}}),
+    (MONTHLY, {**MONTHLY, "limits": {"currency": "EUR", "per_day": 1}}),
 ]
 
 ARGS = [None, {}, [], {"payee": "acquaviva.example", "amount_cents": 1234, "note": "€ \U0001f600 \n"},
@@ -94,7 +100,7 @@ def test_same_rules_and_hashes_as_typescript():
     assert [attenuation_violations(p, c) for p, c in PAIRS] == ts["attenuation"]
     assert [Chain.from_json(c).hash() for c in chains] == ts["chainHash"]
     assert [args_hash(a) for a in ARGS] == ts["argsHash"]
-    assert sum(1 for e in ts["validate"] if not e) == 4  # the corpus has good mandates as well as bad ones
+    assert sum(1 for e in ts["validate"] if not e) == 5  # the corpus has good mandates as well as bad ones
 
 
 def test_lone_surrogate_as_typescript():

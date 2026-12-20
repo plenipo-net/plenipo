@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 MANDATE_VERSION = "0.1"
 MAX_DEPTH = 5
 MAX_OPERATIONS = 1_000_000
+PERIOD_LIMITS = ("per_day", "per_week", "per_month")
 MAX_PURPOSE_LENGTH = 500
 MAX_ACCOUNTS = 20
 MAX_ACCOUNT_NAME_LENGTH = 140
@@ -25,7 +26,7 @@ MANDATE_MEMBERS = {
     "mandate": ("v", "id", "agent", "actions", "counterparties", "accounts", "limits", "nbf", "exp", "delegation", "purpose", "status", "principal"),
     "account": ("iban", "name"),
     "agent": ("jwk",),
-    "limits": ("currency", "per_operation", "total", "max_operations", "confirm_above"),
+    "limits": ("currency", "per_operation", "total", *PERIOD_LIMITS, "max_operations", "confirm_above"),
     "delegation": ("max_depth",),
     "status": ("status_list",),
     "status_list": ("uri", "idx"),
@@ -85,7 +86,7 @@ def attenuation_violations(parent: dict, child: dict) -> list[str]:
         else:
             if cl.get("currency") != pl.get("currency"):
                 v.append(f"currency {cl.get('currency')} differs from parent {pl.get('currency')}")
-            for k in ("per_operation", "total", "max_operations", "confirm_above"):
+            for k in ("per_operation", "total", *PERIOD_LIMITS, "max_operations", "confirm_above"):
                 if k not in pl:
                     continue
                 if k not in cl:
@@ -185,13 +186,13 @@ def _validate_limits(lim: Any) -> list[str]:
     e: list[str] = []
     if not isinstance(lim.get("currency"), str) or not CURRENCY_RE.match(lim["currency"]):
         e.append("limits.currency must be an ISO 4217 code")
-    for k in ("per_operation", "total", "confirm_above"):
+    for k in ("per_operation", "total", *PERIOD_LIMITS, "confirm_above"):
         if k in lim and (not _is_safe_int(lim[k]) or lim[k] < 0):
             e.append(f"limits.{k} must be a non-negative integer in minor units")
     if "max_operations" in lim and (not _is_safe_int(lim["max_operations"]) or not 1 <= lim["max_operations"] <= MAX_OPERATIONS):
         e.append(f"limits.max_operations must be an integer from 1 to {MAX_OPERATIONS}")
-    if not any(k in lim for k in ("per_operation", "total", "max_operations", "confirm_above")):
-        e.append("limits needs per_operation, total, max_operations or confirm_above")
+    if not any(k in lim for k in ("per_operation", "total", *PERIOD_LIMITS, "max_operations", "confirm_above")):
+        e.append("limits needs per_operation, total, per_day, per_week, per_month, max_operations or confirm_above")
     return e
 
 

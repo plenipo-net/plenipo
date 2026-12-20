@@ -18,7 +18,7 @@ import {
   type Mandate,
 } from 'plenipo';
 import { createTestWallet, type TestWallet } from 'plenipo/testing';
-import { ACTION_LABELS, counterpartyLabel, formatEuro, formatTime, type Person } from '../catalog.js';
+import { ACTION_LABELS, counterpartyLabel, formatEuro, formatTime, periodLimits, type Person } from '../catalog.js';
 import { EventLog, eventsHandler } from '../events.js';
 import {
   boundedFetch,
@@ -412,6 +412,8 @@ export async function startWallet(opts: WalletOptions): Promise<WalletService> {
     const limits = m.limits
       ? `<li>${m.limits.per_operation !== undefined ? `At most <strong>${formatEuro(m.limits.per_operation)}</strong> per payment` : 'No per-payment limit'}</li>
 <li>${m.limits.total !== undefined ? `At most <strong>${formatEuro(m.limits.total)}</strong> in total` : 'No total limit'}</li>${
+          periodLimits(m.limits).map((p) => `\n<li>At most <strong>${formatEuro(p.amount)}</strong> per calendar ${p.unit} (UTC)</li>`).join('')
+        }${
           m.limits.max_operations !== undefined ? `\n<li>At most <strong>${m.limits.max_operations}</strong> ${m.limits.max_operations === 1 ? 'payment' : 'payments'}</li>` : ''
         }${m.limits.confirm_above !== undefined ? `\n<li>Payments above <strong>${formatEuro(m.limits.confirm_above)}</strong> confirmed by you, one by one</li>` : ''}`
       : '<li><strong>No spending limits</strong></li>';

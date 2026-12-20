@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+Upgrading: nothing changes for existing callers. A mandate with `limits.per_day`, `limits.per_week` or
+`limits.per_month` is refused by a verifier of 0.14.1 or earlier, so update relying parties, and wallets that
+check the mandate they show, before agent platforms issue them. `DenyCode` has a new member, `LIMIT_PERIOD`.
+
+- Limits per period (profile 0.3 draft): `limits.per_day`, `limits.per_week` and `limits.per_month` cap the sum
+  spent under a mandate, and everything delegated from it, in one calendar day, week from Monday or month, in UTC.
+  They are reserved together with the totals of the chain, under one reservation, so whoever settles
+  `reservation` today settles them too; no change to the stores' schema. Beyond a cap the call is refused with
+  `LIMIT_PERIOD` (403), or with `LIMIT_TOTAL` when the totals alone would refuse it. Delegations keep each
+  period or lower it. The TS12 description names them, the policy engine input carries them with what is left
+  (`period_residual`), and the Python package validates and attenuates them. Spec section 2.4; vectors in
+  `test-vectors/plenipo-0.3.json`.
+- `mandateToEmandate` no longer throws on a mandate with one payee and no limit on amounts (only
+  `max_operations` or `confirm_above`): the limits are shown in the purpose text.
+- A representation attestation whose `powers.limits` carries a member other than `currency`, `per_operation` and
+  `total` is refused (`ATTESTATION_INVALID`). It was ignored, so a role could be exceeded on a limit the register
+  had stated and the verifier did not compare.
+- Sandbox: the platform, the wallet and the bridge (`per_month_eur`) take and show limits per period; scenario
+  `monthly-limit`.
 - PKCS#11 signer (#39): the package `plenipo-pkcs11`, in `pkcs11/`, turns a P-256 key held in an HSM or token
   reached through PKCS#11 into an `ExternalSigner` (`pkcs11Signer({ module, token, pin, keyLabel, keyId })`).
   ES256 with `CKM_ECDSA` over the digest of the signing input; the public key is read from `CKA_EC_POINT` and

@@ -243,7 +243,7 @@ export {
   type PrincipalIdentityOptions,
 } from './principal.js';
 
-export { MAX_PURPOSE_LENGTH } from './scope.js';
+export { MAX_PURPOSE_LENGTH, PERIOD_LIMITS, periodLedgerKey, periodOf, type PeriodLimit } from './scope.js';
 
 // signer
 export {

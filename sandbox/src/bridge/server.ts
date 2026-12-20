@@ -21,6 +21,7 @@ const OWN_TOOLS = [
         payees: { type: 'array', items: { type: 'string' }, description: 'Payee ids (domains) the agent may pay' },
         per_payment_eur: { type: 'number', description: 'Maximum amount of one payment, in euro' },
         total_eur: { type: 'number', description: 'Maximum total of all payments, in euro' },
+        per_month_eur: { type: 'number', description: 'Optional: maximum total in one calendar month, in euro, for payments that come back every month' },
         max_payments: { type: 'number', description: 'Optional: maximum number of payments under the mandate, whatever their amounts' },
         confirm_above_eur: { type: 'number', description: 'Optional: payments above this amount in euro need the person to confirm each one in the wallet (see confirm_payment)' },
         payee_accounts: {

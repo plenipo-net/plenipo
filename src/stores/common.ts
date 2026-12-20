@@ -13,7 +13,7 @@ import { SCA_QUERY_ID } from '../root.js';
 import { validateMandate } from '../scope.js';
 import type { Amount, Mandate } from '../types.js';
 
-/** A chain is at most 6 mandates; anything far above that is a bug or an attack. */
+/** A chain is at most 6 mandates, each with a total and three periods; anything above that is a bug or an attack. */
 export const MAX_LEDGER_ENTRIES = 32;
 /** Mandate keys are base64url SHA-256 hashes (43 characters); this leaves room for other key schemes. */
 export const MAX_KEY_LENGTH = 256;
