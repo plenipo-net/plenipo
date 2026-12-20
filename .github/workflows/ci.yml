@@ -69,7 +69,9 @@ jobs:
       - run: npm ci
         working-directory: conformance
       - name: Vectors against plenipo from npm
-        run: npm test
+        run: |
+          npm test
+          node run.mjs --vectors ../test-vectors/plenipo-0.3.json --report report-0.3.json
         working-directory: conformance
       - run: npm ci && npm run build
       - name: Vectors against this commit
