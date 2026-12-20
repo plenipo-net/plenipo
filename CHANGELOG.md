@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## 0.15.0 (23 December 2026)
+## 0.15.0 (20 December 2026)
 
 Limits per calendar day, week and month, and delegation links that follow the OAuth working group draft.
 
