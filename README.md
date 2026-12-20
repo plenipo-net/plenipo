@@ -185,7 +185,7 @@ const bookTrain = guardTool<{ route: string; price_cents: number }>(handler, {
 
 | Project | What it does | Difference |
 | --- | --- | --- |
-| IETF Delegate SD-JWT (Google draft) | delegation chains for SD-JWT | no attenuation, revocation or required expiry; Plenipo enforces all three |
+| IETF Delegate SD-JWT (OAuth working group draft) | delegation chains for SD-JWT | no attenuation, revocation or required expiry; Plenipo enforces all three |
 | Mastercard Verifiable Intent | layered SD-JWT mandates for commerce | anchored to card issuers; Plenipo is anchored to the EUDI Wallet PID |
 | KYA Brasil | agent mandates signed with ICP-Brasil certificates | same idea on Brazil's PKI; Plenipo targets eIDAS 2 |
 | Wallet4Agent (Talao) | identity and credential wallet for agents | gives agents a wallet; Plenipo gives people a way to authorise agents |
@@ -209,8 +209,8 @@ See [ROADMAP.md](ROADMAP.md). Changes by version are in [CHANGELOG.md](CHANGELOG
   European Business Wallet implementing acts.
 - Trusted lists: only the JSON (JAdES compact) binding of ETSI TS 119 602 is verified; XML lists
   (the EU LOTL and national TSLs) are refused.
-- Delegate SD-JWT follows individual draft -00, which expired on 23 October 2026 without a
-  successor; it is experimental and off by default.
+- Delegate SD-JWT follows `draft-ietf-oauth-delegate-sd-jwt-00`, the first OAuth working group version
+  (October 2026), which can still change; it is experimental and off by default.
 - Status lists are cached up to a bounded age, which is the revocation latency verifiers accept
   (60 s by default; calls that move money can require a fresher list with `maxStatusAgeSeconds`).
 - An idempotency key whose first attempt has an unknown outcome blocks retries until the service

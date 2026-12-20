@@ -1,6 +1,6 @@
 /**
  * Experimental formats. They work and are tested, but they follow drafts that are still moving:
- * - Delegate SD-JWT links (draft-gco-oauth-delegate-sd-jwt-00, an individual draft);
+ * - Delegate SD-JWT links (draft-ietf-oauth-delegate-sd-jwt-00, an OAuth working group draft);
  * - TS12 e-mandate roots (urn:eudi:sca:emandate:1, EUDI technical specification still in draft);
  * - mandates on behalf of a legal person (urn:plenipo:representation:1, a Plenipo-defined attestation
  *   pending a European representation attestation or the EUDI Business Wallet).

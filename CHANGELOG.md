@@ -21,6 +21,10 @@ check the mandate they show, before agent platforms issue them. `DenyCode` has a
   had stated and the verifier did not compare.
 - Sandbox: the platform, the wallet and the bridge (`per_month_eur`) take and show limits per period; scenario
   `monthly-limit`.
+- Delegate SD-JWT links follow `draft-ietf-oauth-delegate-sd-jwt-00`, which the OAuth working group adopted in
+  October 2026 from the individual draft. Links are now issued with `typ` `kb-sd-jwt+kb`; the earlier spelling,
+  `kb+sd-jwt+kb`, is still accepted, and verifiers since the format was introduced accept both. Still
+  experimental and off by default.
 - PKCS#11 signer (#39): the package `plenipo-pkcs11`, in `pkcs11/`, turns a P-256 key held in an HSM or token
   reached through PKCS#11 into an `ExternalSigner` (`pkcs11Signer({ module, token, pin, keyLabel, keyId })`).
   ES256 with `CKM_ECDSA` over the digest of the signing input; the public key is read from `CKA_EC_POINT` and

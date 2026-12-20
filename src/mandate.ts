@@ -139,7 +139,7 @@ export async function delegateMandate(params: {
 
 /**
  * Same as `delegateMandate`, with the same checks, but issues the delegation as a Delegate SD-JWT
- * (draft-gco-oauth-delegate-sd-jwt) in the Plenipo profile: a KB-SD-JWT+KB signed by the parent agent
+ * (draft-ietf-oauth-delegate-sd-jwt) in the Plenipo profile: a KB-SD-JWT+KB signed by the parent agent
  * whose Delegate Payload carries the child mandate as plainly visible claims and binds the child agent
  * key in `cnf`. See docs/delegation.md.
  */
