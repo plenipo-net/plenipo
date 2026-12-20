@@ -151,6 +151,14 @@ export function formatEuro(cents: number): string {
   return `€ ${(cents / 100).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+/** The limits per calendar period of a mandate, in the order a person reads them. */
+export function periodLimits(l: NonNullable<Mandate['limits']>): { unit: 'day' | 'week' | 'month'; amount: number }[] {
+  return (['day', 'week', 'month'] as const).flatMap((unit) => {
+    const amount = l[`per_${unit}`];
+    return amount === undefined ? [] : [{ unit, amount }];
+  });
+}
+
 export function formatTime(seconds: number): string {
   return new Date(seconds * 1000).toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
 }
@@ -163,6 +171,7 @@ export function scopeLine(m: Mandate): string {
     const l = m.limits;
     if (l.per_operation !== undefined) parts.push(`max ${formatEuro(l.per_operation)}/op`);
     if (l.total !== undefined) parts.push(`${formatEuro(l.total)} total`);
+    for (const p of periodLimits(l)) parts.push(`${formatEuro(p.amount)}/${p.unit}`);
     if (l.max_operations !== undefined) parts.push(`${l.max_operations} payments`);
   }
   return parts.join(' · ');

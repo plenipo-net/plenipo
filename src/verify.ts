@@ -18,7 +18,9 @@ import {
   validateInvocationPayload,
   validateMandate,
   normalizeIban,
+  periodLedgerKey,
   MAX_DEPTH,
+  PERIOD_LIMITS,
   type PolicyOptions,
 } from './scope.js';
 import {
@@ -133,7 +135,7 @@ export interface VerifyOptions {
   /** Clock skew tolerated on `nbf` and invocation `iat`, in seconds. Default 60. Never applied to `exp`. */
   skewSeconds?: number;
   revocation?: RevocationRegistry;
-  /** Required when any mandate in the chain has a total limit. */
+  /** Required when any mandate in the chain has a total, a limit per period or a count of payments. */
   ledger?: SpendingLedger;
   policy?: PolicyOptions;
   acceptedPidVcts?: string[];
@@ -383,6 +385,7 @@ async function verifyConfirmation(
     l.per_operation !== inv.amount.value ||
     l.total !== inv.amount.value ||
     l.max_operations !== 1 ||
+    PERIOD_LIMITS.some((k) => l[k] !== undefined) ||
     (m.delegation?.max_depth ?? 0) !== 0 ||
     m.principal !== undefined
   ) {
@@ -648,10 +651,10 @@ export async function verifyAuthorization(
         if (m.limits.per_operation !== undefined && inv.amount.value > m.limits.per_operation) {
           throw new Deny('LIMIT_PER_OPERATION', `amount ${inv.amount.value} exceeds ${m.limits.per_operation} on mandate ${i}`, i);
         }
-        if (m.limits.total !== undefined) needsLedger = true;
+        if (m.limits.total !== undefined || PERIOD_LIMITS.some((k) => m.limits![k] !== undefined)) needsLedger = true;
       }
     }
-    if (needsLedger && !opts.ledger) throw new Deny('CONFIGURATION', 'the chain has a total limit and no ledger is configured');
+    if (needsLedger && !opts.ledger) throw new Deny('CONFIGURATION', 'the chain has a total or a limit per period and no ledger is configured');
     // Payments counted by `limits.max_operations`: calls that move money, whatever their amount.
     const countsOperations = !noMoney && mandates.some((m) => m.limits?.max_operations !== undefined);
     if (countsOperations && !opts.ledger) throw new Deny('CONFIGURATION', 'the chain counts payments and no ledger is configured');
@@ -819,11 +822,27 @@ export async function verifyAuthorization(
         const fp = requestFingerprint(inv);
         dup = await claimDuplicate(opts.duplicates, duplicateScope(mandateHash(mandates[0]), fp), fp, opts.ledger, consumeNonce);
       }
-      // 8. Atomic reservation against every total limit in the chain.
+      // 8. Atomic reservation against every total and every limit per period in the chain: one reservation, so
+      //    the caller settles one id and a payment that did not run leaves its period too.
       if (needsLedger && inv.amount && opts.ledger) {
-        const entries = mandates.map((m) => ({ key: mandateHash(m), total: m.limits?.total }));
-        const r = await opts.ledger.reserve(entries, inv.amount);
-        if (r === null) throw new Deny('LIMIT_TOTAL', `amount ${inv.amount.value} would exceed a total limit in the chain`);
+        const totals = mandates.map((m) => ({ key: mandateHash(m), total: m.limits?.total }));
+        const periods = mandates.flatMap((m) =>
+          PERIOD_LIMITS.filter((k) => m.limits?.[k] !== undefined).map((k) => ({ key: periodLedgerKey(m, k, now), total: m.limits![k] })),
+        );
+        const r = await opts.ledger.reserve([...totals, ...periods], inv.amount);
+        if (r === null) {
+          // The ledger does not say which limit refused, so the totals are read again: a payment they refuse too
+          // has no later period to wait for. Read only: the answer is DENY either way, and only its code can
+          // be out of date when other payments settle in between.
+          if (periods.length) {
+            let overTotal = false;
+            for (const t of totals) {
+              if (t.total !== undefined && (await opts.ledger.spent(t.key, inv.amount.currency)) + inv.amount.value > t.total) overTotal = true;
+            }
+            if (!overTotal) throw new Deny('LIMIT_PERIOD', `amount ${inv.amount.value} would exceed a limit per day, week or month in the chain`);
+          }
+          throw new Deny('LIMIT_TOTAL', `amount ${inv.amount.value} would exceed a total limit in the chain`);
+        }
         reservation = r;
         if (idem) await opts.idempotency!.attach(idem.key, idem.attempt, r);
         if (dup) await opts.duplicates!.attach(dup.key, dup.attempt, r);

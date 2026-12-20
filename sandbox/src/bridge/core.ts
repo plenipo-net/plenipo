@@ -156,6 +156,7 @@ export interface MandateRequestInput {
   payees: string[];
   per_payment_eur: number;
   total_eur: number;
+  per_month_eur?: number;
   max_payments?: number;
   confirm_above_eur?: number;
   payee_accounts?: boolean;
@@ -174,6 +175,7 @@ export const DENY_EXPLANATIONS: Record<string, string> = {
   LIMIT_OPERATIONS: 'the payment would exceed the number of payments the mandate allows',
   CONFIRMATION_REQUIRED: 'the person wants to confirm payments above this amount one by one: call confirm_payment with the same payee and amount, have the person approve it in the wallet, then call transfer again',
   CONFIRMATION_INVALID: 'the confirmation does not match this payment or was already used: ask for a new one with confirm_payment',
+  LIMIT_PERIOD: 'this payment would go above what the person allows in this day, week or month; mandate_status shows the limits. It may pass in the next period, unless the amount alone is above the limit',
   LIMIT_TOTAL: 'this payment would take the spending under the mandate above its approved total',
   COUNTERPARTY_NOT_PERMITTED: 'the payee is not one of the payees the person approved',
   ACTION_NOT_PERMITTED: 'the mandate does not allow this kind of operation',
@@ -335,6 +337,9 @@ export class BridgeCore {
     if (input.confirm_above_eur !== undefined && (typeof input.confirm_above_eur !== 'number' || !Number.isFinite(input.confirm_above_eur) || input.confirm_above_eur < 0)) {
       return { isError: true, text: 'confirm_above_eur must be a non-negative amount in euro' };
     }
+    if (input.per_month_eur !== undefined && (typeof input.per_month_eur !== 'number' || !Number.isFinite(input.per_month_eur) || input.per_month_eur <= 0)) {
+      return { isError: true, text: 'per_month_eur must be a positive amount in euro' };
+    }
     if (input.max_payments !== undefined && (!Number.isSafeInteger(input.max_payments) || input.max_payments < 1 || input.max_payments > 1000)) {
       return { isError: true, text: 'max_payments must be a whole number from 1 to 1000' };
     }
@@ -359,6 +364,7 @@ export class BridgeCore {
         currency: 'EUR',
         per_operation: euroToCents(input.per_payment_eur),
         total: euroToCents(input.total_eur),
+        ...(input.per_month_eur !== undefined ? { per_month: euroToCents(input.per_month_eur) } : {}),
         ...(input.max_payments !== undefined ? { max_operations: input.max_payments } : {}),
         ...(input.confirm_above_eur !== undefined ? { confirm_above: euroToCents(input.confirm_above_eur) } : {}),
       },
@@ -455,6 +461,7 @@ export class BridgeCore {
         `Purpose: ${m.purpose ?? '-'}\nActions: ${m.actions.join(', ')}\nPayees: ${(m.counterparties ?? ['any']).join(', ')}\n` +
         (lim
           ? `Limits: ${lim.per_operation !== undefined ? `${(lim.per_operation / 100).toFixed(2)} ${lim.currency} per payment` : 'no per-payment limit'}, ${lim.total !== undefined ? `${(lim.total / 100).toFixed(2)} ${lim.currency} in total` : 'no total'}` +
+            (['day', 'week', 'month'] as const).map((u) => (lim[`per_${u}`] !== undefined ? `, ${(lim[`per_${u}`]! / 100).toFixed(2)} ${lim.currency} per calendar ${u}` : '')).join('') +
             (lim.max_operations !== undefined ? `, at most ${lim.max_operations} ${lim.max_operations === 1 ? 'payment' : 'payments'}` : '') +
             '\n' +
             (lim.confirm_above !== undefined ? `Payments above ${(lim.confirm_above / 100).toFixed(2)} ${lim.currency} need the person's confirmation in the wallet, one by one (confirm_payment).\n` : '')

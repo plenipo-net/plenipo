@@ -30,7 +30,7 @@ A mandate is a JSON object. It carries no personal data of the person who grants
 | `actions` | yes | Non-empty array of action names (2.1). |
 | `counterparties` | no | Non-empty array of host patterns (2.2). Absent means any counterparty. |
 | `accounts` | no | Non-empty array of at most 20 payee accounts (2.3). Absent means any account. |
-| `limits` | no | `{ currency, per_operation?, total?, max_operations?, confirm_above? }`: an ISO 4217 code and at least one of the other four. `max_operations` is an integer from 1 to 1,000,000: the number of calls that move money allowed under this mandate and everything delegated from it. `confirm_above` is a non-negative integer in minor units: a payment above it needs the person's confirmation in the wallet (section 6.2). |
+| `limits` | no | `{ currency, per_operation?, total?, per_day?, per_week?, per_month?, max_operations?, confirm_above? }`: an ISO 4217 code and at least one of the others. `per_day`, `per_week` and `per_month` are non-negative integers in minor units: the most that can be spent in one calendar period (section 2.4). `max_operations` is an integer from 1 to 1,000,000: the number of calls that move money allowed under this mandate and everything delegated from it. `confirm_above` is a non-negative integer in minor units: a payment above it needs the person's confirmation in the wallet (section 6.2). |
 | `nbf`, `exp` | yes | Validity window, `nbf < exp`. |
 | `delegation.max_depth` | no | Integer from 0 to 5: further hops allowed below this mandate. Absent means 0. |
 | `purpose` | no | Human-readable text shown to the person, at most 500 characters. |
@@ -62,6 +62,21 @@ when a mandate of the chain lists accounts, the relying party states that accoun
 refuses the call (`COUNTERPARTY_NOT_PERMITTED`) unless it is listed on every mandate that lists accounts, or
 when the relying party states none. The holder name is what the person approved: a relying party checks it
 with Verification of Payee before it executes the payment.
+
+### 2.4 Limits per period
+
+`limits.per_day`, `limits.per_week` and `limits.per_month` cap the sum spent under the mandate, and everything
+delegated from it, in one calendar period. Periods are in UTC for every verifier: a day starts at 00:00, a week
+on Monday, a month on its first day. A mandate may carry any of the three, with or without `total`.
+
+A payment counts in the period that contains the verifier's clock when it authorises the payment, not the time
+the agent signed or the time the payment settles. For each mandate of the chain, a payment accepted before its
+`nbf` within the clock skew (section 6, step 4) counts in the period that contains `nbf`. A payment that certainly did not run leaves that period; one
+of unknown outcome stays in it. A cap holds inside each period and not across its boundary: with `per_month`
+alone, a payment on the last day of a month and one on the first day of the next may each reach the cap. `total`
+bounds the whole life of the mandate.
+
+A wallet shows these limits with their period, like the others.
 
 ## 3. Root authorisation
 
@@ -135,7 +150,7 @@ delegation the verifier MUST check the signature with the parent `agent.jwk`, `p
 | `actions` | every child action is covered by a parent action |
 | `counterparties` | if the parent restricts, the child restricts within it |
 | `accounts` | if the parent lists accounts, the child lists some of them, each with the same holder name |
-| `limits` | every parent limit (`per_operation`, `total`, `max_operations`, `confirm_above`) is present in the child, same currency, value not higher |
+| `limits` | every parent limit (`per_operation`, `total`, `per_day`, `per_week`, `per_month`, `max_operations`, `confirm_above`) is present in the child, same currency, value not higher; a period does not stand in for another |
 | `nbf`, `exp` | child window inside the parent window |
 | `delegation` | child `max_depth` at most parent `max_depth` minus 1 |
 
@@ -219,9 +234,11 @@ The verifier runs these checks in order and stops at the first failure:
    status list, and the status list of every mandate that has one.
 9. Idempotency (section 5.1), when the invocation carries `idem`. For every idempotency refusal the
    nonce is consumed first, so a copy of the retry cannot come back later and read the stored result.
-10. Spending: an atomic reservation against every total limit of the chain, and, when the call moves money and
-    a mandate of the chain has `max_operations`, an atomic reservation of one operation against every count
-    (`LIMIT_OPERATIONS`). Both are settled with the outcome of the call.
+10. Spending: one atomic reservation against every total limit and every limit per period (2.4) of the chain.
+    When it does not fit, the code is `LIMIT_TOTAL` if the totals alone would refuse the payment and
+    `LIMIT_PERIOD` otherwise. A later period may allow a payment refused with `LIMIT_PERIOD`, unless its amount
+    is above the cap itself. Then, when the call moves money and a mandate of the chain has `max_operations`, an atomic reservation of one
+    operation against every count (`LIMIT_OPERATIONS`). Both are settled with the outcome of the call.
 11. Replay: the nonce is consumed last, so a denied invocation does not use up its nonce; a wallet
     confirmation is spent right after it. A failure in steps 10 and 11 frees the idempotency key claimed in
     step 9.
@@ -259,7 +276,7 @@ that failed (0 for the root):
 `DELEGATION_PARENT_MISMATCH`, `DELEGATION_NOT_ALLOWED`, `ATTENUATION_VIOLATION`, `NOT_YET_VALID`,
 `EXPIRED`, `REVOKED`, `INVOCATION_SIGNATURE_INVALID`, `INVOCATION_MANDATE_MISMATCH`, `INVOCATION_STALE`,
 `AUDIENCE_MISMATCH`, `REPLAY`, `ACTION_NOT_PERMITTED`, `COUNTERPARTY_NOT_PERMITTED`, `CURRENCY_MISMATCH`,
-`LIMIT_PER_OPERATION`, `LIMIT_TOTAL`, `LIMIT_OPERATIONS`, `DISPLAY_MISMATCH`, `ROOT_POLICY`, `ATTESTATION_UNTRUSTED`,
+`LIMIT_PER_OPERATION`, `LIMIT_TOTAL`, `LIMIT_PERIOD`, `LIMIT_OPERATIONS`, `DISPLAY_MISMATCH`, `ROOT_POLICY`, `ATTESTATION_UNTRUSTED`,
 `ATTESTATION_INVALID`, `ATTESTATION_REVOKED`, `ROLE_EXCEEDED`, `STATUS_UNAVAILABLE`, `STATUS_UNTRUSTED`,
 `IDEMPOTENCY_CONFLICT`, `IDEMPOTENCY_IN_PROGRESS`, `IDEMPOTENCY_UNRESOLVED`, `ALREADY_EXECUTED`,
 `IDEMPOTENCY_REQUIRED`, `DUPLICATE_SUSPECTED`, `MANDATE_TOO_BROAD`, `CONFIRMATION_REQUIRED`,
@@ -307,7 +324,7 @@ one-time mandate that the agent's platform requests for exactly that payment:
 - `actions` and `counterparties` hold the action and the counterparty of the payment, one each;
 - `accounts`, when the chain lists payee accounts, holds the one account the relying party pays;
 - `limits` is `{ currency, per_operation: value, total: value, max_operations: 1 }` for the amount of the
-  payment;
+  payment, with no limit per period;
 - `agent` is the key of the agent that signs the invocation (the leaf of the chain);
 - no `delegation`, no `principal`, and `exp - nbf` at most 600 seconds.
 
@@ -388,7 +405,8 @@ accepts them only when configured to, and their formats may change in a minor re
 decisions a conforming verifier reaches, with the trusted PID provider key and the verifier clock for
 each. `npm run vectors` regenerates them; the committed file is the reference. The runner in
 [`conformance/`](../conformance/README.md) checks an implementation against them, by default the package
-as published on npm.
+as published on npm. [`test-vectors/plenipo-0.3.json`](../test-vectors/plenipo-0.3.json) holds the cases of the
+profile 0.3 draft on limits per period; a verifier of profile 0.2 refuses those mandates.
 
 ## 11. Versioning
 
@@ -407,7 +425,9 @@ Draft of profile 0.3 (library 0.10.0): the mandate members `accounts` (section 2
 the wallet confirmation of section 6.2 with its header and `_meta` member, and the deny codes
 `CONFIRMATION_REQUIRED` and `CONFIRMATION_INVALID`; a verifier of 0.10 refuses a mandate with
 `confirm_above` as an unknown member, so a threshold the person set is never ignored. A verifier of profile 0.2 refuses a mandate that carries either member (section 2: unknown
-members are refused), so an account or a count the person approved is never ignored.
+members are refused), so an account or a count the person approved is never ignored. The release after
+0.14.1 adds `limits.per_day`, `limits.per_week` and `limits.per_month` (section 2.4) and the deny code
+`LIMIT_PERIOD`; a verifier of 0.14.1 or earlier refuses a mandate that carries one, as an unknown member.
 
 Later additions within profile 0.2 (library 0.9.0): the payment safeguards of section 6.1 and their deny codes
 `IDEMPOTENCY_REQUIRED`, `DUPLICATE_SUSPECTED` and `MANDATE_TOO_BROAD`. They are relying party policy: what

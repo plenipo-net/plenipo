@@ -39,7 +39,10 @@ configuration, health checks and metrics) and a conformance runner for the test 
 ## Later
 
 - A stable 1.0 API and profile, with a conformance suite that other implementations can run.
-- A verifier SDK for Java.
+- Verifiers in Java and in .NET, in that order, for services that cannot put Node in front of their API: the
+  checks of section 6 of the [spec](docs/spec.md), with storage interfaces like the TypeScript ones, each held to
+  the test vectors by the [conformance runner](conformance/README.md). The TypeScript library stays the
+  reference. Until then, [`server/`](server/README.md) puts the verifier in front of an API in any language.
 - Following TS12 and a European representation attestation as they settle, and moving those
   extensions out of `plenipo/experimental` when they do.
 - Zero-knowledge predicates on the PID.

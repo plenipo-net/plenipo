@@ -58,6 +58,7 @@ transaction data: it is kept in the request session and returned in `RootAuthori
 | `nbf`, `exp` | `start_date`, `end_date`, and `recurrence.start_date`, `recurrence.end_date` | yes |
 | `limits.per_operation` | `payment_payload.amount` and `mit_options.max_amount` (major units) | yes |
 | `limits.total` | `mit_options.total_amount` | yes |
+| `limits.per_day`, `limits.per_week`, `limits.per_month` | none: TS12 has no amount per period; they cap `payment_payload.amount` when `per_operation` and `total` are absent | in the `purpose` text |
 | `limits.currency` | `payment_payload.currency` | yes |
 | single `counterparties` entry | `payment_payload.payee` (`id` = host pattern, `name` = the same host, `website` = `https://<host>`) | yes |
 | `actions`, `counterparties`, `limits`, validity, `delegation.max_depth`, `purpose`, legal `principal` | `purpose` text (`describeMandate`) | yes, in words |
@@ -275,7 +276,7 @@ SD-JWT VC, signed by a business register or by the legal person's own Business W
 | `powers` | object, **plain text** | see below; the whole object must be signed in clear |
 | `powers.actions` | string[] | Plenipo action patterns the role may grant |
 | `powers.counterparties` | string[], optional | host patterns |
-| `powers.limits` | `{ currency, per_operation?, total? }`, optional | ISO 4217 minor units |
+| `powers.limits` | `{ currency, per_operation?, total? }`, optional | ISO 4217 minor units; any other member makes the attestation invalid, since it could be a restriction the verifier would not apply |
 | `powers.max_delegation_depth` | integer, optional | maximum `delegation.max_depth` of a mandate given in this role |
 
 **`role` and `powers` must not be selectively disclosable, at any depth.** Their optional members are

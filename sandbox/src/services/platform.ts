@@ -59,7 +59,7 @@ type ItProfile = 'it-wallet-1' | 'it-wallet-2';
 const CONFIRMATION_REQUEST_SECONDS = 300;
 const SANDBOX_TRUSTED_LIST = 'https://trusted-list.sandbox.plenipo.net/pid-providers';
 import type { ClaimDisclosure } from 'plenipo';
-import { counterpartyLabel, formatEuro, formatTime, payeeAccounts, PRESETS, scopeLine, type MandateSpec } from '../catalog.js';
+import { counterpartyLabel, formatEuro, formatTime, payeeAccounts, periodLimits, PRESETS, scopeLine, type MandateSpec } from '../catalog.js';
 import { EventLog, eventsHandler } from '../events.js';
 import { escapeHtml, HttpError, listen, readFields, redirect, Router, scriptString, sendHtml, sendJson, sendText, type Request, type RunningServer } from '../http.js';
 import { autoRefresh, page } from '../ui/layout.js';
@@ -252,11 +252,15 @@ export function parseSpec(body: Record<string, unknown>): MandateSpec {
       currency: l.currency,
       per_operation: int(l.per_operation, 'per_operation'),
       total: int(l.total, 'total'),
+      per_day: int(l.per_day, 'per_day'),
+      per_week: int(l.per_week, 'per_week'),
+      per_month: int(l.per_month, 'per_month'),
       max_operations: int(l.max_operations, 'max_operations'),
       confirm_above: int(l.confirm_above, 'confirm_above'),
     };
     if (limits.per_operation === undefined) delete limits.per_operation;
     if (limits.total === undefined) delete limits.total;
+    for (const k of ['per_day', 'per_week', 'per_month'] as const) if (limits[k] === undefined) delete limits[k];
     if (limits.max_operations === undefined) delete limits.max_operations;
     if (limits.confirm_above === undefined) delete limits.confirm_above;
   }
@@ -1056,7 +1060,7 @@ ${rpAnchorPem ? `<p class="muted" style="font-size:13px">A Plenipo build of the 
     return `<dl class="kv"><dt>Purpose</dt><dd>${escapeHtml(m.purpose ?? '')}</dd>
 <dt>Actions</dt><dd>${m.actions.map((a) => `<code>${escapeHtml(a)}</code>`).join(' ')}</dd>
 <dt>Counterparties</dt><dd>${(m.counterparties ?? ['any']).map((c) => `${escapeHtml(counterpartyLabel(c, bankHost))} <span class="muted mono">${escapeHtml(c)}</span>`).join('<br>')}</dd>
-<dt>Limits</dt><dd>${m.limits ? `${m.limits.per_operation !== undefined ? formatEuro(m.limits.per_operation) + ' per payment' : ''}${m.limits.total !== undefined ? ', ' + formatEuro(m.limits.total) + ' in total' : ''}${m.limits.max_operations !== undefined ? ', at most ' + m.limits.max_operations + ' payments' : ''}${m.limits.confirm_above !== undefined ? ', payments above ' + formatEuro(m.limits.confirm_above) + ' confirmed in the wallet' : ''}` : 'none'}</dd>
+<dt>Limits</dt><dd>${m.limits ? `${m.limits.per_operation !== undefined ? formatEuro(m.limits.per_operation) + ' per payment' : ''}${m.limits.total !== undefined ? ', ' + formatEuro(m.limits.total) + ' in total' : ''}${periodLimits(m.limits).map((p) => `, ${formatEuro(p.amount)} per ${p.unit}`).join('')}${m.limits.max_operations !== undefined ? ', at most ' + m.limits.max_operations + ' payments' : ''}${m.limits.confirm_above !== undefined ? ', payments above ' + formatEuro(m.limits.confirm_above) + ' confirmed in the wallet' : ''}` : 'none'}</dd>
 <dt>Valid</dt><dd>${formatTime(m.nbf)} → ${formatTime(m.exp)}</dd>
 <dt>Sub-delegation</dt><dd>${m.delegation?.max_depth ? `up to ${m.delegation.max_depth} level(s)` : 'not allowed'}</dd></dl>`;
   }

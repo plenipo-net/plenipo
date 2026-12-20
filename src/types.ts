@@ -22,6 +22,15 @@ export interface Limits {
   /** Maximum sum under this mandate and everything delegated from it, in ISO 4217 minor units. */
   total?: number;
   /**
+   * Maximum sum in one calendar day, week (from Monday) or month, in UTC, under this mandate and everything
+   * delegated from it, in ISO 4217 minor units. A mandate may carry any of the three, next to `total` or
+   * without it. A payment counts in the period in which the verifier authorises it. Added in profile 0.3: a
+   * verifier of profile 0.2 refuses a mandate that carries one.
+   */
+  per_day?: number;
+  per_week?: number;
+  per_month?: number;
+  /**
    * Maximum number of calls that move money under this mandate and everything delegated from it, whatever
    * their amounts. Added in profile 0.3: a verifier of profile 0.2 refuses a mandate that carries it.
    */
@@ -172,6 +181,11 @@ export type DenyCode =
   | 'CURRENCY_MISMATCH'
   | 'LIMIT_PER_OPERATION'
   | 'LIMIT_TOTAL'
+  /**
+   * The amount would exceed what a mandate in the chain allows in this day, week or month (`limits.per_day`,
+   * `per_week`, `per_month`). The same payment may pass in the next period.
+   */
+  | 'LIMIT_PERIOD'
   /** The call would exceed the number of payments a mandate in the chain allows (`limits.max_operations`). */
   | 'LIMIT_OPERATIONS'
   /** The amount is above `limits.confirm_above` and no confirmation from the wallet came with the call. */
@@ -235,7 +249,7 @@ export type Decision =
       /** Present when the root is a TS12 e-mandate: which credential the wallet bound it to. */
       root_binding?: RootBinding;
       /**
-       * Present when the amount was reserved against a total limit. The caller must commit it
+       * Present when the amount was reserved against a total or a limit per period. The caller must commit it
        * after performing the action, or release it if the action does not happen.
        */
       reservation?: string;

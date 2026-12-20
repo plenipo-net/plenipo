@@ -9,7 +9,7 @@
  * text, which the verifier recomputes and compares exactly.
  */
 import { base64url, canonicalize, fromBase64url, mandateHash } from './encoding.js';
-import { hostCovers } from './scope.js';
+import { hostCovers, largestPayment } from './scope.js';
 import { EMANDATE_TX_DATA_TYPE, type Mandate } from './types.js';
 
 /**
@@ -197,6 +197,9 @@ export function describeMandate(m: Mandate): string {
     const l: string[] = [];
     if (m.limits.per_operation !== undefined) l.push(`${money(m.limits.per_operation, m.limits.currency)} per operation`);
     if (m.limits.total !== undefined) l.push(`${money(m.limits.total, m.limits.currency)} in total`);
+    for (const [k, unit] of [['per_day', 'day'], ['per_week', 'week'], ['per_month', 'month']] as const) {
+      if (m.limits[k] !== undefined) l.push(`${money(m.limits[k], m.limits.currency)} per calendar ${unit} (UTC)`);
+    }
     if (m.limits.max_operations !== undefined) l.push(`at most ${m.limits.max_operations} payment${m.limits.max_operations === 1 ? '' : 's'}`);
     if (m.limits.confirm_above !== undefined) l.push(`payments above ${money(m.limits.confirm_above, m.limits.currency)} confirmed in the wallet`);
     parts.push(`Limits: ${l.join(', ')}.`);
@@ -228,9 +231,11 @@ export function mandateToEmandate(mandate: Mandate, opts: EmandateMappingOptions
   };
 
   const payee = opts.payee ?? defaultPayee(mandate);
-  if (mandate.limits && payee) {
+  const perOp = mandate.limits ? (mandate.limits.per_operation ?? largestPayment(mandate.limits)) : Infinity;
+  // Without any limit on amounts (only a count of payments, or a confirmation threshold) there is no amount to
+  // show as a field: the purpose says it in words.
+  if (mandate.limits && payee && perOp !== Infinity) {
     const l = mandate.limits;
-    const perOp = l.per_operation ?? l.total!;
     payload.payment_payload = {
       transaction_id: mandate.id,
       payee,
@@ -469,8 +474,7 @@ function checkPayment(p: unknown, mandate: Mandate, out: EmandateViolation[], al
     }
   }
   if (!limits) return;
-  // The total also caps every single operation.
-  const perOp = Math.min(limits.per_operation ?? Infinity, limits.total ?? Infinity);
+  const perOp = largestPayment(limits);
   const total = limits.total ?? Infinity;
   if (perOp > shownPerOp) display('amount', `the mandate allows ${perOp === Infinity ? 'unlimited amounts' : money(perOp, currency)} per operation, the person saw ${money(shownPerOp, currency)}`);
   if (total > shownTotal) display('total', `the mandate allows ${total === Infinity ? 'an unlimited total' : money(total, currency)}, the person saw a total of ${money(shownTotal, currency)}`);

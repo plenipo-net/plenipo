@@ -6,8 +6,8 @@ import pytest
 
 from plenipo import Chain, canonicalize, decode_jwt, mandate_hash
 
-VECTORS_FILE = Path(__file__).resolve().parents[2] / "test-vectors" / "plenipo-0.2.json"
-VECTORS = json.loads(VECTORS_FILE.read_text())["vectors"]
+VECTORS_DIR = Path(__file__).resolve().parents[2] / "test-vectors"
+VECTORS = [v for name in ("plenipo-0.2.json", "plenipo-0.3.json") for v in json.loads((VECTORS_DIR / name).read_text())["vectors"]]
 WITH_DELEGATIONS = [v for v in VECTORS if v["chain"]["delegations"]]
 
 

@@ -6,16 +6,19 @@ export interface RevocationRegistry {
   isRevoked(mandateId: string): boolean | Promise<boolean>;
 }
 
-/** One mandate of the chain, as seen by the ledger. */
+/** One limit of one mandate in the chain, as seen by the ledger. */
 export interface LedgerEntry {
-  /** Stable key of the mandate: its hash, so ids chosen by delegators cannot collide. */
+  /**
+   * Stable key: the mandate hash, so ids chosen by delegators cannot collide, alone for the total, or followed by
+   * `#` and a calendar period (`#month:2026-12`) or `#operations`. A ledger treats it as opaque.
+   */
   key: string;
-  /** The mandate's total limit in minor units, when it has one. */
+  /** The most that may be spent under this key, in minor units, when the mandate sets it. */
   total?: number;
 }
 
 /**
- * Tracks spending under each mandate, for `limits.total`.
+ * Tracks spending under each mandate, for `limits.total`, the limits per period and `limits.max_operations`.
  * `reserve` must be atomic: it checks every total in the chain and, only if all fit,
  * adds the amount to every entry as pending. Concurrent invocations then cannot overspend.
  */

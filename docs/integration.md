@@ -497,6 +497,30 @@ A payment to an account outside the mandate is refused with `COUNTERPARTY_NOT_PE
 register was changed. On ALLOW, `decision.payee_account` is the entry the person approved: pass its `name`
 to the Verification of Payee of your PSP before the transfer leaves.
 
+### Limits per day, week and month
+
+A mandate can cap what the agent spends in a calendar period (`limits.per_day`, `limits.per_week`,
+`limits.per_month`, section 2.4 of the spec), for bills that come back:
+
+```ts
+const meals = createMandate({
+  agentJwk,
+  actions: ['payments.transfer'],
+  counterparties: ['comune.example'],
+  limits: { currency: 'EUR', per_month: 9000, total: 27000 }, // 90 euro a month, 270 in all
+  ttlSeconds: 90 * 86400,
+});
+```
+
+Nothing changes for the service: the period is part of the same reservation as the total, so `commit` and
+`release` on `decision.reservation` settle it, and the MCP guard and the gateway already do. It needs the
+`ledger`; the Postgres and Redis ledgers keep one more row or field per mandate and period, with no change of
+schema. A refused payment gets `LIMIT_PERIOD` (403), or `LIMIT_TOTAL` when the total would refuse it too. Periods
+are in UTC, so a payment at 00:30 on 1 November in Rome counts in October.
+
+`strict` still asks for a `total` in the chain. The default policy refuses mandates longer than 90 days
+(`policy.maxLifetimeSeconds`): for a mandate over a school year, raise it on the platform and on the service.
+
 ### Wallet confirmation above a threshold
 
 A mandate can ask for the person's confirmation of each payment above an amount (`limits.confirm_above`,
@@ -610,7 +634,7 @@ The tables are exported (`DENY_PROBLEMS`, `GATEWAY_PROBLEMS`,
 | `REPLAY` | 409 | conflict |
 | `LIFETIME_POLICY`, `DELEGATION_NOT_ALLOWED`, `ATTENUATION_VIOLATION` | 403 | authorization |
 | `ACTION_NOT_PERMITTED`, `COUNTERPARTY_NOT_PERMITTED`, `CURRENCY_MISMATCH` | 403 | authorization |
-| `LIMIT_PER_OPERATION`, `LIMIT_TOTAL`, `LIMIT_OPERATIONS` | 403 | authorization |
+| `LIMIT_PER_OPERATION`, `LIMIT_TOTAL`, `LIMIT_PERIOD`, `LIMIT_OPERATIONS` | 403 | authorization |
 | `ROOT_POLICY`, `ROLE_EXCEEDED`, `MANDATE_TOO_BROAD` | 403 | authorization |
 | `CONFIRMATION_REQUIRED` | 403 | authorization |
 | `CONFIRMATION_INVALID` | 401 | authentication |
@@ -877,7 +901,7 @@ pseudonymous personal data under GDPR.
 | `chain.mandate_ids`, `chain.exp` | array, number | ids root first; earliest expiry |
 | `agent.jkt`, `agent.root_jkt` | string | RFC 7638 SHA-256 thumbprints of the leaf and root agent keys |
 | `action`, `counterparty`, `amount` | string, string/null, object/null | from the verified invocation |
-| `limits[]` | array | per mandate with limits: `depth`, `mandate_id`, `currency`, `per_operation`, `total`, and with `ledger`: `spent`, `residual` (after this operation's reservation) |
+| `limits[]` | array | per mandate with limits: `depth`, `mandate_id`, `currency`, `per_operation`, `total`, and with `ledger`: `spent`, `residual` (after this operation's reservation); with limits per period: `per_day`, `per_week`, `per_month`, and with `ledger` `period_residual`, the least left in the current ones |
 | `invocation` | object | `aud`, `iat`, `nonce`, `args_hash` |
 | `time` | object | `epoch`, `iso`, `time_zone`, `local_hour` (0–23), `weekday` (1 = Monday) in `timeZone` (default UTC) |
 | `request` | object/null | `method`, `path` when given |

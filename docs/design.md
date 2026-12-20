@@ -63,7 +63,9 @@ comes from the PID presentation that authorises the root.
 - `limits` are integers in the ISO 4217 minor unit of their currency (cents
   for EUR, whole yen for JPY, thousandths for KWD; see `currencyMinorDigits`).
   `per_operation` caps a single invocation, `total` caps the sum spent under this mandate and everything
-  delegated from it.
+  delegated from it. `per_day`, `per_week` and `per_month` cap that sum in one calendar period. Periods are
+  calendar periods in UTC, so every verifier, in any language, computes the same one from its clock alone, and
+  each is a ledger key of its own (`<mandate hash>#month:2026-12`), reserved together with the total.
 - `nbf` and `exp` are mandatory. The default policy rejects a lifetime above
   90 days.
 - `delegation.max_depth` is how many further hops are allowed below this
@@ -174,7 +176,7 @@ The checks run in this order and stop at the first failure (the normative list i
 6b. Network checks, only now that the caller is authenticated: PID provider
    certificate revocation when configured, the PID status list, and the status
    list of every mandate that carries `status`.
-7. Spending: an atomic reservation against every total limit in the chain.
+7. Spending: an atomic reservation against every total and every limit per period in the chain.
 8. Replay: the nonce is consumed last, so a denied invocation keeps its nonce.
 
 `principal` contains only the PID claims the wallet disclosed for the root.
@@ -255,7 +257,7 @@ fetched over https only, without redirects, within 5 seconds and up to 1 MB.
   inflates to megabytes is refused instead of blocking the event loop.
 - Mandates are closed objects: for version 0.1, members other than `v`, `id`,
   `agent` (`jwk` only), `actions`, `counterparties`, `limits` (`currency`,
-  `per_operation`, `total`), `nbf`, `exp`, `delegation` (`max_depth`),
+  `per_operation`, `total`, and the members profile 0.3 adds), `nbf`, `exp`, `delegation` (`max_depth`),
   `purpose`, `status` (`status_list` with `uri` and `idx`) and `principal` are
   refused (`MALFORMED`) rather than ignored, because an unknown member may be a
   constraint someone meant to apply.

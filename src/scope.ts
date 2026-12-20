@@ -1,5 +1,6 @@
 import type { Limits, Mandate } from './types.js';
 import { MANDATE_VERSION } from './types.js';
+import { mandateHash } from './encoding.js';
 import { isStatusReference } from './status.js';
 import { IDEMPOTENCY_KEY_RE } from './idempotency.js';
 
@@ -35,6 +36,35 @@ export function normalizeIban(value: unknown): string | undefined {
 export const MAX_DEPTH = 5;
 /** Largest `limits.max_operations` accepted. */
 export const MAX_OPERATIONS = 1_000_000;
+/** The members of `limits` that cap spending in a calendar period, in UTC. */
+export const PERIOD_LIMITS = ['per_day', 'per_week', 'per_month'] as const;
+export type PeriodLimit = (typeof PERIOD_LIMITS)[number];
+
+/**
+ * The calendar period that contains `now` (seconds since the epoch), named by its first day in UTC:
+ * `day:2026-12-20`, `week:2026-12-14` (weeks start on Monday), `month:2026-12`.
+ */
+export function periodOf(limit: PeriodLimit, now: number): string {
+  const d = new Date(now * 1000);
+  if (limit === 'per_month') return `month:${d.toISOString().slice(0, 7)}`;
+  if (limit === 'per_week') d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return `${limit === 'per_week' ? 'week' : 'day'}:${d.toISOString().slice(0, 10)}`;
+}
+
+/**
+ * The ledger key under which spending of one mandate in one calendar period is kept. A payment accepted just
+ * before `nbf`, within the clock skew, counts in the period in which the mandate starts: otherwise a mandate
+ * for one day would open the day before as well.
+ */
+export function periodLedgerKey(m: Mandate, limit: PeriodLimit, now: number): string {
+  return `${mandateHash(m)}#${periodOf(limit, Math.max(now, m.nbf))}`;
+}
+
+/** The largest single payment the amounts of `l` allow, Infinity when none caps it: a total or a limit per period caps each payment too. */
+export function largestPayment(l: Limits): number {
+  return Math.min(l.per_operation ?? Infinity, l.total ?? Infinity, ...PERIOD_LIMITS.map((k) => l[k] ?? Infinity));
+}
+
 /** Maximum length of a mandate purpose, in UTF-16 code units. */
 export const MAX_PURPOSE_LENGTH = 500;
 
@@ -200,7 +230,7 @@ function validateLimits(l: Limits): string[] {
   const e: string[] = [];
   if (typeof l !== 'object' || l === null) return ['limits is not an object'];
   if (typeof l.currency !== 'string' || !CURRENCY_RE.test(l.currency)) e.push('limits.currency must be an ISO 4217 code');
-  for (const k of ['per_operation', 'total', 'confirm_above'] as const) {
+  for (const k of ['per_operation', 'total', ...PERIOD_LIMITS, 'confirm_above'] as const) {
     const v = l[k];
     if (v !== undefined && (!Number.isSafeInteger(v) || v < 0)) e.push(`limits.${k} must be a non-negative integer in minor units`);
   }
@@ -208,8 +238,8 @@ function validateLimits(l: Limits): string[] {
   if (ops !== undefined && (!Number.isSafeInteger(ops) || ops < 1 || ops > MAX_OPERATIONS)) {
     e.push(`limits.max_operations must be an integer from 1 to ${MAX_OPERATIONS}`);
   }
-  if (l.per_operation === undefined && l.total === undefined && ops === undefined && l.confirm_above === undefined) {
-    e.push('limits needs per_operation, total, max_operations or confirm_above');
+  if (l.per_operation === undefined && l.total === undefined && PERIOD_LIMITS.every((k) => l[k] === undefined) && ops === undefined && l.confirm_above === undefined) {
+    e.push('limits needs per_operation, total, per_day, per_week, per_month, max_operations or confirm_above');
   }
   return e;
 }
@@ -247,7 +277,7 @@ export function attenuationViolations(parent: Mandate, child: Mandate): string[]
     if (!cl) v.push('parent has limits but child does not');
     else {
       if (cl.currency !== pl.currency) v.push(`currency ${cl.currency} differs from parent ${pl.currency}`);
-      for (const k of ['per_operation', 'total', 'max_operations', 'confirm_above'] as const) {
+      for (const k of ['per_operation', 'total', ...PERIOD_LIMITS, 'max_operations', 'confirm_above'] as const) {
         const pv = pl[k];
         if (pv === undefined) continue;
         const cv = cl[k];
@@ -278,7 +308,7 @@ const MANDATE_MEMBERS: Record<string, readonly string[]> = {
   mandate: ['v', 'id', 'agent', 'actions', 'counterparties', 'accounts', 'limits', 'nbf', 'exp', 'delegation', 'purpose', 'status', 'principal'],
   account: ['iban', 'name'],
   agent: ['jwk'],
-  limits: ['currency', 'per_operation', 'total', 'max_operations', 'confirm_above'],
+  limits: ['currency', 'per_operation', 'total', ...PERIOD_LIMITS, 'max_operations', 'confirm_above'],
   delegation: ['max_depth'],
   status: ['status_list'],
   status_list: ['uri', 'idx'],

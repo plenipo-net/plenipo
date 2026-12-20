@@ -375,6 +375,27 @@ export const SCENARIOS: Scenario[] = [
     },
   },
   {
+    id: 'monthly-limit',
+    title: 'Up to 90 euro a month',
+    expected: 'The person approves bills up to 90 euro a month, 300 in total. The 84.30 bill is paid; 41.20 in the same month is denied with LIMIT_PERIOD, although the total has room for it. The denial takes nothing: 5.70, what is left of the month, still passes.',
+    async run(c) {
+      const m = await c.client.obtainMandate({
+        agentName: 'Bill assistant',
+        person: 'maria',
+        spec: {
+          actions: ['payments.transfer'],
+          counterparties: ['lumen-energia.example', 'acquaviva.example'],
+          limits: { currency: 'EUR', per_operation: 15000, total: 30000, per_month: 9000 },
+          ttlSeconds: 60 * 24 * 3600,
+          purpose: 'Pay the electricity and water bills, up to 90 euro a month',
+        },
+      });
+      c.expect('pay Lumen 84.30', await c.client.callTool(m, 'transfer', { payee: 'lumen-energia.example', amount_cents: 8430, reference: 'Lumen 2026-09' }), 'ALLOW');
+      c.expect('pay AcquaViva 41.20 in the same month', await c.client.callTool(m, 'transfer', { payee: 'acquaviva.example', amount_cents: 4120, reference: 'AcquaViva Q3 2026' }), 'LIMIT_PERIOD');
+      c.expect('pay AcquaViva 5.70, what is left of the month', await c.client.callTool(m, 'transfer', { payee: 'acquaviva.example', amount_cents: 570, reference: 'AcquaViva deposit' }), 'ALLOW');
+    },
+  },
+  {
     id: 'payment-confirmation',
     title: 'Payments above 50 euro are confirmed one by one',
     expected: 'The person approves bills up to 150 euro but wants to confirm in the wallet any payment above 50. A 41.20 bill goes through; the 84.30 bill is denied with CONFIRMATION_REQUIRED; the person confirms that one payment in the wallet and it goes through; the confirmation cannot be used again (CONFIRMATION_INVALID), nor for another amount.',

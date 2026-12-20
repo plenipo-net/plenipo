@@ -15,7 +15,7 @@ import { calculateJwkThumbprint, type JWK } from 'jose';
 import { canonicalize } from './encoding.js';
 import { createMandate, type MandateInput } from './mandate.js';
 import { hasDigests, type VerifiedPresentation } from './presentation.js';
-import { anyActionCovers, hostCovers, MAX_DEPTH, type PolicyOptions } from './scope.js';
+import { anyActionCovers, hostCovers, largestPayment, MAX_DEPTH, type PolicyOptions } from './scope.js';
 import type { StatusReference } from './status.js';
 import type { TrustConfig } from './trust.js';
 import {
@@ -58,7 +58,8 @@ export interface RepresentationClaims {
   powers: {
     actions: string[];
     counterparties?: string[];
-    limits?: Limits;
+    /** Only these members: a limit the verifier does not compare with the mandate makes the attestation invalid. */
+    limits?: Pick<Limits, 'currency' | 'per_operation' | 'total'>;
     /** Maximum sub-delegation depth a mandate given in this role may allow. Absent means no limit beyond Plenipo's. */
     max_delegation_depth?: number;
   };
@@ -136,8 +137,10 @@ export function createLegalMandate(input: MandateInput & { principal: LegalPrinc
   return { ...createMandate(rest, policy), principal: { ...principal } };
 }
 
-function isLimits(x: unknown): x is Limits {
+/** Limits of a role. Any other member is refused, not ignored: it may be a restriction the register meant. */
+function isLimits(x: unknown): x is NonNullable<RepresentationClaims['powers']['limits']> {
   if (!isObject(x)) return false;
+  if (Object.keys(x).some((k) => !['currency', 'per_operation', 'total'].includes(k))) return false;
   if (typeof x.currency !== 'string' || !CURRENCY_RE.test(x.currency)) return false;
   for (const k of ['per_operation', 'total']) {
     const v = x[k];
@@ -199,7 +202,7 @@ export function rolePowerViolations(claims: RepresentationClaims, mandate: Manda
     else if (ml.currency !== p.limits.currency) v.push(`the mandate is in ${ml.currency}, the role's limits are in ${p.limits.currency}`);
     else {
       if (p.limits.per_operation !== undefined) {
-        const perOp = Math.min(ml.per_operation ?? Infinity, ml.total ?? Infinity);
+        const perOp = largestPayment(ml);
         if (perOp > p.limits.per_operation) v.push(`per-operation limit ${perOp} exceeds the role's ${p.limits.per_operation}`);
       }
       if (p.limits.total !== undefined && (ml.total === undefined || ml.total > p.limits.total)) {

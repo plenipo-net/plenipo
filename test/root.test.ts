@@ -33,6 +33,7 @@ import {
   encodeEmandateTransactionData,
   mandateToEmandate,
   parseDateTime,
+  representationClaimsProblems,
   rolePowerViolations,
   toMajorUnits,
   toMinorUnits,
@@ -883,6 +884,18 @@ describe('legal persons and role mandates', () => {
     const open = legalMandate();
     delete open.counterparties;
     expect(rolePowerViolations(claims, open).join()).toMatch(/restricted/);
+  });
+
+  it('refuses a role limit the verifier does not compare, and reads a period as a cap on each payment', () => {
+    const limits = { currency: 'EUR', per_operation: 15000 };
+    const claims = representationClaims({ powers: { actions: ['payments.*'], limits } });
+    expect(representationClaimsProblems(claims as never)).toEqual([]);
+    for (const extra of [{ per_month: 9000 }, { max_operations: 2 }, { confirm_above: 100 }]) {
+      const odd = { ...claims, powers: { ...claims.powers, limits: { ...limits, ...extra } } };
+      expect(representationClaimsProblems(odd as never), JSON.stringify(extra)).toEqual(['powers.limits is invalid']);
+    }
+    expect(rolePowerViolations(claims, legalMandate({ limits: { currency: 'EUR', per_month: 9000 } }))).toEqual([]);
+    expect(rolePowerViolations(claims, legalMandate({ limits: { currency: 'EUR', per_month: 15001 } })).join()).toMatch(/per-operation/);
   });
 
   it('rejects an attestation bound to another holder key unless identity claims are configured and match', async () => {
