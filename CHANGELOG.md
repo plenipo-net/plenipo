@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `validateMandate` returns an error for a version, action or counterparty that is an object whose `toString` is
+  not a function, such as `{"v": {"toString": 0}}`, instead of throwing. Verification already refused these
+  mandates, with `INTERNAL` (500) instead of `MALFORMED` (400). Found by the property tests in CI.
+
 ## 0.15.0 (20 December 2026)
 
 Limits per calendar day, week and month, and delegation links that follow the OAuth working group draft.

@@ -109,12 +109,17 @@ export interface PolicyOptions {
 
 export const DEFAULT_MAX_LIFETIME = 90 * 24 * 3600;
 
+/** An untrusted value for an error message. `String` throws on an object whose `toString` is not a function. */
+function shown(v: unknown): string {
+  return typeof v === 'object' && v !== null ? (Array.isArray(v) ? 'an array' : 'an object') : String(v);
+}
+
 /** Returns a list of problems; empty means the mandate is well formed and within policy. */
 export function validateMandate(m: unknown, policy: PolicyOptions = {}): string[] {
   const errors: string[] = [];
   if (typeof m !== 'object' || m === null) return ['mandate is not an object'];
   const x = m as Partial<Mandate> & Record<string, unknown>;
-  if (x.v !== MANDATE_VERSION) errors.push(`unsupported version ${String(x.v)}`);
+  if (x.v !== MANDATE_VERSION) errors.push(`unsupported version ${shown(x.v)}`);
   errors.push(...unknownMembers(x));
   if (typeof x.id !== 'string' || x.id.length < 8) errors.push('id missing or too short');
   if (!x.agent || typeof x.agent !== 'object' || typeof x.agent.jwk !== 'object' || x.agent.jwk === null) {
@@ -125,11 +130,11 @@ export function validateMandate(m: unknown, policy: PolicyOptions = {}): string[
   if (!Array.isArray(x.actions) || x.actions.length === 0) {
     errors.push('actions missing');
   } else {
-    for (const a of x.actions) if (typeof a !== 'string' || !ACTION_RE.test(a)) errors.push(`invalid action ${String(a)}`);
+    for (const a of x.actions) if (typeof a !== 'string' || !ACTION_RE.test(a)) errors.push(`invalid action ${shown(a)}`);
   }
   if (x.counterparties !== undefined) {
     if (!Array.isArray(x.counterparties) || x.counterparties.length === 0) errors.push('counterparties must be a non-empty array when present');
-    else for (const c of x.counterparties) if (typeof c !== 'string' || !HOST_RE.test(c.toLowerCase())) errors.push(`invalid counterparty ${String(c)}`);
+    else for (const c of x.counterparties) if (typeof c !== 'string' || !HOST_RE.test(c.toLowerCase())) errors.push(`invalid counterparty ${shown(c)}`);
   }
   if (x.accounts !== undefined) errors.push(...validateAccounts(x.accounts));
   if (x.limits !== undefined) errors.push(...validateLimits(x.limits));
