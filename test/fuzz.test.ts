@@ -136,6 +136,15 @@ describe('parsers of untrusted input', () => {
     );
   });
 
+  it('mandate validation names a value that cannot be turned into a string', () => {
+    // Found by the property above: `String` throws on `{ toString: 0 }`, which JSON can carry.
+    const odd = JSON.parse('{"toString":0}') as unknown;
+    expect(validateMandate({ v: odd })).toContain('unsupported version an object');
+    expect(validateMandate({ v: [odd] })).toContain('unsupported version an array');
+    expect(validateMandate({ actions: [odd] })).toContain('invalid action an object');
+    expect(validateMandate({ counterparties: [odd] })).toContain('invalid counterparty an object');
+  });
+
   it('duplicate key detection stops at the end of an unterminated string', () => {
     // Found by the property below: the scan used to loop forever on `"abc` or `{"a\\"`.
     expect(() => hasDuplicateJsonKeys('"abc')).toThrow(/unterminated/);
