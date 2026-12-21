@@ -4,7 +4,7 @@
  * The properties: parsers either return a value or throw an Error (never crash otherwise, never hang),
  * and verification never returns ALLOW for input that was not produced by the signing functions.
  */
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it, beforeAll } from 'vitest';
 import {
   canonicalize,
