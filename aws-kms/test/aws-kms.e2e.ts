@@ -242,7 +242,7 @@ describe.skipIf(!endpoint)('awsKmsSigner against a KMS endpoint', () => {
     const sub = await generateAgentKey();
     const child = createMandate({
       agentJwk: sub.publicJwk, actions: ['payments.transfer'], counterparties: ['acquaviva.example'],
-      limits: { currency: 'EUR', per_operation: 1000 },
+      limits: { currency: 'EUR', per_operation: 1000 }, exp: parent.exp,
     });
     // The parent agent's key, in KMS, signs the narrower mandate for the sub-agent.
     const chain = { root: await wallet.approveMandate(parent), delegations: [await delegateMandate({ parent, parentAgentKey: signer, child })] };

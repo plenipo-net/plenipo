@@ -325,7 +325,7 @@ describe.skipIf(!MODULE)('pkcs11Signer against SoftHSM', () => {
     const sub = await generateAgentKey();
     const child = createMandate({
       agentJwk: sub.publicJwk, actions: ['payments.transfer'], counterparties: ['acquaviva.example'],
-      limits: { currency: 'EUR', per_operation: 1000 },
+      limits: { currency: 'EUR', per_operation: 1000 }, exp: parent.exp,
     });
     // The parent agent's key, on the token, signs the narrower mandate for the sub-agent.
     const chain = { root: await wallet.approveMandate(parent), delegations: [await delegateMandate({ parent, parentAgentKey: signer, child })] };
