@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.16.0 (21 December 2026)
+
+Python package 0.1.2: `validate_mandate` accepts the `catalog` member on a root mandate and checks its shape, and
+`delegate` refuses a child mandate that names a catalog.
 
 - Catalogs of delegable permissions and customer profiles (profile 0.3 draft, spec section 2.5). A relying party
   signs, as a versioned document, the operations an agent may receive and the caps of each customer profile
