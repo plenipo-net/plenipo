@@ -94,6 +94,38 @@ is the client identifier with its prefix. It does not yet say what a wallet does
 transaction data type it does not support, nor list the types a wallet supports with what it must show
 ([italia/eid-wallet-it-docs#1278](https://github.com/italia/eid-wallet-it-docs/issues/1278)).
 
+### Where #1278 stands (21 December 2026)
+
+The maintainers reviewed the proposal and split it. The protocol and consent part is in a pull request on
+the `eudiw` branch,
+[italia/eid-wallet-it-docs#1311](https://github.com/italia/eid-wallet-it-docs/pull/1311), under review:
+
+- for any Credential format, the Wallet Instance rejects a request with `transaction_data` it does not
+  support, and answers `invalid_transaction_data` for a type it does not recognise or an item that does not
+  conform to its type, as OpenID4VP 1.0 Section 5.1 already requires;
+- it displays each decoded `transaction_data` item before the User consents;
+- wallet tests WP_087a, WP_087b, WP_087c and WP_088a, relying party tests RPR-121 (hashes present and
+  computed over each exact string) and RPR-122 (an `invalid_transaction_data` error means the transaction is
+  not authorised).
+
+A catalogue of types, SCA Attestations and the TS12 types, the list of types a relying party may request
+in its registration certificate or Trust Mark, and a type for mandates to software agents are not before
+milestone 1.7.0, after the decision on adopting SCA Attestations.
+
+Two points from the review that change how this page should be read. The TS12 e-mandate binds to an SCA
+Attestation of an account or a card: that is Plenipo's default root (`emandate: { scaVcts }`), and binding
+it to the PID (`emandate: { credential: 'pid' }`) is outside TS12, kept only for configurable wallets and
+tests. A national type bound to the IT-Wallet ID would be a new object, an electronic attestation of
+attributes, not a profile of the PID. Representation of natural persons
+([#963](https://github.com/italia/eid-wallet-it-docs/issues/963),
+[#825](https://github.com/italia/eid-wallet-it-docs/issues/825)) is a separate case from a mandate to an
+agent.
+
+Plenipo already behaves as the two relying party tests describe: a response without
+`transaction_data_hashes`, or with a hash over anything but the exact string, is refused with
+`TX_DATA_MISMATCH`, and a wallet error is reported with the code the wallet sent, also when it is posted
+unencrypted to a `direct_post.jwt` request.
+
 Profile `it-wallet-2` follows the EUDIW path. What it adds to `it-wallet-1`:
 
 | Rule of 1.5.0 (remote flow, Request Object) | Test matrix | Plenipo |
@@ -109,6 +141,8 @@ Profile `it-wallet-2` follows the EUDIW path. What it adds to `it-wallet-1`:
 | Invocation with `eu-eaap://` when the wallet publishes no HTTPS authorization endpoint | | `IT_WALLET_EUDIW_SCHEME` |
 | Key binding: `aud` with the prefix, `nonce`, `transaction_data_hashes` over the string | RPR-101 to RPR-107 | as before |
 | Identity matching: `personal_administrative_number` or `tax_id_code` first, otherwise names, date and place of birth, normalised; never a subset | RPR-115, RPR-116 | `itWalletIdentityMatch(claims)`; `IT_WALLET_PRINCIPAL_ID_CLAIMS` for `principal_id` |
+| `transaction_data_hashes` present and over the exact string of each item (proposed in #1311) | RPR-121 | refused with `TX_DATA_MISMATCH` otherwise |
+| `invalid_transaction_data` from the wallet: the transaction is not authorised (proposed in #1311) | RPR-122 | `ROOT_INVALID`, "the wallet returned invalid_transaction_data"; the session stays usable |
 
 `test/it-wallet-1.5.test.ts` runs these cases, named after the Remote Credential Verifier Test Matrix
 entries they cover. The entries about QR codes, user sessions, redirects and the status endpoint belong to
@@ -275,6 +309,8 @@ depends on the obligation it is kept for, and that answer belongs to the bank.
   plans for remote presentation, identity matching, PID and IT-Wallet ID data models)
 - Proposal on transaction data types for mandates to software agents:
   [italia/eid-wallet-it-docs#1278](https://github.com/italia/eid-wallet-it-docs/issues/1278)
+- Pull request on transaction data rejection and display at consent, from the review of #1278:
+  [italia/eid-wallet-it-docs#1311](https://github.com/italia/eid-wallet-it-docs/pull/1311)
 - Log retention policies, specification 1.5.0, chapter 15:
   https://italia.github.io/eid-wallet-it-docs/releases/1.5.0/en/log-retention-policy.html
 - AgID, regulation for registration and experimentation (23 October 2026): https://www.agid.gov.it/en/node/467

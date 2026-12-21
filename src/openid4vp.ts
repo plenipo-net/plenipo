@@ -512,6 +512,9 @@ export async function handleMandateResponse(
   let payload: Record<string, unknown> = body;
   if (session.responseMode === 'direct_post.jwt') {
     if (typeof body.response !== 'string' || !session.decryptionKey) {
+      // A wallet may post its error unencrypted (the IO app does, for access_denied). Report the code it sent
+      // when the state is this request's; the session stays usable, as for any error response.
+      if (body.error !== undefined && body.state === session.state) throw walletError(body.error);
       throw new RootError('MALFORMED', 'an encrypted response was expected');
     }
     payload = await decryptResponse(body.response, session.decryptionKey);
