@@ -8,8 +8,13 @@
  * regenerating replaces every token, and the committed file is the reference.
  */
 import { writeFileSync, mkdirSync } from 'node:fs';
-import { decodeJwt, SignJWT } from 'jose';
+import { decodeJwt, exportJWK, generateKeyPair, SignJWT } from 'jose';
 import {
+  catalogReference,
+  loadCatalog,
+  signCatalog,
+  type CatalogIssuer,
+  type CatalogPayload,
   createInvocation,
   createMandate,
   delegateMandate,
@@ -29,7 +34,14 @@ interface Vector {
   description: string;
   chain: MandateChain;
   invocation: string;
-  verifier: { audience: string; now: number; expected?: { action?: string; counterparty?: string | null; amount?: Amount | null } };
+  verifier: {
+    audience: string;
+    now: number;
+    expected?: { action?: string; counterparty?: string | null; amount?: Amount | null };
+    /** Signed catalogs the verifier holds, each loaded against the file's catalogIssuers (spec section 2.5). */
+    catalogs?: string[];
+    requireCatalog?: boolean;
+  };
   expect: { decision: 'ALLOW' | 'DENY'; code?: string; at?: number };
 }
 
@@ -183,20 +195,93 @@ async function main() {
   const unknownChain: MandateChain = { root: await wallet.approveMandate(unknown), delegations: [] };
   await add('deny-unknown-period', 'A period the profile does not define is refused, not ignored.', unknownChain, agent.privateKey, unknown.id, pay('comune.example', 1000), { decision: 'DENY', code: 'MALFORMED', at: 0 });
 
+  // Profile 0.3 draft: catalogs of delegable permissions and customer profiles (spec section 2.5). The bank
+  // signs each catalog version; a root mandate names one version by hash and a profile in it.
+  const CAT = 'https://bank.example/catalog';
+  const bankKey = await generateKeyPair('ES256', { extractable: true });
+  const catalogIssuers: CatalogIssuer[] = [{ uri: CAT, iss: AUD, jwk: await exportJWK(bankKey.publicKey) }];
+  const catalogVersion = (version: number): CatalogPayload => ({
+    iss: AUD,
+    sub: CAT,
+    version,
+    iat: Math.floor(Date.now() / 1000) - 60,
+    entries: [
+      { id: 'sepa-transfer', action: 'payments.transfer', label: { it: 'Bonifico SEPA', en: 'SEPA credit transfer' }, moves_money: true, rar: { type: 'payment_initiation', actions: ['initiate'] } },
+      { id: 'balance', action: 'accounts.read', label: { it: 'Saldo e movimenti', en: 'Balance and transactions' }, moves_money: false, rar: { type: 'account_information' } },
+    ],
+    profiles: [
+      {
+        id: 'retail',
+        label: { it: 'Cliente privato', en: 'Retail customer' },
+        entries: ['sepa-transfer', 'balance'],
+        limits: { currency: 'EUR', per_operation: 15000, per_month: 30000 },
+        max_lifetime_seconds: 30 * 86400,
+        max_delegation_depth: 1,
+      },
+    ],
+  });
+  const v1Token = await signCatalog(catalogVersion(1), bankKey.privateKey);
+  const v2Token = await signCatalog(catalogVersion(2), bankKey.privateKey);
+  const v1 = await loadCatalog(v1Token, { issuers: catalogIssuers });
+  const v2 = await loadCatalog(v2Token, { issuers: catalogIssuers });
+  const holdsV1 = { catalogs: [v1Token] };
+  const underCatalog = (catalog: Mandate['catalog'], limits: Mandate['limits'] = { currency: 'EUR', per_operation: 10000, per_month: 20000 }) =>
+    createMandate({
+      agentJwk: agent.publicJwk,
+      actions: ['payments.transfer', 'accounts.read'],
+      counterparties: ['acquaviva.example'],
+      limits,
+      ttlSeconds: 7 * 86400,
+      maxDepth: 1,
+      catalog,
+    });
+  const approved = async (m: Mandate): Promise<MandateChain> => ({ root: await wallet.approveMandate(m), delegations: [] });
+  const retail = underCatalog(catalogReference(v1, 'retail'));
+  const retailChain = await approved(retail);
+  await add('allow-catalog-profile', 'A mandate within the profile of a catalog version the verifier holds.', retailChain, agent.privateKey, retail.id, pay('acquaviva.example', 8950), { decision: 'ALLOW' }, holdsV1);
+  await add('deny-catalog-not-held', 'A mandate naming a catalog version the verifier does not hold.', retailChain, agent.privateKey, retail.id, pay('acquaviva.example', 1000), { decision: 'DENY', code: 'CATALOG_UNKNOWN', at: 0 }, { catalogs: [v2Token] });
+  const newer = underCatalog(catalogReference(v2, 'retail'));
+  await add('deny-catalog-hash-mismatch', 'A mandate naming version 2 of the catalog, for a verifier that holds only version 1.', await approved(newer), agent.privateKey, newer.id, pay('acquaviva.example', 1000), { decision: 'DENY', code: 'CATALOG_UNKNOWN', at: 0 }, holdsV1);
+  const noProfile = underCatalog({ uri: CAT, hash: v1.hash, profile: 'gold' });
+  await add('deny-catalog-unknown-profile', 'A mandate naming a profile the catalog version does not define.', await approved(noProfile), agent.privateKey, noProfile.id, pay('acquaviva.example', 1000), { decision: 'DENY', code: 'CATALOG_UNKNOWN', at: 0 }, holdsV1);
+  const above = underCatalog(catalogReference(v1, 'retail'), { currency: 'EUR', per_operation: 20000, per_month: 20000 });
+  await add('deny-profile-exceeded', 'A mandate whose limit per operation is above the cap of its profile, for a payment within both.', await approved(above), agent.privateKey, above.id, pay('acquaviva.example', 1000), { decision: 'DENY', code: 'PROFILE_EXCEEDED', at: 0 }, holdsV1);
+  const loose = underCatalog(catalogReference(v1, 'retail'), { currency: 'EUR', per_operation: 10000 });
+  await add('deny-profile-missing-cap', 'A mandate that leaves out the limit per month its profile sets.', await approved(loose), agent.privateKey, loose.id, pay('acquaviva.example', 1000), { decision: 'DENY', code: 'PROFILE_EXCEEDED', at: 0 }, holdsV1);
+  await add('deny-catalog-required', 'A mandate without a catalog, for a verifier that accepts only mandates built under one.', mealsChain, agent.privateKey, meals.id, pay('comune.example', 1000), { decision: 'DENY', code: 'CATALOG_UNKNOWN', at: 0 }, { catalogs: [v1Token], requireCatalog: true });
+  // createMandate refuses a delegated mandate that carries a catalog: the vector signs it by hand.
+  const childWithCatalog = {
+    ...createMandate({ agentJwk: sub.publicJwk, actions: ['accounts.read'], counterparties: ['acquaviva.example'], limits: { currency: 'EUR', per_operation: 10000, per_month: 20000 }, nbf: retail.nbf, exp: retail.exp }),
+    catalog: retail.catalog,
+  } as Mandate;
+  const catalogDelegated: MandateChain = {
+    root: retailChain.root,
+    delegations: [
+      await new SignJWT({ mandate: childWithCatalog, parent_id: retail.id, parent_hash: mandateHash(retail), iat: Math.floor(Date.now() / 1000) })
+        .setProtectedHeader({ alg: 'ES256', typ: 'plenipo-delegation+jwt' })
+        .sign(agent.privateKey),
+    ],
+  };
+  await add('deny-catalog-in-delegation', 'A delegation that carries its own catalog member: only the root names a catalog.', catalogDelegated, sub.privateKey, childWithCatalog.id, { action: 'accounts.read', counterparty: 'acquaviva.example', amount: eur(0) }, { decision: 'DENY', code: 'ATTENUATION_VIOLATION', at: 1 }, holdsV1);
+
   const only = process.argv[2];
   if (only !== undefined && only !== '0.2' && only !== '0.3') throw new Error(`unknown profile ${only}: 0.2 or 0.3`);
   if (only !== '0.3') write('plenipo-0.2', reference, provider.trusted);
-  if (only !== '0.2') write('plenipo-0.3', vectors, provider.trusted);
+  if (only !== '0.2') write('plenipo-0.3', vectors, provider.trusted, catalogIssuers);
 }
 
-function write(profile: string, vectors: Vector[], trusted: TrustedIssuer): void {
+function write(profile: string, vectors: Vector[], trusted: TrustedIssuer, catalogIssuers?: CatalogIssuer[]): void {
   const out = {
     profile,
     generated: new Date().toISOString().slice(0, 10),
     notes:
       'Verify each vector with the trusted issuer below, a fresh nonce store, a fresh spending ledger, no idempotency store and no revocation, at verifier.now. ' +
-      'Each listed PID provider issues PIDs without a status list entry. Where expect.code is absent only the decision is normative.',
+      'Each listed PID provider issues PIDs without a status list entry. Where expect.code is absent only the decision is normative.' +
+      (catalogIssuers
+        ? ' Where verifier.catalogs is present, load each signed catalog against catalogIssuers at verifier.now and pass them, with verifier.requireCatalog, to the verifier.'
+        : ''),
     trustedIssuers: [trusted],
+    ...(catalogIssuers ? { catalogIssuers } : {}),
     vectors,
   };
   mkdirSync(new URL('../test-vectors/', import.meta.url), { recursive: true });

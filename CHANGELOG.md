@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Test vectors for catalogs and customer profiles in `test-vectors/plenipo-0.3.json`: a mandate within its profile,
+  a catalog version or profile the verifier does not hold (`CATALOG_UNKNOWN`), a mandate above or short of its
+  profile's caps (`PROFILE_EXCEEDED`), a verifier that requires a catalog, and a delegation that names one
+  (`ATTENUATION_VIOLATION`). The file lists `catalogIssuers`; the conformance adapters load `verifier.catalogs`.
+
 ## 0.16.0 (21 December 2026)
 
 Python package 0.1.2: `validate_mandate` accepts the `catalog` member on a root mandate and checks its shape, and
