@@ -8,6 +8,7 @@ import {
   DELEGATION_TYP,
   MANDATE_VERSION,
   TX_DATA_TYPE,
+  type CatalogReference,
   type DelegationPayload,
   type Limits,
   type PayeeAccount,
@@ -32,6 +33,8 @@ export interface MandateInput {
   id?: string;
   /** Status list entry, e.g. from `StatusListPublisher.allocate()`. */
   status?: { status_list: { uri: string; idx: number } };
+  /** The catalog version and customer profile the mandate is built under; see `catalogReference`. Root mandates only. */
+  catalog?: CatalogReference;
 }
 
 export function nowSeconds(): number {
@@ -97,6 +100,7 @@ export function createMandate(input: MandateInput, policy: PolicyOptions = {}): 
     ...(input.maxDepth !== undefined ? { delegation: { max_depth: input.maxDepth } } : {}),
     ...(input.purpose ? { purpose: input.purpose } : {}),
     ...(input.status ? { status: input.status } : {}),
+    ...(input.catalog ? { catalog: { uri: input.catalog.uri, hash: input.catalog.hash, profile: input.catalog.profile } } : {}),
   };
   const errors = validateMandate(mandate, policy);
   if (errors.length) throw new Error(`invalid mandate: ${errors.join('; ')}`);
@@ -125,6 +129,7 @@ export async function delegateMandate(params: {
   const { parent, parentAgentKey, child, policy } = params;
   const errors = validateMandate(child, policy);
   if (errors.length) throw new Error(`invalid child mandate: ${errors.join('; ')}`);
+  if ('catalog' in child) throw new Error('a delegated mandate may not name a catalog: the profile binds the root');
   if (!allowsDelegation(parent)) throw new Error('parent mandate does not allow sub-delegation');
   const violations = attenuationViolations(parent, child);
   if (violations.length) throw new Error(`child widens parent authority: ${violations.join('; ')}`);
@@ -152,6 +157,7 @@ export async function delegateMandateSdJwt(params: {
   const { parent, parentAgentKey, child, policy } = params;
   const errors = validateMandate(child, policy);
   if (errors.length) throw new Error(`invalid child mandate: ${errors.join('; ')}`);
+  if ('catalog' in child) throw new Error('a delegated mandate may not name a catalog: the profile binds the root');
   if (!allowsDelegation(parent)) throw new Error('parent mandate does not allow sub-delegation');
   const violations = attenuationViolations(parent, child);
   if (violations.length) throw new Error(`child widens parent authority: ${violations.join('; ')}`);

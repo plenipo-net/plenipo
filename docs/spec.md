@@ -35,6 +35,7 @@ A mandate is a JSON object. It carries no personal data of the person who grants
 | `delegation.max_depth` | no | Integer from 0 to 5: further hops allowed below this mandate. Absent means 0. |
 | `purpose` | no | Human-readable text shown to the person, at most 500 characters. |
 | `status` | no | `{ status_list: { uri, idx } }`, an IETF Token Status List entry. |
+| `catalog` | no | `{ uri, hash, profile }`: the catalog version and customer profile the mandate is built under (2.5). Root mandates only. |
 
 A verifier MUST reject a mandate with members it does not know, except those defined by an extension
 it implements (section 9).
@@ -77,6 +78,41 @@ alone, a payment on the last day of a month and one on the first day of the next
 bounds the whole life of the mandate.
 
 A wallet shows these limits with their period, like the others.
+
+### 2.5 Catalogs and customer profiles
+
+A relying party MAY publish a catalog: the operations an agent may receive from its customers and, for each
+customer profile, which of them and within which caps. A catalog is a compact JWS, ES256, `typ`
+`plenipo-catalog+jwt`, signed by a key the verifier trusts for the catalog URI, whose payload is
+`{ iss, sub, version, iat, exp?, entries, profiles }`:
+
+- `sub` is the catalog URI (https), the same for every version; `version` is a positive integer that grows with
+  every version; after `exp`, when present, the version is not accepted;
+- each entry is `{ id, action, label, moves_money, endpoints?, rar? }`: a stable id, the action it grants (a
+  pattern covers the actions below it), the words shown to people by language tag, whether it moves money, and
+  optionally the API endpoints and the RFC 9396 `authorization_details` object it corresponds to;
+- each profile is `{ id, label, entries, counterparties?, limits?, max_lifetime_seconds?, max_delegation_depth? }`.
+
+Every object is closed: a verifier MUST refuse a catalog with members it does not know. Labels follow the rules of
+`purpose`. Ids are 1 to 64 lowercase letters, digits, `_` and `-`, unique within their list, and a profile names
+only entries of the same catalog.
+
+A root mandate MAY name the catalog it is built under with `catalog: { uri, hash, profile }`, where `hash` is
+hash(signed catalog) of the version. A delegated mandate MUST NOT carry `catalog`: attenuation (section 4) keeps it
+inside the root. A verifier that receives a root naming a catalog MUST refuse it with `CATALOG_UNKNOWN` unless it
+holds a version with that URI and hash, still valid, that has the named profile; and with `PROFILE_EXCEEDED` unless
+the mandate is within the profile:
+
+- every action of the mandate is covered by the action of an entry the profile names;
+- when the profile lists `counterparties`, the mandate restricts counterparties to hosts those patterns cover;
+- when the profile has `limits`, the mandate has limits in the same currency; the largest single payment the
+  mandate allows is at most the profile's `per_operation`; and each other cap of the profile (`total`, `per_day`,
+  `per_week`, `per_month`, `max_operations`, `confirm_above`) is present in the mandate, at most as large;
+- `exp - nbf` is at most `max_lifetime_seconds`, and `delegation.max_depth` at most `max_delegation_depth`.
+
+A verifier MUST NOT fetch a catalog while it verifies a call: it holds the versions it accepts, verified ahead of
+time, and stops accepting a version by no longer holding it. A verifier MAY refuse, with `CATALOG_UNKNOWN`, a root
+that names no catalog. `CATALOG_UNKNOWN` and `PROFILE_EXCEEDED` are answered with 403.
 
 ## 3. Root authorisation
 
@@ -220,7 +256,8 @@ share a store.
 The verifier runs these checks in order and stops at the first failure:
 
 1. Shape: the chain has a root and at most 5 delegations, and the invocation is a string.
-2. Root (section 3), without network access: signatures, key binding, transaction data, policy.
+2. Root (section 3), without network access: signatures, key binding, transaction data, policy, and the catalog
+   profile it names (section 2.5).
 3. Each delegation (section 4).
 4. Time: every mandate is inside its window. Clock skew MAY be tolerated on `nbf` and `iat`, never on
    `exp`.
@@ -277,7 +314,7 @@ that failed (0 for the root):
 `EXPIRED`, `REVOKED`, `INVOCATION_SIGNATURE_INVALID`, `INVOCATION_MANDATE_MISMATCH`, `INVOCATION_STALE`,
 `AUDIENCE_MISMATCH`, `REPLAY`, `ACTION_NOT_PERMITTED`, `COUNTERPARTY_NOT_PERMITTED`, `CURRENCY_MISMATCH`,
 `LIMIT_PER_OPERATION`, `LIMIT_TOTAL`, `LIMIT_PERIOD`, `LIMIT_OPERATIONS`, `DISPLAY_MISMATCH`, `ROOT_POLICY`, `ATTESTATION_UNTRUSTED`,
-`ATTESTATION_INVALID`, `ATTESTATION_REVOKED`, `ROLE_EXCEEDED`, `STATUS_UNAVAILABLE`, `STATUS_UNTRUSTED`,
+`ATTESTATION_INVALID`, `ATTESTATION_REVOKED`, `ROLE_EXCEEDED`, `CATALOG_UNKNOWN`, `PROFILE_EXCEEDED`, `STATUS_UNAVAILABLE`, `STATUS_UNTRUSTED`,
 `IDEMPOTENCY_CONFLICT`, `IDEMPOTENCY_IN_PROGRESS`, `IDEMPOTENCY_UNRESOLVED`, `ALREADY_EXECUTED`,
 `IDEMPOTENCY_REQUIRED`, `DUPLICATE_SUSPECTED`, `MANDATE_TOO_BROAD`, `CONFIRMATION_REQUIRED`,
 `CONFIRMATION_INVALID`, `INTERNAL`.
@@ -427,7 +464,9 @@ the wallet confirmation of section 6.2 with its header and `_meta` member, and t
 `confirm_above` as an unknown member, so a threshold the person set is never ignored. A verifier of profile 0.2 refuses a mandate that carries either member (section 2: unknown
 members are refused), so an account or a count the person approved is never ignored. Library
 0.15.0 adds `limits.per_day`, `limits.per_week` and `limits.per_month` (section 2.4) and the deny code
-`LIMIT_PERIOD`; a verifier of 0.14.1 or earlier refuses a mandate that carries one, as an unknown member.
+`LIMIT_PERIOD`; a verifier of 0.14.1 or earlier refuses a mandate that carries one, as an unknown member. The next
+release adds the mandate member `catalog`, the catalogs of section 2.5 and the deny codes `CATALOG_UNKNOWN` and
+`PROFILE_EXCEEDED`; a verifier of 0.15 or earlier refuses a mandate that names a catalog, as an unknown member.
 
 Later additions within profile 0.2 (library 0.9.0): the payment safeguards of section 6.1 and their deny codes
 `IDEMPOTENCY_REQUIRED`, `DUPLICATE_SUSPECTED` and `MANDATE_TOO_BROAD`. They are relying party policy: what

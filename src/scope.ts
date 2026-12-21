@@ -165,7 +165,31 @@ export function validateMandate(m: unknown, policy: PolicyOptions = {}): string[
     else if (/^\s|\s$|\s\s/u.test(x.purpose)) errors.push('purpose must not start or end with spaces or contain consecutive spaces');
   }
   if (x.status !== undefined && !isStatusReference(x.status)) errors.push('status must be { status_list: { uri, idx } }');
+  if (x.catalog !== undefined) errors.push(...catalogReferenceProblems(x.catalog));
   return errors;
+}
+
+const CATALOG_HASH_RE = /^[A-Za-z0-9_-]{43}$/;
+const CATALOG_ID_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+
+/** Problems with the `catalog` member of a mandate (spec section 2.5); empty means it is well formed. */
+export function catalogReferenceProblems(r: unknown): string[] {
+  if (typeof r !== 'object' || r === null || Array.isArray(r)) return ['catalog must be { uri, hash, profile }'];
+  const x = r as Record<string, unknown>;
+  const e = Object.keys(x).filter((k) => !['uri', 'hash', 'profile'].includes(k)).map((k) => `unknown member catalog.${k}`);
+  let https = false;
+  if (typeof x.uri === 'string' && x.uri.length <= 2048) {
+    try {
+      const u = new URL(x.uri);
+      https = u.protocol === 'https:' && u.href === x.uri && !u.username && !u.password && !u.hash;
+    } catch {
+      https = false;
+    }
+  }
+  if (!https) e.push('catalog.uri must be an https URI without fragment or credentials');
+  if (typeof x.hash !== 'string' || !CATALOG_HASH_RE.test(x.hash)) e.push('catalog.hash must be the base64url SHA-256 of the signed catalog');
+  if (typeof x.profile !== 'string' || !CATALOG_ID_RE.test(x.profile)) e.push('catalog.profile must be a profile id');
+  return e;
 }
 
 /**
@@ -310,7 +334,7 @@ export function allowsDelegation(parent: Mandate): boolean {
  * `counterparty`), and a verifier that skipped it would enforce a wider mandate than the one approved.
  */
 const MANDATE_MEMBERS: Record<string, readonly string[]> = {
-  mandate: ['v', 'id', 'agent', 'actions', 'counterparties', 'accounts', 'limits', 'nbf', 'exp', 'delegation', 'purpose', 'status', 'principal'],
+  mandate: ['v', 'id', 'agent', 'actions', 'counterparties', 'accounts', 'limits', 'nbf', 'exp', 'delegation', 'purpose', 'status', 'principal', 'catalog'],
   account: ['iban', 'name'],
   agent: ['jwk'],
   limits: ['currency', 'per_operation', 'total', ...PERIOD_LIMITS, 'max_operations', 'confirm_above'],

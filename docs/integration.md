@@ -521,6 +521,53 @@ are in UTC, so a payment at 00:30 on 1 November in Rome counts in October.
 `strict` still asks for a `total` in the chain. The default policy refuses mandates longer than 90 days
 (`policy.maxLifetimeSeconds`): for a mandate over a school year, raise it on the platform and on the service.
 
+### Catalogs and customer profiles
+
+A bank can publish, as a signed and versioned document, the operations an agent may receive and the caps of each
+customer profile (section 2.5 of the spec). The platform builds the mandate under a profile, the person approves it
+as usual, and the bank's verifier refuses a root outside that profile even when the person approved it.
+
+```ts
+// The bank: sign each version, publish it at its URI, and load the versions it accepts.
+const token = await signCatalog(
+  {
+    iss: 'https://bank.example',
+    sub: 'https://bank.example/catalog',
+    version: 4,
+    iat: nowSeconds(),
+    entries: [
+      { id: 'sepa-transfer', action: 'payments.sepa', label: { it: 'Bonifico SEPA', en: 'SEPA credit transfer' },
+        moves_money: true, rar: { type: 'payment_initiation' } },
+      { id: 'balance', action: 'accounts.read', label: { it: 'Saldo e movimenti' }, moves_money: false },
+    ],
+    profiles: [
+      { id: 'retail', label: { it: 'Cliente privato' }, entries: ['sepa-transfer', 'balance'],
+        limits: { currency: 'EUR', per_operation: 15000, per_month: 30000, confirm_above: 5000 },
+        max_lifetime_seconds: 30 * 86400, max_delegation_depth: 1 },
+    ],
+  },
+  bankCatalogKey,
+);
+const catalog = await loadCatalog(token, { issuers: [{ uri: 'https://bank.example/catalog', iss: 'https://bank.example', jwk }] });
+
+// The platform: build the mandate under a profile and check it before asking the person.
+const mandate = createMandate({ agentJwk, actions: ['payments.sepa'], counterparties: ['lumen.example'],
+  limits: { currency: 'EUR', per_operation: 10000, per_month: 20000, confirm_above: 5000 },
+  catalog: catalogReference(catalog, 'retail') });
+profileViolations(mandate, catalog, 'retail'); // []
+
+// The bank's verifier.
+await verifyAuthorization(chain, invocation, { ...opts, catalogs: [catalog], requireCatalog: true });
+```
+
+The mandate names the exact version (`catalog.hash` is the hash of the signed catalog), so changing a profile
+never changes what a mandate already approved means. A version stops working when the service no longer lists it in
+`catalogs`: keep the versions still named by live mandates, and remove one to retire its mandates at once. Nothing is
+fetched while verifying. `CATALOG_UNKNOWN` (403) answers a version, a profile or, with `requireCatalog`, a missing
+catalog; `PROFILE_EXCEEDED` (403) a mandate outside its profile. Only the root names a catalog; delegations stay
+inside it through attenuation. `authorizationDetails(mandate, catalog)` gives the RAR objects (RFC 9396) of the
+profile entries the mandate covers, for a bridge to the bank's authorization server.
+
 ### Wallet confirmation above a threshold
 
 A mandate can ask for the person's confirmation of each payment above an amount (`limits.confirm_above`,
@@ -635,7 +682,7 @@ The tables are exported (`DENY_PROBLEMS`, `GATEWAY_PROBLEMS`,
 | `LIFETIME_POLICY`, `DELEGATION_NOT_ALLOWED`, `ATTENUATION_VIOLATION` | 403 | authorization |
 | `ACTION_NOT_PERMITTED`, `COUNTERPARTY_NOT_PERMITTED`, `CURRENCY_MISMATCH` | 403 | authorization |
 | `LIMIT_PER_OPERATION`, `LIMIT_TOTAL`, `LIMIT_PERIOD`, `LIMIT_OPERATIONS` | 403 | authorization |
-| `ROOT_POLICY`, `ROLE_EXCEEDED`, `MANDATE_TOO_BROAD` | 403 | authorization |
+| `ROOT_POLICY`, `ROLE_EXCEEDED`, `MANDATE_TOO_BROAD`, `CATALOG_UNKNOWN`, `PROFILE_EXCEEDED` | 403 | authorization |
 | `CONFIRMATION_REQUIRED` | 403 | authorization |
 | `CONFIRMATION_INVALID` | 401 | authentication |
 | `IDEMPOTENCY_REQUIRED` | 400 | request |

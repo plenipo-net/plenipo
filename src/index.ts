@@ -292,3 +292,23 @@ export {
 export { chainHash } from './invocation.js';
 export { decodeStatusList, readStatus, DEFAULT_MAX_STATUS_LIST_BYTES, type DecodedStatusList } from './status.js';
 export type { CachedStatusInfo } from './x509-revocation.js';
+export {
+  signCatalog,
+  loadCatalog,
+  catalogReference,
+  catalogProblems,
+  catalogReferenceProblems,
+  findProfile,
+  profileViolations,
+  authorizationDetails,
+  CatalogError,
+  CATALOG_TYP,
+  MAX_CATALOG_LENGTH,
+  type CatalogEntry,
+  type CatalogIssuer,
+  type CatalogLabel,
+  type CatalogPayload,
+  type CatalogProfile,
+  type LoadedCatalog,
+  type ProfileLimits,
+} from './catalog.js';
