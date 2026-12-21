@@ -24,6 +24,11 @@ Shipped as separate packages, both contributed by @lucarocchi: `plenipo-aws-kms`
 through PKCS#11 (#39), tested against SoftHSM2 and not yet on a hardware HSM. Both sign delegations,
 invocations, request objects, status lists and audit log records.
 
+Shipped in 0.16.0: catalogs of delegable permissions and customer profiles, signed by the relying party,
+with root mandates that name the version and profile they were built under (spec section 2.5); wallet errors
+posted unencrypted are reported with their code; and where the IT-Wallet proposal
+italia/eid-wallet-it-docs#1278 stands after the maintainers' review.
+
 Shipped in 0.15.0: limits per calendar day, week and month (`limits.per_day`, `per_week`, `per_month`), and
 delegation links that follow the OAuth working group draft of Delegate SD-JWT.
 

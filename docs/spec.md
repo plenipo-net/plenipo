@@ -464,8 +464,8 @@ the wallet confirmation of section 6.2 with its header and `_meta` member, and t
 `confirm_above` as an unknown member, so a threshold the person set is never ignored. A verifier of profile 0.2 refuses a mandate that carries either member (section 2: unknown
 members are refused), so an account or a count the person approved is never ignored. Library
 0.15.0 adds `limits.per_day`, `limits.per_week` and `limits.per_month` (section 2.4) and the deny code
-`LIMIT_PERIOD`; a verifier of 0.14.1 or earlier refuses a mandate that carries one, as an unknown member. The next
-release adds the mandate member `catalog`, the catalogs of section 2.5 and the deny codes `CATALOG_UNKNOWN` and
+`LIMIT_PERIOD`; a verifier of 0.14.1 or earlier refuses a mandate that carries one, as an unknown member. Library
+0.16.0 adds the mandate member `catalog`, the catalogs of section 2.5 and the deny codes `CATALOG_UNKNOWN` and
 `PROFILE_EXCEEDED`; a verifier of 0.15 or earlier refuses a mandate that names a catalog, as an unknown member.
 
 Later additions within profile 0.2 (library 0.9.0): the payment safeguards of section 6.1 and their deny codes
