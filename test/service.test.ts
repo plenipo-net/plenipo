@@ -409,6 +409,7 @@ describe('gateway over HTTP', () => {
       actions: ['payments.transfer'],
       counterparties: ['shop.example'],
       limits: { currency: 'EUR', per_operation: 5_000, total: 10_000 },
+      exp: root.exp,
     });
     const chain = { root: await wallet.approveMandate(root), delegations: [await delegateMandate({ parent: root, parentAgentKey: agent.privateKey, child })] };
     const pledger = new InMemorySpendingLedger();
