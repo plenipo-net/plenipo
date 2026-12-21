@@ -117,6 +117,8 @@ def delegate(
     parent = chain.leaf
     if not _same_key(parent["agent"]["jwk"], signer.public_jwk):
         raise ValueError("the signer is not the agent named in the leaf mandate")
+    if isinstance(child, dict) and "catalog" in child:
+        raise ValueError("a delegated mandate may not name a catalog: the profile binds the root")
     errors = validate_mandate(child, max_lifetime_seconds)
     if errors:
         raise ValueError("invalid child mandate: " + "; ".join(errors))

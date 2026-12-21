@@ -6,6 +6,7 @@ import { MAX_CONFIRMATION_SECONDS, nowSeconds } from './mandate.js';
 import { InMemoryNonceStore, InMemoryRevocationRegistry, InMemorySpendingLedger, type NonceStore, type RevocationRegistry, type SpendingLedger } from './registry.js';
 import { duplicateScope, idempotencyScope, InMemoryIdempotencyStore, requestFingerprint, type IdempotencyRecord, type IdempotencyStore } from './idempotency.js';
 import type { RepresentationVerifyOptions } from './legal.js';
+import { findProfile, profileViolations, type LoadedCatalog } from './catalog.js';
 import { checkAttestationCertificates, checkAttestationStatus, checkPidStatus, RootError, verifyRoot, type EmandateVerifyOptions } from './root.js';
 import { checkStatus, StatusUnavailableError, httpsOrigin, type StatusFetcher, type StatusListCache } from './status.js';
 import { checkChainRevocation, TrustError, type TrustConfig } from './trust.js';
@@ -175,6 +176,14 @@ export interface VerifyOptions {
   emandate?: EmandateVerifyOptions;
   /** Trust and policy for representation attestations; required for mandates on behalf of a legal person. */
   representation?: RepresentationVerifyOptions;
+  /**
+   * Catalog versions this service accepts, each verified by `loadCatalog` (spec section 2.5). A root mandate that
+   * names a catalog is refused with `CATALOG_UNKNOWN` unless one of these has its URI and hash and the profile it
+   * names, and with `PROFILE_EXCEEDED` when it goes beyond that profile. Nothing is fetched while verifying.
+   */
+  catalogs?: LoadedCatalog[];
+  /** Refuse, with `CATALOG_UNKNOWN`, a root mandate that names no catalog. Default false. */
+  requireCatalog?: boolean;
   /**
    * Delegation link formats accepted in a chain. Default `['jws']`. Add `'sd-jwt'` to accept Delegate
    * SD-JWT links, which are experimental (see `plenipo/experimental`).
@@ -508,6 +517,22 @@ export async function verifyAuthorization(
     for (const claim of opts.requiredPrincipalClaims ?? []) {
       if (root.principal[claim] === undefined) throw new Deny('ROOT_INVALID', `the wallet did not disclose ${claim}`, 0);
     }
+    // The catalog the root names: an exact version this service holds, and a mandate within its profile.
+    let catalogUsed: { uri: string; version: number; profile: string } | undefined;
+    const ref = root.mandate.catalog;
+    if (ref) {
+      const held = (opts.catalogs ?? []).find((c) => c.uri === ref.uri && c.hash === ref.hash);
+      if (!held) throw new Deny('CATALOG_UNKNOWN', `the root mandate names a catalog version this service does not hold (${ref.uri})`, 0);
+      if (held.payload.exp !== undefined && now >= held.payload.exp) {
+        throw new Deny('CATALOG_UNKNOWN', `catalog version ${held.version} of ${ref.uri} has expired`, 0);
+      }
+      if (!findProfile(held, ref.profile)) throw new Deny('CATALOG_UNKNOWN', `catalog ${ref.uri} has no profile ${ref.profile}`, 0);
+      const outside = profileViolations(root.mandate, held, ref.profile);
+      if (outside.length) throw new Deny('PROFILE_EXCEEDED', `the root mandate goes beyond profile ${ref.profile}: ${outside.join('; ')}`, 0);
+      catalogUsed = { uri: held.uri, version: held.version, profile: ref.profile };
+    } else if (opts.requireCatalog) {
+      throw new Deny('CATALOG_UNKNOWN', 'this service accepts only mandates built under one of its catalog profiles', 0);
+    }
     const mandates: Mandate[] = [root.mandate];
     path.push(entry(root.mandate, 0));
 
@@ -547,6 +572,10 @@ export async function verifyAuthorization(
       // Only the root says on whose behalf the agent acts; a delegator cannot restate or change it.
       if (child && typeof child === 'object' && 'principal' in child) {
         throw new Deny('ATTENUATION_VIOLATION', `delegation ${depth} may not set a principal`, depth);
+      }
+      // The catalog profile binds the root, and attenuation keeps every delegation inside the root.
+      if (child && typeof child === 'object' && 'catalog' in child) {
+        throw new Deny('ATTENUATION_VIOLATION', `delegation ${depth} may not name a catalog`, depth);
       }
       const problems = validateMandate(child, opts.policy);
       if (problems.length) throw new Deny('MALFORMED', `mandate ${depth}: ${problems.join('; ')}`, depth);
@@ -882,6 +911,7 @@ export async function verifyAuthorization(
       principal: (root.legalPrincipal as unknown as Record<string, unknown>) ?? root.principal,
       ...(root.representation ? { representation: root.representation } : {}),
       ...(root.binding ? { root_binding: root.binding } : {}),
+      ...(catalogUsed ? { catalog: catalogUsed } : {}),
       pid_issuer: root.pidIssuer,
       pid_trusted_via: root.trustedVia,
       path,

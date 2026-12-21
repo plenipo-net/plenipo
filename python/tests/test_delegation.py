@@ -147,3 +147,23 @@ def test_child_with_a_lone_surrogate_is_refused_before_signing():
     child = {**child_of(chain.leaf, b.public_jwk), "purpose": "Pay \ud83d"}
     with pytest.raises(ValueError):
         delegate(a, chain, child, now=NOW)
+
+
+def test_catalog_member_is_validated_and_stays_on_the_root():
+    from plenipo.scope import validate_mandate
+
+    ref = {"uri": "https://bank.example/catalog", "hash": "A" * 43, "profile": "retail"}
+    base = {
+        "v": "0.1",
+        "id": "mandate-catalog-1",
+        "agent": {"jwk": {"kty": "EC", "crv": "P-256", "x": "x", "y": "y"}},
+        "actions": ["payments.sepa"],
+        "nbf": 1,
+        "exp": 100,
+    }
+    assert validate_mandate({**base, "catalog": ref}) == []
+    assert "catalog.hash must be the base64url SHA-256 of the signed catalog" in validate_mandate({**base, "catalog": {**ref, "hash": "x"}})
+    assert "catalog.uri must be an https URI without fragment or credentials" in validate_mandate(
+        {**base, "catalog": {**ref, "uri": "http://bank.example/catalog"}}
+    )
+    assert "unknown member catalog.extra" in validate_mandate({**base, "catalog": {**ref, "extra": 1}})

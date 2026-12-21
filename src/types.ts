@@ -67,6 +67,19 @@ export interface Mandate {
    * the root must then carry a representation attestation for this EUID (see docs/root.md).
    */
   principal?: LegalPrincipal;
+  /**
+   * The catalog version and customer profile the mandate was built under (profile 0.3 draft, spec section 2.5).
+   * Only on a root mandate. A verifier refuses the mandate unless it holds that exact catalog version and the
+   * mandate is within the profile.
+   */
+  catalog?: CatalogReference;
+}
+
+/** The `catalog` member of a mandate: the catalog URI, hash(signed catalog) of the version, and the profile id. */
+export interface CatalogReference {
+  uri: string;
+  hash: string;
+  profile: string;
 }
 
 /** A payee account in a mandate: an IBAN (uppercase, no spaces) and the name of its holder. */
@@ -198,6 +211,13 @@ export type DenyCode =
   | 'ATTESTATION_INVALID'
   | 'ATTESTATION_REVOKED'
   | 'ROLE_EXCEEDED'
+  /**
+   * The root mandate names a catalog version or profile this verifier does not hold, or names none where the
+   * verifier requires one.
+   */
+  | 'CATALOG_UNKNOWN'
+  /** The root mandate goes beyond the customer profile of the catalog it names. */
+  | 'PROFILE_EXCEEDED'
   /** A status list or revocation source could not be fetched. Still a denial; a retry may succeed. */
   | 'STATUS_UNAVAILABLE'
   /**
@@ -248,6 +268,8 @@ export type Decision =
       representation?: RepresentationInfo;
       /** Present when the root is a TS12 e-mandate: which credential the wallet bound it to. */
       root_binding?: RootBinding;
+      /** The catalog version and profile the root mandate was checked against, when it names one. */
+      catalog?: { uri: string; version: number; profile: string };
       /**
        * Present when the amount was reserved against a total or a limit per period. The caller must commit it
        * after performing the action, or release it if the action does not happen.

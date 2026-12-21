@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Catalogs of delegable permissions and customer profiles (profile 0.3 draft, spec section 2.5). A relying party
+  signs, as a versioned document, the operations an agent may receive and the caps of each customer profile
+  (`signCatalog`, typ `plenipo-catalog+jwt`, ES256) and loads the versions it accepts (`loadCatalog`). A root mandate
+  names the version and profile it was built under (`catalog: { uri, hash, profile }`, `catalogReference`); the
+  verifier, given `catalogs`, refuses it with `CATALOG_UNKNOWN` when it does not hold that version or profile and
+  with `PROFILE_EXCEEDED` when the mandate goes beyond the profile (`profileViolations`). `requireCatalog` refuses a
+  root that names none. Nothing is fetched while verifying, and a delegated mandate may not name a catalog. The
+  decision carries `catalog`. `authorizationDetails` gives the RFC 9396 objects of the entries a mandate covers.
+  Upgrading: a verifier of 0.15 or earlier refuses a mandate that names a catalog. `DenyCode` has two new members.
 - `handleMandateResponse` reports the error code a wallet posts unencrypted to a `direct_post.jwt` request, such as
   `invalid_transaction_data` or `access_denied`, when the state is the request's: "the wallet returned …"
   (`ROOT_INVALID`) instead of `MALFORMED`. The session stays usable, as for any error response.

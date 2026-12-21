@@ -70,6 +70,8 @@ export const DENY_PROBLEMS: Readonly<Record<DenyCode, ProblemSpec>> = Object.fre
   ATTESTATION_INVALID: spec(401, 'attestation_invalid', 'An attestation presentation is not valid', 'authentication'),
   ATTESTATION_REVOKED: spec(401, 'attestation_revoked', 'An attestation is revoked or suspended', 'authentication'),
   ROLE_EXCEEDED: spec(403, 'role_exceeded', 'The mandate exceeds the representative role', 'authorization'),
+  CATALOG_UNKNOWN: spec(403, 'catalog_unknown', 'The mandate names no catalog version or profile this service accepts', 'authorization'),
+  PROFILE_EXCEEDED: spec(403, 'profile_exceeded', 'The mandate goes beyond the customer profile it was built under', 'authorization'),
   STATUS_UNAVAILABLE: spec(503, 'status_unavailable', 'A status list could not be checked', 'infrastructure'),
   STATUS_UNTRUSTED: spec(401, 'status_untrusted', 'A status list could not be verified', 'authentication'),
   IDEMPOTENCY_CONFLICT: spec(422, 'idempotency_conflict', 'The idempotency key was used for a different request', 'request'),

@@ -23,7 +23,7 @@ IBAN_RE = re.compile(r"^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$")
 MAX_SAFE_INTEGER = 2**53 - 1
 
 MANDATE_MEMBERS = {
-    "mandate": ("v", "id", "agent", "actions", "counterparties", "accounts", "limits", "nbf", "exp", "delegation", "purpose", "status", "principal"),
+    "mandate": ("v", "id", "agent", "actions", "counterparties", "accounts", "limits", "nbf", "exp", "delegation", "purpose", "status", "principal", "catalog"),
     "account": ("iban", "name"),
     "agent": ("jwk",),
     "limits": ("currency", "per_operation", "total", *PERIOD_LIMITS, "max_operations", "confirm_above"),
@@ -266,4 +266,38 @@ def validate_mandate(m: Any, max_lifetime_seconds: int = DEFAULT_MAX_LIFETIME) -
             e.append("purpose must not start or end with spaces or contain consecutive spaces")
     if "status" in m and not _is_status_reference(m["status"]):
         e.append("status must be { status_list: { uri, idx } }")
+    if "catalog" in m:
+        e.extend(catalog_reference_problems(m["catalog"]))
+    return e
+
+
+CATALOG_HASH_RE = re.compile(r"^[A-Za-z0-9_-]{43}$")
+CATALOG_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
+
+
+def catalog_reference_problems(r: Any) -> list[str]:
+    """Problems with the catalog member of a mandate (spec section 2.5), as catalogReferenceProblems in TypeScript."""
+    if not isinstance(r, dict):
+        return ["catalog must be { uri, hash, profile }"]
+    e = [f"unknown member catalog.{k}" for k in r if k not in ("uri", "hash", "profile")]
+    uri = r.get("uri")
+    ok = False
+    if isinstance(uri, str) and len(uri) <= 2048:
+        parsed = urlsplit(uri)
+        ok = (
+            parsed.scheme == "https"
+            and bool(parsed.hostname)
+            and "@" not in parsed.netloc
+            and parsed.fragment == ""
+            and "#" not in uri
+            and " " not in uri
+        )
+    if not ok:
+        e.append("catalog.uri must be an https URI without fragment or credentials")
+    h = r.get("hash")
+    if not isinstance(h, str) or not CATALOG_HASH_RE.match(h):
+        e.append("catalog.hash must be the base64url SHA-256 of the signed catalog")
+    prof = r.get("profile")
+    if not isinstance(prof, str) or not CATALOG_ID_RE.match(prof):
+        e.append("catalog.profile must be a profile id")
     return e
