@@ -35,6 +35,7 @@ import {
   type TestPidProvider,
   type TestWallet,
 } from '../src/testing.js';
+import { fromBase64url, sha256 } from '../src/encoding.js';
 
 const RESPONSE_URI = 'https://agents.example/response';
 const TL = 'https://trusted-list.example.org';
@@ -248,6 +249,37 @@ describe('IT-Wallet 1.5.0, response', () => {
       code: 'TX_DATA_MISMATCH',
       message: expect.stringMatching(/no transaction_data_hashes/),
     });
+  });
+
+  it('RPR-121 (proposed in italia/eid-wallet-it-docs#1311): a hash computed over anything but the exact string is refused', async () => {
+    const req = await eudiwRequest();
+    const body = await wallet.respond(req.requestObject!, {
+      tamperKeyBinding: (_q, kb) => {
+        // The hash of the decoded JSON instead of the base64url string the request carried.
+        const tx = (req.params.transaction_data as string[])[0];
+        kb.transaction_data_hashes = [sha256(fromBase64url(tx))];
+      },
+    });
+    await expect(handleMandateResponse(body, req.session, responseOptions())).rejects.toMatchObject({ code: 'TX_DATA_MISMATCH' });
+  });
+
+  it('RPR-122 (proposed in italia/eid-wallet-it-docs#1311): invalid_transaction_data posted unencrypted is reported as the wallet sent it', async () => {
+    const req = await eudiwRequest();
+    const opts = responseOptions();
+    const error = { error: 'invalid_transaction_data', state: req.params.state };
+    await expect(handleMandateResponse(error, req.session, opts)).rejects.toMatchObject({
+      code: 'ROOT_INVALID',
+      message: expect.stringMatching(/the wallet returned invalid_transaction_data/),
+    });
+    // An error response is not authenticated: it does not consume the session.
+    const body = await wallet.respond(req.requestObject!);
+    await expect(handleMandateResponse(body, req.session, opts)).resolves.toBeDefined();
+  });
+
+  it('an unencrypted error with another state is still refused as malformed', async () => {
+    const req = await eudiwRequest();
+    const error = { error: 'invalid_transaction_data', state: 'another-state' };
+    await expect(handleMandateResponse(error, req.session, responseOptions())).rejects.toMatchObject({ code: 'MALFORMED' });
   });
 
   it('RPR-13: a response encrypted with A256GCM is accepted', async () => {

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `handleMandateResponse` reports the error code a wallet posts unencrypted to a `direct_post.jwt` request, such as
+  `invalid_transaction_data` or `access_denied`, when the state is the request's: "the wallet returned …"
+  (`ROOT_INVALID`) instead of `MALFORMED`. The session stays usable, as for any error response.
+- IT-Wallet: `docs/it-wallet.md` records where italia/eid-wallet-it-docs#1278 stands after the maintainers' review,
+  and the relying party tests RPR-121 and RPR-122 proposed in italia/eid-wallet-it-docs#1311, with test cases.
 - `validateMandate` returns an error for a version, action or counterparty that is an object whose `toString` is
   not a function, such as `{"v": {"toString": 0}}`, instead of throwing. Verification already refused these
   mandates, with `INTERNAL` (500) instead of `MALFORMED` (400). Found by the property tests in CI.
