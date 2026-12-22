@@ -1,7 +1,9 @@
 // The library built from this repository (`npm run build` at the root first), to check unreleased code
 // against the same vectors before it is published.
 import { readFileSync } from 'node:fs';
+import * as lib from '../../dist/index.js';
 import { InMemoryNonceStore, InMemorySpendingLedger, loadCatalog, verifyAuthorization } from '../../dist/index.js';
+import { sequenceVerifier } from './sequences.mjs';
 
 const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
 
@@ -24,3 +26,6 @@ export async function verify(vector, file) {
   });
   return { decision: d.decision, code: d.code, at: d.at };
 }
+
+/** Sequence vectors (test-vectors/plenipo-0.3-sequences.json): one result per step, read as `sequences.mjs` says. */
+export const verifySequence = sequenceVerifier(lib);

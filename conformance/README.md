@@ -31,6 +31,7 @@ another language through a child process or HTTP; the runner only compares outco
   "vectors": 16,
   "passed": 16,
   "failed": 0,
+  "skipped": 0,
   "results": [{ "id": "allow-payment", "expected": { "decision": "ALLOW" }, "actual": { "decision": "ALLOW" }, "pass": true }]
 }
 ```
@@ -40,3 +41,24 @@ cases of the profile 0.3 draft (limits per day, week and month, and catalogs of 
 0.14.1 refuse the limits per period, and releases before 0.16.0 refuse the catalog member. An adapter loads the
 signed catalogs of `verifier.catalogs` against the file's `catalogIssuers` and passes `verifier.requireCatalog`, as
 `implementations/plenipo-npm.mjs` does.
+
+## Sequence vectors
+
+`../test-vectors/plenipo-0.3-sequences.json` holds vectors of several steps that share their stores: totals and
+counts of payments across calls, reservations released or left pending, replay, idempotency keys, duplicates,
+revocation between two calls, a wallet confirmation spent once. Each vector has `steps` instead of one invocation.
+An implementation runs them with a second export:
+
+```js
+export async function verifySequence(vector, file) // -> [{ decision, code?, at? }], one per step
+```
+
+The notes of the file say how: fresh stores per vector, each step at its own `now`, the status lists of the step
+(or of the vector) served by URI with no cache, and after an ALLOW the step settled as its `outcome` says.
+`implementations/sequences.mjs` is one reading of those notes, used by both reference adapters and by the
+library's tests. An implementation without `verifySequence` skips these vectors; the report counts them in
+`skipped`, and they do not count as passed.
+
+```sh
+node run.mjs --vectors ../test-vectors/plenipo-0.3-sequences.json
+```
