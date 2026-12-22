@@ -1,6 +1,8 @@
 # Roadmap
 
-Plenipo is experimental. This is the direction, not a commitment to dates.
+Plenipo is a public beta since 22 December 2026, with no external security audit yet. This is the
+direction, not a commitment to dates. Phase 2b (pilot readiness) closed that day: the EUDI reference
+wallet with the mandate consent screen runs as a signed Android build and as a TestFlight build on iPhone.
 
 ## Next
 

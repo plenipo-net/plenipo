@@ -202,7 +202,7 @@ export const DENY_EXPLANATIONS: Record<string, string> = {
 /** Plain-language reading of the errors the bank returns when it did not execute an allowed call. */
 export const ERROR_EXPLANATIONS: Record<string, string> = {
   no_account:
-    "the verifier allowed the call, but the bank holds no account for the person who approved the mandate: the given name, family name and birth date in their PID must match an account holder (in the sandbox, for example Maria Rossi born 1984-03-12)",
+    "the verifier allowed the call, but the bank holds no account for the person who approved the mandate: the given name, family name and birth date in their PID must match an account holder (in the sandbox, for example Maria Rossi born 1984-03-12); the bank's answer names the value that differs",
 };
 
 /**
