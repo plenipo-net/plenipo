@@ -205,6 +205,40 @@ describe('the sandbox surface', () => {
     return { req, post };
   }
 
+  // A PID whose data match no account holder: the bank says which value differs, so a tester can fix the PID.
+  async function approvedWith(agentName: string, claims: Record<string, string>) {
+    const req = await env.client.requestMandate({ agentName, preset: 'utilities' });
+    const jwt = await (await fetch(req.request_uri)).text();
+    const { createTestWallet } = await import('plenipo/testing');
+    const w = await createTestWallet();
+    const pidRes = await fetch(`${sb.urls.pid}/issue`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ person_id: agentName.toLowerCase().replace(/[^a-z]+/g, '-'), holder_jwk: w.holderJwk, claims: { nationality: 'IT', ...claims } }),
+    });
+    w.storePid(((await pidRes.json()) as { pid: string }).pid);
+    const body = await w.respond(jwt);
+    const res = await fetch(req.request_uri.replace('/request/', '/response/'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(body as Record<string, string>).toString(),
+    });
+    expect(res.status).toBe(200);
+    const st = (await env.client.requestState(req.request_id)) as { state: string; mandate_id: string; error?: string };
+    expect(st, st.error).toMatchObject({ state: 'active' });
+    return req.mandate_id;
+  }
+
+  it('says which PID value matches no account: a birth date with day and month swapped, or another person', async () => {
+    const swapped = await approvedWith('Swapped date', { given_name: 'Maria', family_name: 'Rossi', birthdate: '1984-12-03' });
+    const a = await env.client.callTool(swapped, 'get_balance', {});
+    expect(JSON.stringify(a)).toContain('no account for Maria Rossi born 1984-12-03: its account holder Maria Rossi was born 1984-03-12. The day and the month look swapped');
+    expect(JSON.stringify(a)).toContain('birth date 12/03/1984');
+    const stranger = await approvedWith('Other person', { given_name: 'Eve', family_name: 'Test', birthdate: '1990-01-01' });
+    const b = await env.client.callTool(stranger, 'get_balance', {});
+    expect(JSON.stringify(b)).toContain('no account for Eve Test: the sandbox accounts belong to Maria Rossi (born 1984-03-12), Luca Bianchi (born 1979-11-02)');
+  });
+
   it('the platform does not accept the same wallet response twice, and keeps the approval', async () => {
     const { req, post } = await handRespond('Replay target');
     expect((await post()).status).toBe(200);

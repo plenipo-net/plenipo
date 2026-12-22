@@ -160,6 +160,24 @@ export async function startBank(opts: BankOptions): Promise<BankService> {
     );
   }
 
+  /**
+   * Why no account matched, in words a tester can act on. The sandbox people are fictional, so naming them and
+   * the PID's own values is safe; a real bank would say only that no account matched.
+   */
+  function noAccountMessage(principal: Record<string, unknown>): string {
+    const given = String(principal.given_name ?? '');
+    const family = String(principal.family_name ?? '');
+    const born = String(principal.birthdate ?? '');
+    const holder = [...accounts.values()].find((a) => a.person.given_name === given && a.person.family_name === family);
+    if (holder) {
+      const [y, m, d] = holder.person.birthdate.split('-');
+      const swapped = born === `${y}-${d}-${m}` ? ' The day and the month look swapped: the issuer form reads the date day first.' : '';
+      return `This bank holds no account for ${given} ${family} born ${born || 'on an unknown date'}: its account holder ${given} ${family} was born ${holder.person.birthdate}.${swapped} Issue the test PID again with the birth date ${d}/${m}/${y}, then ask for a new mandate.`;
+    }
+    const people = [...accounts.values()].map((a) => `${a.person.given_name} ${a.person.family_name} (born ${a.person.birthdate})`).join(', ');
+    return `This bank holds no account for ${given || '?'} ${family || '?'}: the sandbox accounts belong to ${people}. Issue the test PID for one of them, then ask for a new mandate.`;
+  }
+
   const mandateAccounts = new Map<string, Account & { root: string }>();
   /** The account an allowed call acts on: the person's, or with `accountScope: 'mandate'` its root mandate's. */
   function accountFor(d: { principal: Record<string, unknown>; path: Array<{ mandate_id: string }> }): Account | undefined {
@@ -372,7 +390,7 @@ export async function startBank(opts: BankOptions): Promise<BankService> {
         // The guard hands the verified decision to the handler: the principal identifies the account.
         async (args, _extra, d) => {
           const acct = accountFor(d);
-          if (!acct) return fail('no_account', 'This bank holds no account for the person who granted the mandate.');
+          if (!acct) return fail('no_account', noAccountMessage(d.principal));
           const result = run(acct, args, d.invocation.mandate);
           // Recorded before the guard settles the reservation: `spent` includes this call as pending.
           events.append('ledger', {
@@ -498,7 +516,7 @@ export async function startBank(opts: BankOptions): Promise<BankService> {
     // idempotency key blocks retries until someone reconciles the payment.
     let result: ToolResult;
     try {
-      result = acct ? run(acct, d.invocation.mandate) : fail('no_account', 'no account for this person');
+      result = acct ? run(acct, d.invocation.mandate) : fail('no_account', noAccountMessage(d.principal));
     } catch (e) {
       if (attempt) await stores.idempotency.finish(attempt.key, attempt.attempt, 'unknown').catch(() => undefined);
       if (d.duplicate) await stores.duplicates.finish(d.duplicate.key, d.duplicate.attempt, 'unknown').catch(() => undefined);

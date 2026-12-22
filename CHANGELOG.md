@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Status: public beta (README, ROADMAP), with no external security audit yet. Phase 2b closed with the
+  TestFlight build of the iOS test wallet.
+- Sandbox: when the PID of the person who approved a mandate matches no account, the bank says which value
+  differs (a birth date with day and month swapped, or a person who has no account) and how to issue the
+  test PID again. The people are fictional, so their data can be named.
 - Test vectors for catalogs and customer profiles in `test-vectors/plenipo-0.3.json`: a mandate within its profile,
   a catalog version or profile the verifier does not hold (`CATALOG_UNKNOWN`), a mandate above or short of its
   profile's caps (`PROFILE_EXCEEDED`), a verifier that requires a catalog, and a delegation that names one
