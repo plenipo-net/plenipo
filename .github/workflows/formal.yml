@@ -1,0 +1,25 @@
+name: formal
+
+# The Alloy models of formal/ (see formal/README.md). They change rarely and take a few minutes, so they run
+# when a model, the stores or the delegation code changes, and on demand. Their twins in
+# test/formal-properties.test.ts run in every build of the library.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['formal/**', 'src/stores/**', 'src/registry.ts', 'src/scope.ts', 'src/verify.ts', '.github/workflows/formal.yml']
+  pull_request:
+    paths: ['formal/**', 'src/stores/**', 'src/registry.ts', 'src/scope.ts', 'src/verify.ts', '.github/workflows/formal.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  alloy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The runner image has Java 17 or later; check.sh downloads Alloy 6.2.0 from Maven Central and checks its SHA-256.
+      - run: java -version
+      - run: formal/check.sh
