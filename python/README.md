@@ -109,6 +109,20 @@ that confirmation as `invoke(..., confirmation=...)` and it travels in `Plenipo-
 `agent.delegate(child)` is `delegate(agent.key, agent.chain, child)`. The functions `invoke` and `delegate`
 are there too, for agents that keep the key and the chain apart.
 
+## Receipts (experimental)
+
+A verifier that signs its decisions returns a receipt with each call (`Plenipo-Receipt`, or `_meta['plenipo/receipt']`
+over MCP). An agent can keep it and check it offline:
+
+```python
+from plenipo import verify_receipt
+
+checked = verify_receipt(receipt, trusted_verifiers=[{"iss": "https://verifier.bank.example", "jwk": bank_jwk}], disclosures=disclosures)
+checked["payload"]["result"], checked["revealed"].get("counterparty")
+```
+
+`verify_outcome_receipt` checks the outcome receipt. See `docs/receipts.md`.
+
 ## Example
 
 `examples/sandbox_agent.py` runs against the [sandbox](https://github.com/plenipo-net/plenipo/blob/main/docs/sandbox.md):

@@ -431,6 +431,8 @@ export async function verifyAuthorization(
   opts: VerifyOptions,
 ): Promise<Decision> {
   const path: PathEntry[] = [];
+  // Set once the invocation is verified (signature, shape, chain, audience, freshness), for the DENY decisions after it.
+  let verifiedInvocation: InvocationPayload | undefined;
   try {
     if (!opts?.nonces) throw new Deny('CONFIGURATION', 'a nonce store is required to prevent replay');
     const strict: StrictOptions | undefined = opts.strict ? (opts.strict === true ? {} : opts.strict) : undefined;
@@ -632,6 +634,7 @@ export async function verifyAuthorization(
     if (inv.iat > now + skew || now - inv.iat > maxAge) {
       throw new Deny('INVOCATION_STALE', 'invocation is too old or from the future');
     }
+    verifiedInvocation = inv;
     const ex = opts.expected;
     if (ex) {
       if (ex.action !== undefined && inv.action !== ex.action) {
@@ -936,6 +939,7 @@ export async function verifyAuthorization(
         ...(e.detail !== undefined ? { detail: e.detail } : {}),
         ...(e.replay !== undefined ? { replay: e.replay } : {}),
         path,
+        ...(verifiedInvocation ? { invocation: verifiedInvocation } : {}),
       };
     }
     return { decision: 'DENY', code: 'INTERNAL', reason: 'the request could not be processed', detail: (e as Error)?.message ?? String(e), path };

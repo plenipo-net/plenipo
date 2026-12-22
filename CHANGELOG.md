@@ -18,6 +18,20 @@
   name another parent or are not allowed, tampered transaction data, an untrusted PID provider, and a wallet
   confirmation spent once. The file carries its status lists, so no vector needs the network. The conformance runner
   runs them through `verifySequence` and reports implementations without it as skipped; spec section 10.
+- Decision receipts (experimental, `plenipo/experimental`, `docs/receipts.md`): the verifier signs what it decided
+  (`createDecisionReceipt`, typ `plenipo-receipt+jwt`, ES256, any `SigningKey`) and how the call ended
+  (`createOutcomeReceipt`, typ `plenipo-outcome+jwt`); anyone checks them offline (`verifyDecisionReceipt`,
+  `verifyOutcomeReceipt`). No PID data: with a `principalSecret` the person is a keyed pseudonym (HMAC) that only the
+  service can link, without one the receipt names nobody. The payee and the payee account are salted digests with
+  disclosures by default. Every ALLOW gets one, and a DENY once its invocation was verified, so
+  an anonymous caller cannot make the service sign. The gateway (`receipts` option; `Plenipo-Receipt`,
+  `Plenipo-Receipt-Disclosures`, `Plenipo-Outcome-Receipt`; `withReceiptHeaders`), the MCP guard
+  (`_meta['plenipo/receipt']`) and the verifier service (`receipts` in the configuration, `/receipt-keys` on the admin
+  listener) sign them, at most `denyPerMinute` refusals per root mandate, never wait more than `timeoutMs` for a
+  signer and never fail a call when a receipt cannot be signed; receipt headers or `_meta` set by the API or the tool
+  are removed. One issuer (`createReceiptIssuer`) can be shared by a gateway and every tool. The sandbox bank returns them on its PSD2-like API and checks them in the browser at `/receipts/verify`.
+  Python package: `verify_receipt`, `verify_outcome_receipt`. Vectors in `test-vectors/receipts-0.1.json`.
+- A DENY decision carries `invocation` when it came after the invocation was verified.
 - Status: public beta (README, ROADMAP), with no external security audit yet. Phase 2b closed with the
   TestFlight build of the iOS test wallet.
 - Sandbox: when the PID of the person who approved a mandate matches no account, the bank says which value

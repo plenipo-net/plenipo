@@ -170,7 +170,7 @@ const bookTrain = guardTool<{ route: string; price_cents: number }>(handler, {
 | --- | --- | --- |
 | Mandates, delegation, invocations, verification | `plenipo` | [spec](docs/spec.md), [design](docs/design.md) |
 | Wallet leg: OpenID4VP | `plenipo` | [interop](docs/interop.md) |
-| Experimental: Delegate SD-JWT links, TS12 e-mandate roots, legal persons and roles | `plenipo/experimental` | [delegation](docs/delegation.md), [root](docs/root.md) |
+| Experimental: Delegate SD-JWT links, TS12 e-mandate roots, legal persons and roles, decision receipts | `plenipo/experimental` | [delegation](docs/delegation.md), [root](docs/root.md), [receipts](docs/receipts.md) |
 | Trust: x5c chains, EU Lists of Trusted Entities (ETSI TS 119 602), CRL and OCSP | `plenipo` | [trust](docs/trust.md) |
 | Keys in a KMS or HSM (`ExternalSigner`); AWS KMS and PKCS#11 adapters | `plenipo`, `aws-kms/`, `pkcs11/` | [integration](docs/integration.md) section 9 |
 | Shared stores on Postgres and Redis: ledger, nonces, idempotency keys, sessions, revocation | `plenipo` | [stores](docs/stores.md) |

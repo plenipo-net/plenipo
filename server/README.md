@@ -45,6 +45,7 @@ check off.
 | `sweepSeconds` | `60` | How often stale reservations are counted as spent (Postgres, Redis). |
 | `statusMirrors` | | Copies of status lists for when their server does not answer: `{ lists: { <list URI>: [<mirror URL>, …] }, original?, maxCopyAgeSeconds? }`, as `mirroredStatusFetcher` in the library. |
 | `listen`, `admin` | `0.0.0.0:8080`, `0.0.0.0:9090` | Listeners. |
+| `receipts` | | Decision receipts (experimental): `{ verifierId, key \| keyFile, principalSecret?, deny?, denyPerMinute?, counterparty? }`. See below. |
 | `routes` | required | See below. |
 
 A route names the method, the path (`:name` parameters) and the concrete action, and says where the request
@@ -68,6 +69,26 @@ A value comes from `{ "json": "<JSON pointer into the body>" }`, `{ "param": "<p
 units. A value the request does not carry, or carries twice in the query string, makes the request refused:
 an agent could otherwise sign one payee and send another. The invocation's arguments cover method, path,
 query, media type and body by default.
+
+### Decision receipts (experimental)
+
+With `receipts` the service signs each decision and returns it in `Plenipo-Receipt`, with the disclosures of the
+salted payee in `Plenipo-Receipt-Disclosures` and, for an allowed request, the outcome in
+`Plenipo-Outcome-Receipt`. Anyone can check them offline with `verifyDecisionReceipt` and
+`verifyOutcomeReceipt` from `plenipo/experimental` (`docs/receipts.md`).
+
+```json
+"receipts": { "verifierId": "https://verifier.bank.example", "key": "env:PLENIPO_RECEIPT_KEY" }
+```
+
+`key` (here from the environment) or `keyFile` is a P-256 private JWK. A key in a KMS or behind PKCS#11 is passed in
+code as the `receiptSigner` option of `startService`, from `plenipo-aws-kms` or `plenipo-pkcs11`. The admin listener
+publishes the public key at `/receipt-keys` as `{ trustedVerifiers: [{ iss, jwk }] }`, what a verifier of receipts
+trusts. A refusal gets a receipt once its invocation was verified, at most `denyPerMinute` (default 30) per root mandate;
+`deny: false` keeps them to allowed requests. `counterparty: "value"` puts the payee in clear instead of a salted
+digest. `principalSecret` (for example `env:PLENIPO_RECEIPT_PRINCIPAL_SECRET`, at least 16 bytes, kept like the key)
+adds a pseudonym of the person that only this service can link to its customers; without it receipts name nobody.
+A receipt that cannot be signed within two seconds is logged and left out: it never fails or holds the request.
 
 ## Operations
 

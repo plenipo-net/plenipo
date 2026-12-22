@@ -3,6 +3,7 @@ import { DEFAULT_MAX_REPLAY_BYTES, MAX_STORED_RESULT_BYTES, type AttemptOutcome 
 import { verifyAuthorization, type VerifyOptions } from './verify.js';
 import type { Amount, Decision, MandateChain, RootAuthorization } from './types.js';
 import { asConfirmation } from './http/transport.js';
+import { createReceiptIssuer, isReceiptIssuer, type DecisionReceipt, type ReceiptIssuer, type ReceiptIssuerOptions } from './receipt.js';
 
 /** Key under which a client puts the authorization in the MCP request `_meta`. */
 export const META_KEY = 'plenipo/authorization';
@@ -20,6 +21,12 @@ export type ToolOutcome = 'executed' | 'not-executed' | 'unknown';
  * idempotency key, returned instead of running the tool again.
  */
 export const REPLAY_META_KEY = 'plenipo/replay';
+
+/**
+ * Key under which the guard returns decision receipts (experimental, `GuardOptions.receipts`):
+ * `{ receipt, disclosures, outcome? }`, the outcome receipt once the tool ended.
+ */
+export const RECEIPT_META_KEY = 'plenipo/receipt';
 
 export interface PlenipoMeta {
   chain: MandateChain;
@@ -59,6 +66,13 @@ export interface GuardOptions<Args> extends Omit<VerifyOptions, 'expected' | 'no
    * Stored results live in the idempotency store; keep personal data out of tool results you would not store.
    */
   maxReplayBytes?: number;
+  /**
+   * Decision receipts (experimental, see `plenipo/experimental`), returned in `_meta['plenipo/receipt']`: for an
+   * ALLOW with the outcome receipt of the tool, for a DENY once its invocation was verified. A receipt that cannot
+   * be signed is left out and never fails the call. Pass one issuer (`createReceiptIssuer`) to every tool of a
+   * server, above all when the tools are built per request: the bound on DENY receipts lives in the issuer.
+   */
+  receipts?: ReceiptIssuerOptions | ReceiptIssuer;
 }
 
 type ToolResult = { content: Array<{ type: 'text'; text: string }>; isError?: boolean; _meta?: Record<string, unknown>; [k: string]: unknown };
@@ -148,7 +162,7 @@ function deriveExpected<Args>(opts: Pick<GuardOptions<Args>, 'action' | 'counter
  * retry while the first outcome is unknown is refused until the service reconciles it.
  */
 export function guardTool<Args>(handler: Handler<Args>, opts: GuardOptions<Args>): (args: Args, extra: Extra) => Promise<ToolResult> {
-  const { action, counterparty, amount, account, onDecision, now: clock, maxReplayBytes, ...verifyOpts } = opts;
+  const { action, counterparty, amount, account, onDecision, now: clock, maxReplayBytes, receipts: receiptOpts, ...verifyOpts } = opts;
   // Fail at wiring time: a guard that forgot to say how it reads the counterparty or amount would
   // otherwise trust whatever the agent declares.
   if (counterparty === undefined || amount === undefined) {
@@ -162,6 +176,19 @@ export function guardTool<Args>(handler: Handler<Args>, opts: GuardOptions<Args>
   if (!Number.isSafeInteger(maxReplay) || maxReplay < 0 || maxReplay > MAX_STORED_RESULT_BYTES) {
     throw new Error(`guardTool maxReplayBytes must be an integer from 0 to ${MAX_STORED_RESULT_BYTES}, what a store accepts`);
   }
+  const receipts = !receiptOpts ? undefined : isReceiptIssuer(receiptOpts) ? receiptOpts : createReceiptIssuer(receiptOpts);
+  /** Puts our receipt in `_meta`, and removes one the handler set: only the guard writes that key. */
+  const withReceipt = (result: ToolResult, receipt: DecisionReceipt | undefined, outcome?: string): ToolResult => {
+    const meta = { ...(result?._meta ?? {}) };
+    const had = RECEIPT_META_KEY in meta;
+    delete meta[RECEIPT_META_KEY];
+    if (receipt) meta[RECEIPT_META_KEY] = { receipt: receipt.receipt, disclosures: receipt.disclosures, ...(outcome ? { outcome } : {}) };
+    if (!receipt && !had) return result;
+    const out: ToolResult = { ...result };
+    if (Object.keys(meta).length) out._meta = meta;
+    else delete out._meta;
+    return out;
+  };
   const ledger = verifyOpts.ledger;
   const store = verifyOpts.idempotency;
   const duplicates = verifyOpts.duplicates;
@@ -224,9 +251,10 @@ export function guardTool<Args>(handler: Handler<Args>, opts: GuardOptions<Args>
       return denied('INTERNAL', 'the decision could not be recorded');
     }
     if (decision.decision === 'DENY') {
+      const receipt = receipts ? await receipts.forDecision(decision, meta.invocation, verifyOpts.audience) : undefined;
       // A retry of a call that already ran gets the stored answer of that call, and the tool does not run.
-      if (decision.code === 'ALREADY_EXECUTED') return replayed(decision.replay);
-      return denied(decision.code, decision.reason);
+      if (decision.code === 'ALREADY_EXECUTED') return withReceipt(replayed(decision.replay), receipt);
+      return withReceipt(denied(decision.code, decision.reason), receipt);
     }
 
     // A tool without a counterparty or amount must not run an invocation that names one: the mandate
@@ -241,6 +269,7 @@ export function guardTool<Args>(handler: Handler<Args>, opts: GuardOptions<Args>
     // unknown outcome and leaves the reservation pending.
     // The idempotency key follows the same rule: a throw is an unknown outcome and blocks the key until
     // reconciled, so a retry cannot run the action a second time.
+    const receipt = receipts ? await receipts.forDecision(decision, meta.invocation, verifyOpts.audience) : undefined;
     let raw: ToolResult;
     try {
       raw = await handler(args, extra, decision);
@@ -255,7 +284,8 @@ export function guardTool<Args>(handler: Handler<Args>, opts: GuardOptions<Args>
       if (outcome === 'executed') await ledger.commit(r);
       else if (outcome === 'not-executed') await ledger.release(r);
     }
-    return result;
+    if (!receipts || !receipt) return withReceipt(result, undefined);
+    return withReceipt(result, receipt, await receipts.forOutcome(receipt, ATTEMPT_OUTCOME[outcome]));
   };
 }
 

@@ -233,3 +233,44 @@ describe('production check', () => {
     await expect(startService(cfg, { log: () => {} })).rejects.toThrow(/not fit for production.*nonces/);
   });
 });
+
+describe('decision receipts (experimental)', () => {
+  it('reads the key from the environment, refuses a public or wrong key, and needs a key', async () => {
+    const { webcrypto } = await import('node:crypto');
+    const k = await webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+    const jwk = await webcrypto.subtle.exportKey('jwk', k.privateKey);
+    const env = { PLENIPO_RECEIPT_KEY: JSON.stringify(jwk) };
+    const c = parseConfig(baseConfig({ receipts: { verifierId: 'https://verifier.bank.example', key: 'env:PLENIPO_RECEIPT_KEY' } }), env, () => '');
+    expect(c.receipts).toMatchObject({ verifierId: 'https://verifier.bank.example', deny: true, denyPerMinute: 30, counterparty: 'salted-hash' });
+    const { d: _d, ...pub } = jwk;
+    expect(() => parseConfig(baseConfig({ receipts: { verifierId: 'v', key: JSON.stringify(pub) } }), {}, () => '')).toThrow(/private JWK/);
+    expect(() => parseConfig(baseConfig({ receipts: { verifierId: 'v', key: 'x', keyFile: '/k' } }), {}, () => '')).toThrow(/not both/);
+    expect(() => parseConfig(baseConfig({ receipts: { verifierId: 'v', counterparty: 'plain' } }), {}, () => '')).toThrow(/salted-hash or value/);
+    await expect(startService(parseConfig(baseConfig({ receipts: { verifierId: 'v' } }), {}, () => ''), { log: () => {} })).rejects.toThrow(/needs a key/);
+  });
+
+  it('returns a receipt that verifies with the key the admin listener publishes', async () => {
+    const { webcrypto } = await import('node:crypto');
+    const { verifyDecisionReceipt, verifyOutcomeReceipt } = await import('plenipo/experimental');
+    const k = await webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+    const env = { PLENIPO_RECEIPT_KEY: JSON.stringify(await webcrypto.subtle.exportKey('jwk', k.privateKey)) };
+    const withReceipts = await startService(parseConfig(baseConfig({ receipts: { verifierId: 'https://verifier.bank.example', key: 'env:PLENIPO_RECEIPT_KEY' } }), env, () => ''), { log: () => {} });
+    const previous = service;
+    service = withReceipts;
+    try {
+      const res = await pay('acquaviva.example', 1200);
+      expect(res.status).toBe(200);
+      const { trustedVerifiers } = (await (await fetch(`${withReceipts.adminUrl}/receipt-keys`)).json()) as { trustedVerifiers: [] };
+      const v = await verifyDecisionReceipt(res.headers.get('plenipo-receipt')!, { trustedVerifiers, disclosures: res.headers.get('plenipo-receipt-disclosures')!.split(',') });
+      expect(v.payload).toMatchObject({ result: 'ALLOW', service: AUDIENCE, amount: { value: 1200, currency: 'EUR' } });
+      expect(v.revealed.counterparty).toBe('acquaviva.example');
+      expect(await verifyOutcomeReceipt(res.headers.get('plenipo-outcome-receipt')!, { trustedVerifiers })).toMatchObject({ outcome: 'executed', receipt: v.payload.jti });
+      const over = await pay('acquaviva.example', 15001);
+      expect(over.status).toBe(403);
+      expect((await verifyDecisionReceipt(over.headers.get('plenipo-receipt')!, { trustedVerifiers })).payload.code).toBe('LIMIT_PER_OPERATION');
+    } finally {
+      service = previous;
+      await withReceipts.close();
+    }
+  });
+});

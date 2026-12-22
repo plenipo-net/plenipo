@@ -67,6 +67,7 @@
     "demo": "tsx examples/demo.ts",
     "vectors": "tsx scripts/generate-vectors.ts",
     "vectors:sequences": "tsx scripts/generate-sequence-vectors.ts",
+    "vectors:receipts": "tsx scripts/generate-receipt-vectors.ts",
     "example:gateway": "tsx examples/bank-gateway.ts"
   },
   "dependencies": {

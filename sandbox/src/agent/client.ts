@@ -279,7 +279,15 @@ export class SandboxAgentClient {
       headers: { ...this.restHeaders(signed), 'content-type': 'application/json' },
       body: JSON.stringify(body),
     });
-    return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+    // Decision receipts (experimental): what the bank decided, signed by the bank, with the payee disclosure.
+    const receipt = res.headers.get('plenipo-receipt') ?? undefined;
+    return {
+      status: res.status,
+      body: (await res.json()) as Record<string, unknown>,
+      ...(receipt
+        ? { receipt: { receipt, disclosures: (res.headers.get('plenipo-receipt-disclosures') ?? '').split(',').filter(Boolean), outcome: res.headers.get('plenipo-outcome-receipt') ?? undefined } }
+        : {}),
+    };
   }
 
   private restHeaders(signed: { chain: MandateChain; invocation: string }): Record<string, string> {
