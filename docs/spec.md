@@ -443,7 +443,10 @@ decisions a conforming verifier reaches, with the trusted PID provider key and t
 each. `npm run vectors` regenerates them; the committed file is the reference. The runner in
 [`conformance/`](../conformance/README.md) checks an implementation against them, by default the package
 as published on npm. [`test-vectors/plenipo-0.3.json`](../test-vectors/plenipo-0.3.json) holds the cases of the
-profile 0.3 draft on limits per period; a verifier of profile 0.2 refuses those mandates.
+profile 0.3 draft on limits per period and on catalogs; a verifier of profile 0.2 refuses those mandates. For the
+catalog cases the file lists `catalogIssuers`, and a vector lists in `verifier.catalogs` the signed catalog versions
+the verifier holds, loaded against those issuers at `verifier.now`, with `verifier.requireCatalog` when the verifier
+accepts only mandates built under a catalog profile.
 
 ## 11. Versioning
 

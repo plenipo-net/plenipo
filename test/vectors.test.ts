@@ -1,16 +1,25 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { InMemoryNonceStore, InMemorySpendingLedger, verifyAuthorization, type MandateChain, type TrustedIssuer } from '../src/index.js';
+import {
+  InMemoryNonceStore,
+  InMemorySpendingLedger,
+  loadCatalog,
+  verifyAuthorization,
+  type CatalogIssuer,
+  type MandateChain,
+  type TrustedIssuer,
+} from '../src/index.js';
 
 interface VectorFile {
   profile: string;
   trustedIssuers: TrustedIssuer[];
+  catalogIssuers?: CatalogIssuer[];
   vectors: {
     id: string;
     description: string;
     chain: MandateChain;
     invocation: string;
-    verifier: { audience: string; now: number; expected?: Record<string, unknown> };
+    verifier: { audience: string; now: number; expected?: Record<string, unknown>; catalogs?: string[]; requireCatalog?: boolean };
     expect: { decision: 'ALLOW' | 'DENY'; code?: string; at?: number };
   }[];
 }
@@ -28,6 +37,7 @@ describe.each(files.map((file) => [file.profile, file] as const))('test vectors 
 
   for (const v of file.vectors) {
     it(`${v.id}: ${v.description}`, async () => {
+      const catalogs = await Promise.all((v.verifier.catalogs ?? []).map((t) => loadCatalog(t, { issuers: file.catalogIssuers ?? [], now: v.verifier.now })));
       const d = await verifyAuthorization(v.chain, v.invocation, {
         trustedIssuers: file.trustedIssuers,
         audience: v.verifier.audience,
@@ -35,6 +45,8 @@ describe.each(files.map((file) => [file.profile, file] as const))('test vectors 
         nonces: new InMemoryNonceStore(),
         ledger: new InMemorySpendingLedger(),
         ...(v.verifier.expected ? { expected: v.verifier.expected } : {}),
+        ...(catalogs.length ? { catalogs } : {}),
+        ...(v.verifier.requireCatalog ? { requireCatalog: true } : {}),
       });
       expect(d.decision).toBe(v.expect.decision);
       if (v.expect.code) expect(d).toMatchObject({ code: v.expect.code });

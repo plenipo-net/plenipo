@@ -36,4 +36,7 @@ another language through a child process or HTTP; the runner only compares outco
 ```
 
 `--vectors <file>` runs another vector file of the same format. `../test-vectors/plenipo-0.3.json` holds the
-cases of the profile 0.3 draft (limits per day, week and month); releases up to 0.14.1 refuse those mandates.
+cases of the profile 0.3 draft (limits per day, week and month, and catalogs of customer profiles); releases up to
+0.14.1 refuse the limits per period, and releases before 0.16.0 refuse the catalog member. An adapter loads the
+signed catalogs of `verifier.catalogs` against the file's `catalogIssuers` and passes `verifier.requireCatalog`, as
+`implementations/plenipo-npm.mjs` does.
