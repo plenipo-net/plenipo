@@ -2,7 +2,8 @@
 
 Plenipo is a public beta since 22 December 2026, with no external security audit yet. This is the
 direction, not a commitment to dates. Phase 2b (pilot readiness) closed that day: the EUDI reference
-wallet with the mandate consent screen runs as a signed Android build and as a TestFlight build on iPhone.
+wallet with the mandate consent screen runs as a signed Android build and as a TestFlight build on iPhone,
+public since 23 December 2026 (<https://testflight.apple.com/join/5mH3BrCE>).
 
 ## Next
 
