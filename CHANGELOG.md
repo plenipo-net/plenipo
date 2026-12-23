@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- Decision receipts, format 0.2 (experimental): a receipt says who decided. `by: 'verifier'` for the verifier's
+  decision; `by: 'service'` for a refusal by the service after the verifier allowed (`createServiceDenyReceipt`,
+  `ReceiptIssuer.forServiceDeny`), with a code from a closed list: `POLICY_DENIED`, `PLATFORM_NOT_ADMITTED`,
+  `STEP_UP_DENIED`, `STEP_UP_EXPIRED`, `INVOCATION_MISMATCH`, `SERVICE_REFUSED`. Fraud and anti-money-laundering
+  refusals use `SERVICE_REFUSED`, with no score and no reason. An ALLOW says how a payment above a threshold was
+  confirmed (`confirmed: 'wallet'`, from a checked wallet confirmation, or `'sca'`, stated by the service).
+  The gateway now receipts its own refusals after an ALLOW: the `policy` hook (`POLICY_DENIED`) and the route check
+  (`INVOCATION_MISMATCH`). Checkers accept 0.1 and 0.2, in TypeScript and in Python; vectors in
+  `test-vectors/receipts-0.2.json`, and `receipts-0.1.json` unchanged. Upgrading: a checker of 0.17 refuses a
+  receipt of format 0.2.
+
 ## 0.17.0 (23 December 2026)
 
 Python package 0.2.0: `verify_receipt` and `verify_outcome_receipt` check decision and outcome receipts offline.

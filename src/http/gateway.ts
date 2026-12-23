@@ -14,7 +14,7 @@
 import type { SpendingLedger } from '../registry.js';
 import { DEFAULT_MAX_REPLAY_BYTES, MAX_STORED_RESULT_BYTES, type AttemptOutcome, type IdempotencyStore } from '../idempotency.js';
 import type { AuditLog } from '../audit.js';
-import { createReceiptIssuer, isReceiptIssuer, type DecisionReceipt, type ReceiptIssuer, type ReceiptIssuerOptions } from '../receipt.js';
+import { createReceiptIssuer, isReceiptIssuer, type DecisionReceipt, type ReceiptIssuer, type ReceiptIssuerOptions, type ServiceDenyCode } from '../receipt.js';
 import type { Amount, Decision } from '../types.js';
 import { verifyAuthorization, type VerifyOptions } from '../verify.js';
 import {
@@ -185,8 +185,9 @@ export interface GatewayOptions extends HeaderLimits, ProblemResponseOptions {
    * returns it in `Plenipo-Receipt`, with the disclosures of the salted payee in `Plenipo-Receipt-Disclosures`
    * (comma-separated). An ALLOW gets one; `handle` also returns the outcome receipt in `Plenipo-Outcome-Receipt`.
    * A DENY gets one once its invocation was verified, within `denyPerMinute` per root mandate. Refusals of the gateway
-   * itself after an ALLOW (route mismatch, policy, audit) get none. A receipt that cannot be signed is reported to
-   * `onError` and left out: it never fails the request.
+   * itself after an ALLOW get a receipt with `by: 'service'` (`POLICY_DENIED`, `INVOCATION_MISMATCH` for a route
+   * that does not carry what the invocation names); a refusal because the audit log is unavailable gets none. A
+   * receipt that cannot be signed is reported to `onError` and left out: it never fails the request.
    */
   receipts?: ReceiptIssuerOptions | ReceiptIssuer;
 }
@@ -757,6 +758,16 @@ export function createGateway(opts: GatewayOptions): Gateway {
     return { kind: 'deny', response: problemResponse(problem, opts), problem, decision: audit.decision };
   }
 
+  /**
+   * Adds the receipt of a refusal by the gateway itself after the verifier allowed (`by: 'service'`). A refusal
+   * because the audit log is unavailable is not a decision about the call and gets none.
+   */
+  async function serviceDenied(result: AuthorizeResult, allowed: Decision, code: ServiceDenyCode, invocation: string): Promise<AuthorizeResult> {
+    if (result.kind !== 'deny' || !receipts?.forServiceDeny) return result;
+    const receipt = await receipts.forServiceDeny(allowed, code, invocation, opts.verify.audience);
+    return { ...result, response: withReceiptHeaders(result.response, receipt) };
+  }
+
   const duplicates: IdempotencyStore | undefined = opts.verify.duplicates;
 
   /**
@@ -887,11 +898,16 @@ export function createGateway(opts: GatewayOptions): Gateway {
     // have been checked against a value the request does not carry.
     if ((route.counterparty === null && allowed.invocation.counterparty !== undefined) || (route.amount === null && allowed.invocation.amount !== undefined)) {
       await release();
-      return deny(info, DENY_PROBLEMS.INVOCATION_MISMATCH, {
-        reason: 'invocation declares a counterparty or amount that this route does not carry',
-        invocation: parsed.invocation,
-        mandateIds: allowed.path.map((p) => p.mandate_id),
-      });
+      return serviceDenied(
+        await deny(info, DENY_PROBLEMS.INVOCATION_MISMATCH, {
+          reason: 'invocation declares a counterparty or amount that this route does not carry',
+          invocation: parsed.invocation,
+          mandateIds: allowed.path.map((p) => p.mandate_id),
+        }),
+        allowed,
+        'INVOCATION_MISMATCH',
+        parsed.invocation,
+      );
     }
 
     if (opts.policy) {
@@ -903,11 +919,16 @@ export function createGateway(opts: GatewayOptions): Gateway {
       }
       if (!ok) {
         await release();
-        return deny(info, GATEWAY_PROBLEMS.policy_denied, {
-          reason: 'refused by the service policy',
-          invocation: parsed.invocation,
-          mandateIds: allowed.path.map((p) => p.mandate_id),
-        });
+        return serviceDenied(
+          await deny(info, GATEWAY_PROBLEMS.policy_denied, {
+            reason: 'refused by the service policy',
+            invocation: parsed.invocation,
+            mandateIds: allowed.path.map((p) => p.mandate_id),
+          }),
+          allowed,
+          'POLICY_DENIED',
+          parsed.invocation,
+        );
       }
     }
 
