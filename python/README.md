@@ -4,7 +4,7 @@ The agent side of [Plenipo](https://github.com/plenipo-net/plenipo/blob/main/doc
 person approved, sign what the agent is about to do, send it over HTTP or MCP, and delegate a narrower
 mandate to another agent. Verification stays on the bank side, in the TypeScript library of this repository.
 
-Status: 0.1.2, experimental, released with Plenipo 0.16.0 ([#40](https://github.com/plenipo-net/plenipo/issues/40)).
+Status: 0.2.0, experimental, released with Plenipo 0.17.0 ([#40](https://github.com/plenipo-net/plenipo/issues/40)).
 Install it with `pip install plenipo`. The library does no network
 I/O: it signs and encodes, and the agent sends the request with the HTTP or MCP client it already uses.
 
