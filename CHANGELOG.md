@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.17.0 (23 December 2026)
+
+Python package 0.2.0: `verify_receipt` and `verify_outcome_receipt` check decision and outcome receipts offline.
+No change to profile 0.3 or to what agents and wallets sign.
 
 - Formal models in `formal/`, for reviewers and auditors: the spending ledger as a state machine in Alloy 6, with
   an inductive invariant (rows equal reservations, an action that ran is always counted, money moved stays within
@@ -29,7 +32,8 @@
   (`_meta['plenipo/receipt']`) and the verifier service (`receipts` in the configuration, `/receipt-keys` on the admin
   listener) sign them, at most `denyPerMinute` refusals per root mandate, never wait more than `timeoutMs` for a
   signer and never fail a call when a receipt cannot be signed; receipt headers or `_meta` set by the API or the tool
-  are removed. One issuer (`createReceiptIssuer`) can be shared by a gateway and every tool. The sandbox bank returns them on its PSD2-like API and checks them in the browser at `/receipts/verify`.
+  are removed. One issuer (`createReceiptIssuer`) can be shared by a gateway and every tool. The sandbox bank
+  returns them on its PSD2-like API and checks them in the browser at `/receipts/verify`.
   Python package: `verify_receipt`, `verify_outcome_receipt`. Vectors in `test-vectors/receipts-0.1.json`.
 - A DENY decision carries `invocation` when it came after the invocation was verified.
 - Status: public beta (README, ROADMAP), with no external security audit yet. Phase 2b closed with the

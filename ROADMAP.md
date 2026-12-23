@@ -26,6 +26,10 @@ Shipped as separate packages, both contributed by @lucarocchi: `plenipo-aws-kms`
 through PKCS#11 (#39), tested against SoftHSM2 and not yet on a hardware HSM. Both sign delegations,
 invocations, request objects, status lists and audit log records.
 
+Shipped in 0.17.0: decision receipts, signed by the verifier and checked offline (experimental, outside the
+scope of the audit in #91), with `verify_receipt` in the Python package 0.2.0; 32 test vectors of several steps
+that share their stores; and formal models of the spending ledger and of attenuation in Alloy 6.
+
 Shipped in 0.16.0: catalogs of delegable permissions and customer profiles, signed by the relying party,
 with root mandates that name the version and profile they were built under (spec section 2.5); wallet errors
 posted unencrypted are reported with their code; and where the IT-Wallet proposal
