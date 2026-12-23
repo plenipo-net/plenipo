@@ -448,6 +448,15 @@ catalog cases the file lists `catalogIssuers`, and a vector lists in `verifier.c
 the verifier holds, loaded against those issuers at `verifier.now`, with `verifier.requireCatalog` when the verifier
 accepts only mandates built under a catalog profile.
 
+[`test-vectors/plenipo-0.3-sequences.json`](../test-vectors/plenipo-0.3-sequences.json) holds sequence vectors, for
+what a single call cannot show: cumulative totals and counts of payments, a reservation released or left pending,
+replay and stale invocations, idempotency keys and duplicates, revocation of a mandate or of the PID between two
+calls, a wallet confirmation spent once, and delegations that break attenuation. A sequence vector lists `steps`,
+verified in order against the same stores, each with its own `now` and, after an ALLOW, the `outcome` with which the
+step is settled. The file carries the status lists the steps read, keyed by URI, and the keys that may sign the
+status lists of mandates (`statusIssuers`); a URI that is not in the vector cannot be obtained, so no vector needs
+the network. `npm run vectors:sequences` regenerates the file.
+
 ## 11. Versioning
 
 The mandate member `v` names the format. A change that a verifier of the previous version would

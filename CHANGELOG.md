@@ -9,6 +9,15 @@
   stores or the delegation code changes. Their twins in `test/formal-properties.test.ts` run in every build:
   transitivity of `actionCovers`, `hostCovers` and `attenuationViolations`, and the in-memory and Postgres (PGlite)
   ledgers driven through random steps against the same state machine.
+- Sequence vectors in `test-vectors/plenipo-0.3-sequences.json` (32 vectors, 56 steps): steps verified in order
+  against the same stores, for what one call cannot show. Totals and counts of payments across calls, a payment
+  released or left pending, a total shared by a delegated chain, a limit per day across midnight UTC, replay and
+  stale or future invocations, idempotency keys (retry after execution, conflict, freed key, unknown outcome),
+  duplicates, mandate status lists (valid, revoked, suspended, unavailable, signed by an untrusted key, revoked
+  between two calls), a revoked PID, delegations that raise a limit, drop the total, outlive the parent, add a payee,
+  name another parent or are not allowed, tampered transaction data, an untrusted PID provider, and a wallet
+  confirmation spent once. The file carries its status lists, so no vector needs the network. The conformance runner
+  runs them through `verifySequence` and reports implementations without it as skipped; spec section 10.
 - Status: public beta (README, ROADMAP), with no external security audit yet. Phase 2b closed with the
   TestFlight build of the iOS test wallet.
 - Sandbox: when the PID of the person who approved a mandate matches no account, the bank says which value

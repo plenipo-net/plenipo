@@ -2,6 +2,8 @@
  * Generates the interoperability test vectors in test-vectors/. Run with `npm run vectors`, which writes every
  * file, or `npm run vectors -- 0.3` for one profile: plenipo-0.2.json is the reference for profile 0.2, and
  * plenipo-0.3.json holds the cases of the profile 0.3 draft that a 0.2 verifier refuses as unknown members.
+ * Vectors of several steps that share their stores are in plenipo-0.3-sequences.json, from
+ * scripts/generate-sequence-vectors.ts (`npm run vectors:sequences`).
  *
  * Every vector is a chain, an invocation and the verifier inputs that decide it, with the decision a
  * conforming verifier must reach. Signatures are ECDSA and therefore not reproducible byte for byte:

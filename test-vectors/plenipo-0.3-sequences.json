@@ -1,0 +1,1065 @@
+{
+  "profile": "plenipo-0.3",
+  "kind": "sequences",
+  "generated": "2026-12-22",
+  "notes": "Each vector is a sequence of steps verified in order against the same stores: a fresh nonce store and spending ledger per vector, and, where verifier.idempotency or verifier.duplicates is true, a fresh idempotency store or duplicate store (lease 300 s, retention 24 h, on the vector clock). Verify each step at its own now, with the trusted issuers below, no revocation registry and no status cache: the status lists of a step are those of the step, or else of the vector, keyed by URI, and a URI that is absent cannot be obtained. Status lists of mandates are trusted when signed by one of statusIssuers. After an ALLOW, settle the step as its outcome says (default executed): executed commits the reservations and ends idempotency and duplicate records as executed, not_executed releases them, unknown leaves the reservations pending and ends the records as unknown. The PID provider pid-provider-outsider.test is deliberately not trusted. Where expect.code is absent only the decision is normative.",
+  "trustedIssuers": [
+    {
+      "iss": "https://pid-provider.test",
+      "jwk": {
+        "key_ops": [
+          "verify"
+        ],
+        "ext": true,
+        "kty": "EC",
+        "x": "q6AcKvXS8pYvSvGbcsCWrhx1ozkRF-VosCSU6mg88jo",
+        "y": "3EnDRBZA_HVDQnrHTJyv3bsS9z1XtBNgr-sNV6JytHY",
+        "crv": "P-256"
+      },
+      "withoutStatusList": true
+    },
+    {
+      "iss": "https://pid-provider-status.test",
+      "jwk": {
+        "key_ops": [
+          "verify"
+        ],
+        "ext": true,
+        "kty": "EC",
+        "x": "r5EReH5zBa4verrRceWCFHauZjW0Yfv8J3cgKS3Gf_I",
+        "y": "wmi2wg_Mk3dQukUvbXPB1jFuDky4jPUymXWclUpER0Q",
+        "crv": "P-256"
+      }
+    }
+  ],
+  "statusIssuers": [
+    {
+      "iss": "https://platform.example",
+      "jwk": {
+        "kty": "EC",
+        "x": "4I3w_MRC9yZ3YGk65DeLsxi_kVRksz70cv_A-1zAPIE",
+        "y": "QNqFFmWZilr8iGj41WJMkrAJGIbXyyKFZ-ZMmSACRgw",
+        "crv": "P-256"
+      }
+    }
+  ],
+  "vectors": [
+    {
+      "id": "seq-total-third-payment",
+      "description": "Three payments within the per-operation limit; the third would take the sum above the total, and a refused payment reserves nothing, so the rest of the total can still be spent.",
+      "chain": {
+        "root": {
+          "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIiwiYWNjb3VudHMucmVhZCJdLCJhZ2VudCI6eyJqd2siOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiI5RktIa0x6bnpEMDliZi1VODF1YzVOXzZhSmFCaW5JWExjTFY2a2VxUkFzIiwieSI6IklSMTlLSUxSNVhtTHNTRWxiMWtEOUR6MDlOUHpaYWIxWWZBY1o3UXdTMXcifX0sImNvdW50ZXJwYXJ0aWVzIjpbImFjcXVhdml2YS5leGFtcGxlIiwibHVtZW4tZW5lcmdpYS5leGFtcGxlIl0sImV4cCI6MTgwMDU1NzE5OSwiaWQiOiIzZDdmNmZiMi05MTVkLTRmYmQtODcxMS00ZmFiN2U2OGNhYzkiLCJsaW1pdHMiOnsiY3VycmVuY3kiOiJFVVIiLCJwZXJfb3BlcmF0aW9uIjoxNTAwMCwidG90YWwiOjMwMDAwfSwibmJmIjoxNzk3OTY1MTk5LCJ2IjoiMC4xIn0sInR5cGUiOiJwbGVuaXBvX21hbmRhdGUifQ",
+          "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiI0YWY5YjA3Ni1mYzk0LTRhODktOTJkMC00Mjg1NjY0YTM4ZjQiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyJzSFp4SGhGX0lUWEtxdVJUTTB3ZlJUdWpkOTVfUFFiNVJNaHh2MFYzZENRIl0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.lCo8_xu3iRAOQWQOWvmdFPUCa_rsSC2DXyZEmiRaY1wYKgLjW6VjpItgFPM8OLm6s-e4e3rKY6fWS8xMpB2FiQ"
+        },
+        "delegations": []
+      },
+      "verifier": {
+        "audience": "https://bank.example"
+      },
+      "steps": [
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiM2Q3ZjZmYjItOTE1ZC00ZmJkLTg3MTEtNGZhYjdlNjhjYWM5IiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MTIwMDAsImN1cnJlbmN5IjoiRVVSIn0sImF1ZCI6Imh0dHBzOi8vYmFuay5leGFtcGxlIiwibm9uY2UiOiJjYWRjZmJmOC1iYTdhLTQ2NzYtYjVjYS1hYzRiYjA0ZjkzZGIiLCJpYXQiOjE3OTc5NjUxOTksImNoYWluX2hhc2giOiJpSXJFNnZFc1hDUUxuZWRFbE9Fa01fRlZLR1hSZFlXOFE4RTBjNHJGMkNjIn0.gBFsInah975GLazntsOcP_rrWygMtPu57ipv8VxijDAXmECo0VxvHST4pK_XmezXK-yHS3AU_6j3TpS-lvIQ6w",
+          "now": 1797965200,
+          "expect": {
+            "decision": "ALLOW"
+          }
+        },
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiM2Q3ZjZmYjItOTE1ZC00ZmJkLTg3MTEtNGZhYjdlNjhjYWM5IiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJsdW1lbi1lbmVyZ2lhLmV4YW1wbGUiLCJhbW91bnQiOnsidmFsdWUiOjEyMDAwLCJjdXJyZW5jeSI6IkVVUiJ9LCJhdWQiOiJodHRwczovL2JhbmsuZXhhbXBsZSIsIm5vbmNlIjoiYzRhNjQyYzAtY2EyYS00MzVjLWFiN2MtM2U4MTJkMjJmYzY1IiwiaWF0IjoxNzk3OTY1MjA5LCJjaGFpbl9oYXNoIjoiaUlyRTZ2RXNYQ1FMbmVkRWxPRWtNX0ZWS0dYUmRZVzhROEUwYzRyRjJDYyJ9.DXimn4rK_RdiCL2FE5pBT483a5l8d-VAmqVc_sj22BeSyXU5hJoEdyYeqcv6_i1GwPpcXJwYYHd_AJq6bVNN0w",
+          "now": 1797965210,
+          "expect": {
+            "decision": "ALLOW"
+          }
+        },
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiM2Q3ZjZmYjItOTE1ZC00ZmJkLTg3MTEtNGZhYjdlNjhjYWM5IiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MTIwMDAsImN1cnJlbmN5IjoiRVVSIn0sImF1ZCI6Imh0dHBzOi8vYmFuay5leGFtcGxlIiwibm9uY2UiOiJiNWYyZjNmMS0xNGVjLTQxYzAtYmViMS1lNThkYTdmNjY2MWMiLCJpYXQiOjE3OTc5NjUyMTksImNoYWluX2hhc2giOiJpSXJFNnZFc1hDUUxuZWRFbE9Fa01fRlZLR1hSZFlXOFE4RTBjNHJGMkNjIn0.BzLwluGTLfsAEOtMbx2xuXE31x5D7y5aFoqqekv_8FZaUFpsXN4q2LcE4kOFzV5iTL_2Hr7lXAfLcThgSTOGmw",
+          "now": 1797965220,
+          "expect": {
+            "decision": "DENY",
+            "code": "LIMIT_TOTAL"
+          }
+        },
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiM2Q3ZjZmYjItOTE1ZC00ZmJkLTg3MTEtNGZhYjdlNjhjYWM5IiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6NjAwMCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6IjY3M2YzNWRjLTdhMjgtNDllMi1hNThiLTAzZTNlNTEzOTE1ZCIsImlhdCI6MTc5Nzk2NTIyOSwiY2hhaW5faGFzaCI6ImlJckU2dkVzWENRTG5lZEVsT0VrTV9GVktHWFJkWVc4UThFMGM0ckYyQ2MifQ.0H_7scFbL3-fHJ5-q35iNg820jwwfvHsROR6oMW9gaYH8wW_5SbXqykG-oL0l_DYBsEEI54yHhs7JGztaa7zcg",
+          "now": 1797965230,
+          "expect": {
+            "decision": "ALLOW"
+          }
+        }
+      ]
+    },
+    {
+      "id": "seq-not-executed-frees-budget",
+      "description": "A payment that certainly did not run is released, so its amount can be spent again; the total still holds.",
+      "chain": {
+        "root": {
+          "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIiwiYWNjb3VudHMucmVhZCJdLCJhZ2VudCI6eyJqd2siOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiI5RktIa0x6bnpEMDliZi1VODF1YzVOXzZhSmFCaW5JWExjTFY2a2VxUkFzIiwieSI6IklSMTlLSUxSNVhtTHNTRWxiMWtEOUR6MDlOUHpaYWIxWWZBY1o3UXdTMXcifX0sImNvdW50ZXJwYXJ0aWVzIjpbImFjcXVhdml2YS5leGFtcGxlIiwibHVtZW4tZW5lcmdpYS5leGFtcGxlIl0sImV4cCI6MTgwMDU1NzE5OSwiaWQiOiIyZmY0N2U2Ni04ODBiLTQ0MTEtYmY3My1iODFmYjYwODNiY2MiLCJsaW1pdHMiOnsiY3VycmVuY3kiOiJFVVIiLCJwZXJfb3BlcmF0aW9uIjoxNTAwMCwidG90YWwiOjIwMDAwfSwibmJmIjoxNzk3OTY1MTk5LCJ2IjoiMC4xIn0sInR5cGUiOiJwbGVuaXBvX21hbmRhdGUifQ",
+          "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiI0MjY1OWE4ZS1mYmY4LTRkMTktODI4Yi0wNWQyMTZiZTA0YTMiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyI0MEZMTzE0c3luT0hIaEExanJOU1FSRWhPaXBJWUVtd01mdG1tSWgxaG9jIl0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.UdKcM_mrIZhLpjwOrinEb4enKyuTW4AhOOpde3d5uLeVRzy8ic5dXTGzge96hb6t5DKk9x9MUGFIEbTkDPHLJw"
+        },
+        "delegations": []
+      },
+      "verifier": {
+        "audience": "https://bank.example"
+      },
+      "steps": [
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiMmZmNDdlNjYtODgwYi00NDExLWJmNzMtYjgxZmI2MDgzYmNjIiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MTUwMDAsImN1cnJlbmN5IjoiRVVSIn0sImF1ZCI6Imh0dHBzOi8vYmFuay5leGFtcGxlIiwibm9uY2UiOiJkMmU0ZWM2NC03MTExLTRhZTEtOTA0ZC1jN2Q4YWM0MjkzZjIiLCJpYXQiOjE3OTc5NjUxOTksImNoYWluX2hhc2giOiJaTmlpb3QyM25MUDJkVjF3M0hXeW9TRzJqRWVZRllSMTNyVnRfZ3M0WlpjIn0.6FjJXFAhcjzYEIUCGxJk14H8WRtBzHffsH31jv6Rq96bMMC31nwA6GED8IcssVEi868ZYksoAMiENu5pK39FaQ",
+          "now": 1797965200,
+          "outcome": "not_executed",
+          "expect": {
+            "decision": "ALLOW"
+          }
+        },
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiMmZmNDdlNjYtODgwYi00NDExLWJmNzMtYjgxZmI2MDgzYmNjIiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MTUwMDAsImN1cnJlbmN5IjoiRVVSIn0sImF1ZCI6Imh0dHBzOi8vYmFuay5leGFtcGxlIiwibm9uY2UiOiJmMjJlNTNmMy1lODkyLTQ0MWUtODYwOS02MzdkODU2Mzk4ZGQiLCJpYXQiOjE3OTc5NjUyMDksImNoYWluX2hhc2giOiJaTmlpb3QyM25MUDJkVjF3M0hXeW9TRzJqRWVZRllSMTNyVnRfZ3M0WlpjIn0.K1b-Ii9uToxecaPlCKK4BA44j6OW1sg687kpDdbuAIBwbs9zliXvLj6KKx-MEIXIiUNnijc0LgyYHUZeIFC8jw",
+          "now": 1797965210,
+          "expect": {
+            "decision": "ALLOW"
+          }
+        },
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiMmZmNDdlNjYtODgwYi00NDExLWJmNzMtYjgxZmI2MDgzYmNjIiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJsdW1lbi1lbmVyZ2lhLmV4YW1wbGUiLCJhbW91bnQiOnsidmFsdWUiOjYwMDAsImN1cnJlbmN5IjoiRVVSIn0sImF1ZCI6Imh0dHBzOi8vYmFuay5leGFtcGxlIiwibm9uY2UiOiI0MzBjM2EyMy1iMDRhLTQ1ZDctYTJlOC03NzI1YmE4OWQ5MzIiLCJpYXQiOjE3OTc5NjUyMTksImNoYWluX2hhc2giOiJaTmlpb3QyM25MUDJkVjF3M0hXeW9TRzJqRWVZRllSMTNyVnRfZ3M0WlpjIn0.kcFou62Ku6pJnYkw6tRZhIYHH1QnQjLUN0VWEBHyiiPC30CCZ0txfSkEMGZdtA-J_g-fF9K_6tGQFWMRMzvP1A",
+          "now": 1797965220,
+          "expect": {
+            "decision": "DENY",
+            "code": "LIMIT_TOTAL"
+          }
+        }
+      ]
+    },
+    {
+      "id": "seq-unknown-outcome-counts",
+      "description": "A payment whose outcome is unknown stays reserved and counts against the total.",
+      "chain": {
+        "root": {
+          "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIiwiYWNjb3VudHMucmVhZCJdLCJhZ2VudCI6eyJqd2siOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiI5RktIa0x6bnpEMDliZi1VODF1YzVOXzZhSmFCaW5JWExjTFY2a2VxUkFzIiwieSI6IklSMTlLSUxSNVhtTHNTRWxiMWtEOUR6MDlOUHpaYWIxWWZBY1o3UXdTMXcifX0sImNvdW50ZXJwYXJ0aWVzIjpbImFjcXVhdml2YS5leGFtcGxlIiwibHVtZW4tZW5lcmdpYS5leGFtcGxlIl0sImV4cCI6MTgwMDU1NzE5OSwiaWQiOiJjNjQyZWUyYS0wODMzLTQ5ODgtYmY2Ni03ZjBjOTlmNmVhMjUiLCJsaW1pdHMiOnsiY3VycmVuY3kiOiJFVVIiLCJwZXJfb3BlcmF0aW9uIjoxNTAwMCwidG90YWwiOjIwMDAwfSwibmJmIjoxNzk3OTY1MTk5LCJ2IjoiMC4xIn0sInR5cGUiOiJwbGVuaXBvX21hbmRhdGUifQ",
+          "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiI3MDZmZjcxZS0zMGIxLTQ0MGItOWQ5Ni1hYzk2MTI2YTdjYzAiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyJ6OUVscE85TDgzanNHc2hYanF0d2drcER2YVF3TDNFSVBUNVB4bmpfNUc4Il0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.RPjurIPONa3SmGN7Hb_m4eMNgsjDXu87HMZAZYxrYyE8D569kfVJuj2joCDIHHASgbT4yRJsB3p1ppPhAovVAQ"
+        },
+        "delegations": []
+      },
+      "verifier": {
+        "audience": "https://bank.example"
+      },
+      "steps": [
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiYzY0MmVlMmEtMDgzMy00OTg4LWJmNjYtN2YwYzk5ZjZlYTI1IiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MTUwMDAsImN1cnJlbmN5IjoiRVVSIn0sImF1ZCI6Imh0dHBzOi8vYmFuay5leGFtcGxlIiwibm9uY2UiOiJiZDg3ZWZhNi03NmQ4LTRmZGQtOTZhMy1lMjBkMzM1MWY2OTQiLCJpYXQiOjE3OTc5NjUxOTksImNoYWluX2hhc2giOiJRN3Vwa09ZdUtLNF81clJSN1Z1WFR5R3RDV25yMTh2SGZyUUxUbVJwdlgwIn0.S3SGC3m_AWfHd4LF4NQMczWe3PnDzQcRBXp_M3bQnwCUw9zSRfhVNXFsqHJwCbnMm33uDl9u2U4NW9nO-uZ-GA",
+          "now": 1797965200,
+          "outcome": "unknown",
+          "expect": {
+            "decision": "ALLOW"
+          }
+        },
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiYzY0MmVlMmEtMDgzMy00OTg4LWJmNjYtN2YwYzk5ZjZlYTI1IiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJsdW1lbi1lbmVyZ2lhLmV4YW1wbGUiLCJhbW91bnQiOnsidmFsdWUiOjYwMDAsImN1cnJlbmN5IjoiRVVSIn0sImF1ZCI6Imh0dHBzOi8vYmFuay5leGFtcGxlIiwibm9uY2UiOiJiZTJhYWNhZS0yYTUzLTQ0MWQtYTI4ZS1iYWJhYWRkN2Y4OTEiLCJpYXQiOjE3OTc5NjUyMDksImNoYWluX2hhc2giOiJRN3Vwa09ZdUtLNF81clJSN1Z1WFR5R3RDV25yMTh2SGZyUUxUbVJwdlgwIn0.guVZYdX_chV-rDsEJsp6_4Bb5A9avCLGa48EFGip5tvg6cCslu9XpwnsGgXuelQb7tgTbADhFe_tJMqwAyC-gg",
+          "now": 1797965210,
+          "expect": {
+            "decision": "DENY",
+            "code": "LIMIT_TOTAL"
+          }
+        }
+      ]
+    },
+    {
+      "id": "seq-max-operations",
+      "description": "A mandate for at most two payments refuses the third, whatever its amount.",
+      "chain": {
+        "root": {
+          "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIiwiYWNjb3VudHMucmVhZCJdLCJhZ2VudCI6eyJqd2siOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiI5RktIa0x6bnpEMDliZi1VODF1YzVOXzZhSmFCaW5JWExjTFY2a2VxUkFzIiwieSI6IklSMTlLSUxSNVhtTHNTRWxiMWtEOUR6MDlOUHpaYWIxWWZBY1o3UXdTMXcifX0sImNvdW50ZXJwYXJ0aWVzIjpbImFjcXVhdml2YS5leGFtcGxlIiwibHVtZW4tZW5lcmdpYS5leGFtcGxlIl0sImV4cCI6MTgwMDU1NzE5OSwiaWQiOiI5YjY1NTJiMy1kNmEzLTRjZWUtYTE4My1iMjk2MjBkY2U5NWYiLCJsaW1pdHMiOnsiY3VycmVuY3kiOiJFVVIiLCJtYXhfb3BlcmF0aW9ucyI6MiwicGVyX29wZXJhdGlvbiI6MTUwMDB9LCJuYmYiOjE3OTc5NjUxOTksInYiOiIwLjEifSwidHlwZSI6InBsZW5pcG9fbWFuZGF0ZSJ9",
+          "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiI2NGVkYzk1OS1mYzlhLTRiYjItYTNmMC0yZjNhMGEwOTFhMWMiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyJwTjZWckVZMGt4ZjdKMk9kcFhQcGhRWHRHUHF1X01uUzVJUGdUNExKZWFnIl0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.C3NLeDkbT2ZndBKwpFRqR9FHJHS_4NSkcPmMepyhAlph98yQ1imlmqcIptdbPd2fes2OjS1w46jKRV-izDEhiQ"
+        },
+        "delegations": []
+      },
+      "verifier": {
+        "audience": "https://bank.example"
+      },
+      "steps": [
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiOWI2NTUyYjMtZDZhMy00Y2VlLWExODMtYjI5NjIwZGNlOTVmIiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MTAwMCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6IjE2ZTExZmQ0LTM0YzctNDhiYi1hN2FjLTQ0ZGE3ZTUyZDI5OSIsImlhdCI6MTc5Nzk2NTE5OSwiY2hhaW5faGFzaCI6Ii12RGszNFdXY3Z4ZVEyYzRwYmdRZUtjaExkek5lZFpyM0ZiOHVDN1p0MmMifQ.wONfD-vVMKavh85egUPq0jVBuN3hacaQVfncE61jcH26yzo8-5GbhxZNKrLjHCIQVyQm8EFnSWy0hX_k6D9dIA",
+          "now": 1797965200,
+          "expect": {
+            "decision": "ALLOW"
+          }
+        },
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiOWI2NTUyYjMtZDZhMy00Y2VlLWExODMtYjI5NjIwZGNlOTVmIiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MTAwMCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6ImYyMTU3MjdiLTBjODktNDcwNS04NGM2LTM5ZTg0NjFmMmUzMSIsImlhdCI6MTc5Nzk2NTIwOSwiY2hhaW5faGFzaCI6Ii12RGszNFdXY3Z4ZVEyYzRwYmdRZUtjaExkek5lZFpyM0ZiOHVDN1p0MmMifQ.tL7hf62kAPe8IpFufNKQuo6uOtJr26OsgUW7rfs_CXvzGzvaJ2vfeNsBGVXQha-IUPvCvMplAYC1yybnC5BElQ",
+          "now": 1797965210,
+          "expect": {
+            "decision": "ALLOW"
+          }
+        },
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiOWI2NTUyYjMtZDZhMy00Y2VlLWExODMtYjI5NjIwZGNlOTVmIiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MSwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6IjNhYmQ1M2U5LTUzNjAtNDMzMC1iZjQ1LTcxM2JiZWVlNTgzNiIsImlhdCI6MTc5Nzk2NTIxOSwiY2hhaW5faGFzaCI6Ii12RGszNFdXY3Z4ZVEyYzRwYmdRZUtjaExkek5lZFpyM0ZiOHVDN1p0MmMifQ.DYTVjESppVqgrFqirt0zt2xqA6GM6meBQFdSUJXQThkF7qkBPS7P_kpyASQoRqbJHdctnd8ROo1qsO77TrWhuw",
+          "now": 1797965220,
+          "expect": {
+            "decision": "DENY",
+            "code": "LIMIT_OPERATIONS"
+          }
+        }
+      ]
+    },
+    {
+      "id": "seq-operation-released",
+      "description": "A payment that did not run gives its place back under a count of payments.",
+      "chain": {
+        "root": {
+          "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIiwiYWNjb3VudHMucmVhZCJdLCJhZ2VudCI6eyJqd2siOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiI5RktIa0x6bnpEMDliZi1VODF1YzVOXzZhSmFCaW5JWExjTFY2a2VxUkFzIiwieSI6IklSMTlLSUxSNVhtTHNTRWxiMWtEOUR6MDlOUHpaYWIxWWZBY1o3UXdTMXcifX0sImNvdW50ZXJwYXJ0aWVzIjpbImFjcXVhdml2YS5leGFtcGxlIiwibHVtZW4tZW5lcmdpYS5leGFtcGxlIl0sImV4cCI6MTgwMDU1NzE5OSwiaWQiOiI0YjJiNTFmNi1iYzQ5LTQ2ZjYtOGVkMi1mNzI0ZWYzODg1OTYiLCJsaW1pdHMiOnsiY3VycmVuY3kiOiJFVVIiLCJtYXhfb3BlcmF0aW9ucyI6MSwicGVyX29wZXJhdGlvbiI6MTUwMDB9LCJuYmYiOjE3OTc5NjUxOTksInYiOiIwLjEifSwidHlwZSI6InBsZW5pcG9fbWFuZGF0ZSJ9",
+          "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiJhYzFlNTAxYi1lMGY4LTQ4MDctYTMyYS0yMTM5ZDVhY2E1NmMiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyJ0a21Zam1GeUlicENMZjM5bFVFNnI0cVoxdDBLV2JzYWVDU2plaHE3R2IwIl0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.zkOwk5sG_w1O_SrB52mGYPAhm23l-ntDt0jj04vOCfXW0vvGesVa8agXmouO9BsqKaQ1WUhWjeVY2Hmo4neY5A"
+        },
+        "delegations": []
+      },
+      "verifier": {
+        "audience": "https://bank.example"
+      },
+      "steps": [
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiNGIyYjUxZjYtYmM0OS00NmY2LThlZDItZjcyNGVmMzg4NTk2IiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MTAwMCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6ImE0ZWJlMmIwLWNkMDQtNDI5ZC05NmM2LWRjYjE5YTM3MWUxNiIsImlhdCI6MTc5Nzk2NTE5OSwiY2hhaW5faGFzaCI6ImhsYnJVRHg1SkJSdTE5elJNd0VUU01OdWU5QVd2cDRrN0hFX0hiby02ZWcifQ.yJE3ccxAZT2qQChGnGSstutFaVjsyriVD5c4kqyaIK1tYWPIXKzMlDpr3rfAymcjqY2rUrw9DFzWJtihNkTkBA",
+          "now": 1797965200,
+          "outcome": "not_executed",
+          "expect": {
+            "decision": "ALLOW"
+          }
+        },
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiNGIyYjUxZjYtYmM0OS00NmY2LThlZDItZjcyNGVmMzg4NTk2IiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MTAwMCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6IjdjMzAxYWYzLTY0YzktNDIwNC1iNmUxLTA5MzYyMjE2NTZlZSIsImlhdCI6MTc5Nzk2NTIwOSwiY2hhaW5faGFzaCI6ImhsYnJVRHg1SkJSdTE5elJNd0VUU01OdWU5QVd2cDRrN0hFX0hiby02ZWcifQ.JF9OLtWg8T4UC_Kr3eyn4sr_gOmV10MZwYCzt4H1ntuVqklSc2Lf41eqnWYmjFsSQwmDhOs5Ypm4BKVyS0eWkA",
+          "now": 1797965210,
+          "expect": {
+            "decision": "ALLOW"
+          }
+        },
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiNGIyYjUxZjYtYmM0OS00NmY2LThlZDItZjcyNGVmMzg4NTk2IiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MTAwMCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6ImExYWMxYzc4LTQ5YzgtNDQ2MC04ODZiLWE1ZDgzZWRhYjA0NiIsImlhdCI6MTc5Nzk2NTIxOSwiY2hhaW5faGFzaCI6ImhsYnJVRHg1SkJSdTE5elJNd0VUU01OdWU5QVd2cDRrN0hFX0hiby02ZWcifQ.fp9a8rQySlHUhqhlKSrd7iR052VGHP_IZfo5yDrbkIGg7g18-niw5vFmMY9w6GqCDiCZNSDjsnXIrF-53MhHhg",
+          "now": 1797965220,
+          "expect": {
+            "decision": "DENY",
+            "code": "LIMIT_OPERATIONS"
+          }
+        }
+      ]
+    },
+    {
+      "id": "seq-total-shared-by-chain",
+      "description": "The parent agent spends under the root; the sub-agent then hits the total of the root, which counts both.",
+      "chain": {
+        "root": {
+          "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIiwiYWNjb3VudHMucmVhZCJdLCJhZ2VudCI6eyJqd2siOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiI5RktIa0x6bnpEMDliZi1VODF1YzVOXzZhSmFCaW5JWExjTFY2a2VxUkFzIiwieSI6IklSMTlLSUxSNVhtTHNTRWxiMWtEOUR6MDlOUHpaYWIxWWZBY1o3UXdTMXcifX0sImNvdW50ZXJwYXJ0aWVzIjpbImFjcXVhdml2YS5leGFtcGxlIiwibHVtZW4tZW5lcmdpYS5leGFtcGxlIl0sImRlbGVnYXRpb24iOnsibWF4X2RlcHRoIjoxfSwiZXhwIjoxODAwNTU3MTk5LCJpZCI6IjEzNDFiYTQzLTczNTItNDU3Mi05MTIyLWQ4ZmQzNDAxZmE5MSIsImxpbWl0cyI6eyJjdXJyZW5jeSI6IkVVUiIsInBlcl9vcGVyYXRpb24iOjE1MDAwLCJ0b3RhbCI6MjAwMDB9LCJuYmYiOjE3OTc5NjUxOTksInYiOiIwLjEifSwidHlwZSI6InBsZW5pcG9fbWFuZGF0ZSJ9",
+          "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiI1NjZiZWJlZS1lMzFmLTQ1YzktOTcyOS1hOTcwNWNmYjVmOTkiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyJYYW4tWjAxX185LXF0NzNpMGJHVWNoaDZGY19xSzhRZFpGRDlMNHVqY3QwIl0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.D2hqVfMfXXkRLsbdkz1nqLm2FNwP4KO8M3Hf35Gxhwil2dNMO0pJYe8gJxBgDFpiOBTfQI07Te7I-DtV5Soa6A"
+        },
+        "delegations": []
+      },
+      "verifier": {
+        "audience": "https://bank.example"
+      },
+      "steps": [
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiMTM0MWJhNDMtNzM1Mi00NTcyLTkxMjItZDhmZDM0MDFmYTkxIiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MTUwMDAsImN1cnJlbmN5IjoiRVVSIn0sImF1ZCI6Imh0dHBzOi8vYmFuay5leGFtcGxlIiwibm9uY2UiOiI4ZGFjOGI5Ni00YTE0LTQwMTAtOTIxNS04MGEzNGI2NDNmY2MiLCJpYXQiOjE3OTc5NjUxOTksImNoYWluX2hhc2giOiJkbGN1eTRKZFZWa3BCQ0toVjZiaE56MnZnM0JZNmxuYXl6Vmt6VlBtLUVjIn0.OjJ9dYulF4d-wKHRh0-76q3hmghN0A8ISmZZP5qo6R4_2Oh7a1js1jiGZMZ005JDGgkrVtNEcWu6hbkJUVyKDA",
+          "now": 1797965200,
+          "expect": {
+            "decision": "ALLOW"
+          }
+        },
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiYzYzNjkzZWEtZjBjMy00OWJlLTljMTAtMmI1NjM0MDg3NjViIiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJsdW1lbi1lbmVyZ2lhLmV4YW1wbGUiLCJhbW91bnQiOnsidmFsdWUiOjYwMDAsImN1cnJlbmN5IjoiRVVSIn0sImF1ZCI6Imh0dHBzOi8vYmFuay5leGFtcGxlIiwibm9uY2UiOiJlYTc2NWQzOS03ZTNiLTQwNjEtYjNlMC1mNTk1NDI3ZDM3ZTYiLCJpYXQiOjE3OTc5NjUyMDksImNoYWluX2hhc2giOiJfa2VPSDJudmxROVhjQ19rOWc4cmRkUmtrN2U1S29fSUg4RFY2akpPRUJZIn0.JlnG4s5u_GZVdBJGMTKz1FTkFMahfKczMbzsbPiNq2zlodVvSlKl-Np99ikH_tRlYGS-z5mwHY3fnHo8FmQIdg",
+          "now": 1797965210,
+          "chain": {
+            "root": {
+              "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIiwiYWNjb3VudHMucmVhZCJdLCJhZ2VudCI6eyJqd2siOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiI5RktIa0x6bnpEMDliZi1VODF1YzVOXzZhSmFCaW5JWExjTFY2a2VxUkFzIiwieSI6IklSMTlLSUxSNVhtTHNTRWxiMWtEOUR6MDlOUHpaYWIxWWZBY1o3UXdTMXcifX0sImNvdW50ZXJwYXJ0aWVzIjpbImFjcXVhdml2YS5leGFtcGxlIiwibHVtZW4tZW5lcmdpYS5leGFtcGxlIl0sImRlbGVnYXRpb24iOnsibWF4X2RlcHRoIjoxfSwiZXhwIjoxODAwNTU3MTk5LCJpZCI6IjEzNDFiYTQzLTczNTItNDU3Mi05MTIyLWQ4ZmQzNDAxZmE5MSIsImxpbWl0cyI6eyJjdXJyZW5jeSI6IkVVUiIsInBlcl9vcGVyYXRpb24iOjE1MDAwLCJ0b3RhbCI6MjAwMDB9LCJuYmYiOjE3OTc5NjUxOTksInYiOiIwLjEifSwidHlwZSI6InBsZW5pcG9fbWFuZGF0ZSJ9",
+              "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiI1NjZiZWJlZS1lMzFmLTQ1YzktOTcyOS1hOTcwNWNmYjVmOTkiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyJYYW4tWjAxX185LXF0NzNpMGJHVWNoaDZGY19xSzhRZFpGRDlMNHVqY3QwIl0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.D2hqVfMfXXkRLsbdkz1nqLm2FNwP4KO8M3Hf35Gxhwil2dNMO0pJYe8gJxBgDFpiOBTfQI07Te7I-DtV5Soa6A"
+            },
+            "delegations": [
+              "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8tZGVsZWdhdGlvbitqd3QifQ.eyJtYW5kYXRlIjp7InYiOiIwLjEiLCJpZCI6ImM2MzY5M2VhLWYwYzMtNDliZS05YzEwLTJiNTYzNDA4NzY1YiIsImFnZW50Ijp7Imp3ayI6eyJrdHkiOiJFQyIsImNydiI6IlAtMjU2IiwieCI6IlJkYlVUSFRMX1IxaGQ4SXFZekhCa3FEX1poYjAxUzdKVTd4bkFkSEJ5U1EiLCJ5IjoicEMxdlp1eEdhSHduOUZ1dlVodEhwSHBETW14ek9oY25GbEJUZFdRR1N1OCJ9fSwiYWN0aW9ucyI6WyJwYXltZW50cy50cmFuc2ZlciJdLCJjb3VudGVycGFydGllcyI6WyJsdW1lbi1lbmVyZ2lhLmV4YW1wbGUiXSwibGltaXRzIjp7ImN1cnJlbmN5IjoiRVVSIiwicGVyX29wZXJhdGlvbiI6MTUwMDAsInRvdGFsIjoyMDAwMH0sIm5iZiI6MTc5Nzk2NTE5OSwiZXhwIjoxODAwNTU3MTk5fSwicGFyZW50X2lkIjoiMTM0MWJhNDMtNzM1Mi00NTcyLTkxMjItZDhmZDM0MDFmYTkxIiwicGFyZW50X2hhc2giOiJBRE4wblhoLWYwOGFfWTdLTVdQbHNuNldCU215azRnNjlmTHZLSVZjY0VjIiwiaWF0IjoxNzk3OTY1MTk5fQ.2rUYRcDlIWSD03gGEQT5uEa5yEWEHj8pqnT2u_XeG4pAkRqF8RtdajjWJHaG-s1BZKlbTKO3pDb_kfmM8AWPvQ"
+            ]
+          },
+          "expect": {
+            "decision": "DENY",
+            "code": "LIMIT_TOTAL"
+          }
+        }
+      ]
+    },
+    {
+      "id": "seq-per-day-midnight",
+      "description": "A limit per day starts again at midnight UTC, and holds within the new day.",
+      "chain": {
+        "root": {
+          "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIiwiYWNjb3VudHMucmVhZCJdLCJhZ2VudCI6eyJqd2siOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiI5RktIa0x6bnpEMDliZi1VODF1YzVOXzZhSmFCaW5JWExjTFY2a2VxUkFzIiwieSI6IklSMTlLSUxSNVhtTHNTRWxiMWtEOUR6MDlOUHpaYWIxWWZBY1o3UXdTMXcifX0sImNvdW50ZXJwYXJ0aWVzIjpbImFjcXVhdml2YS5leGFtcGxlIiwibHVtZW4tZW5lcmdpYS5leGFtcGxlIl0sImV4cCI6MTgwMDU1NzE5OSwiaWQiOiI3YWQ5OWY0Ni1mOTUwLTRkMmItYTc3Yy0yM2ZlZWJkODI3YmMiLCJsaW1pdHMiOnsiY3VycmVuY3kiOiJFVVIiLCJwZXJfZGF5Ijo1MDAwLCJ0b3RhbCI6NTAwMDB9LCJuYmYiOjE3OTc5NjUxOTksInYiOiIwLjEifSwidHlwZSI6InBsZW5pcG9fbWFuZGF0ZSJ9",
+          "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiI1ZGNiOGQ2Ni0yMzMyLTQzN2UtOGYzMC03MDI4MjYxYzAzMTIiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyJUYjlOZ2JJbGVlQ0oyWndnWC1BeVBXQlhoekh1R3JNTjZmQ0xjSmNScF9ZIl0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.kftEZ4bV4Hy2I6QFWRyjCXHDAejtC7FYZHUmY5CvpIQDXNyo_DjGhXb9St9Lx-bstiL70QG78GiteqvMj8aIBA"
+        },
+        "delegations": []
+      },
+      "verifier": {
+        "audience": "https://bank.example"
+      },
+      "steps": [
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiN2FkOTlmNDYtZjk1MC00ZDJiLWE3N2MtMjNmZWViZDgyN2JjIiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6NTAwMCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6IjZmNmQ1MTM4LTJlOWItNGE4ZS1hN2JlLTc4MDRlNzhhODNjYSIsImlhdCI6MTc5Nzk4Mzk3MCwiY2hhaW5faGFzaCI6InFUNzFWak1TV21ZUi1FLU9jc0xaakJIVG1qd2c5ajItMWY3eTM1cHJ3UTgifQ.lwmPuu5QNYzN-oIoStqLuJ_8lYN3rQNFowgTmS3ZsIm4s7jXhZV85PVW_0tyAnXu3Y_NZb8nLqJkYylv-oti6A",
+          "now": 1797983971,
+          "expect": {
+            "decision": "ALLOW"
+          }
+        },
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiN2FkOTlmNDYtZjk1MC00ZDJiLWE3N2MtMjNmZWViZDgyN2JjIiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6NTAwMCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6IjA5YzU5MDEyLWNjNzYtNGVhMC1iYTkzLTk2YTMzMzE2MzRiNCIsImlhdCI6MTc5Nzk4NDAzMCwiY2hhaW5faGFzaCI6InFUNzFWak1TV21ZUi1FLU9jc0xaakJIVG1qd2c5ajItMWY3eTM1cHJ3UTgifQ.E3QYLWFojTx4ky-ErhM9tnXFPDZc4J9Kqz5aLWBv67pqGlf9d1AIIz7W9dljhkuJArqcoGnjzvXSZWPCIYx69Q",
+          "now": 1797984031,
+          "expect": {
+            "decision": "ALLOW"
+          }
+        },
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiN2FkOTlmNDYtZjk1MC00ZDJiLWE3N2MtMjNmZWViZDgyN2JjIiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MSwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6IjFmYTY4ZTg1LTg0YjItNDlkMy1hNjg2LTcyZDA0Yjc4Njk2NyIsImlhdCI6MTc5Nzk4NDA2MCwiY2hhaW5faGFzaCI6InFUNzFWak1TV21ZUi1FLU9jc0xaakJIVG1qd2c5ajItMWY3eTM1cHJ3UTgifQ.4ADSDq7IV4vxDBnoPKWCWHO9TiyafNMcqodXzKa2Q8uaNNWtbLMM9WgzqCCpBc0qdFCZXsbdEjZwTJq5HljE6g",
+          "now": 1797984061,
+          "expect": {
+            "decision": "DENY",
+            "code": "LIMIT_PERIOD"
+          }
+        }
+      ]
+    },
+    {
+      "id": "seq-replay",
+      "description": "The same signed invocation presented twice: the second is a replay, and its amount is not counted, so the rest of the total can still be spent.",
+      "chain": {
+        "root": {
+          "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIiwiYWNjb3VudHMucmVhZCJdLCJhZ2VudCI6eyJqd2siOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiI5RktIa0x6bnpEMDliZi1VODF1YzVOXzZhSmFCaW5JWExjTFY2a2VxUkFzIiwieSI6IklSMTlLSUxSNVhtTHNTRWxiMWtEOUR6MDlOUHpaYWIxWWZBY1o3UXdTMXcifX0sImNvdW50ZXJwYXJ0aWVzIjpbImFjcXVhdml2YS5leGFtcGxlIiwibHVtZW4tZW5lcmdpYS5leGFtcGxlIl0sImV4cCI6MTgwMDU1NzE5OSwiaWQiOiI2ZmNiMzZlOC02OTRhLTRmZjYtYmI0ZS01NGJmMjRhMDJiOWUiLCJsaW1pdHMiOnsiY3VycmVuY3kiOiJFVVIiLCJwZXJfb3BlcmF0aW9uIjozMDAwMCwidG90YWwiOjMwMDAwfSwibmJmIjoxNzk3OTY1MTk5LCJ2IjoiMC4xIn0sInR5cGUiOiJwbGVuaXBvX21hbmRhdGUifQ",
+          "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiI0MDJmN2M3Ny1mY2ExLTRhZTMtYjg3OC0zNTFmZjQwNGIzMGQiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyJvdHQxNzQ0ODlKNlhrREdJY2lZcTRMTWo2d1oxQkY3QTdJS0d0WnpsTjQ0Il0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.wzjUqrxL5D-XOGEdakXgmZ2fPqztXk3fYuxnjCyHHUHgwAGFm0adGNtJON6Hu0KGjDPr_YQeLjx3kVPToIXMhA"
+        },
+        "delegations": []
+      },
+      "verifier": {
+        "audience": "https://bank.example"
+      },
+      "steps": [
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiNmZjYjM2ZTgtNjk0YS00ZmY2LWJiNGUtNTRiZjI0YTAyYjllIiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MTAwMCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6ImViOGNkZGI0LTc3MDktNDk5OS05YTkzLWY1OWE3NTJhNzhhOSIsImlhdCI6MTc5Nzk2NTE5OSwiY2hhaW5faGFzaCI6Illud0J3SU5PaVFSRFFNUW9ZdWwtVlRwejN6N1c2b3pkSUNqNUJxWUVpX1UifQ.Z1M8JB_4nL79OJRIBB8UyEA-lWUi_nQr455P5RsGj5mhryCiHjxZNvcMTqGkgMCLsGjPWNBJza5u5CkZ-yjzvw",
+          "now": 1797965200,
+          "expect": {
+            "decision": "ALLOW"
+          }
+        },
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiNmZjYjM2ZTgtNjk0YS00ZmY2LWJiNGUtNTRiZjI0YTAyYjllIiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MTAwMCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6ImViOGNkZGI0LTc3MDktNDk5OS05YTkzLWY1OWE3NTJhNzhhOSIsImlhdCI6MTc5Nzk2NTE5OSwiY2hhaW5faGFzaCI6Illud0J3SU5PaVFSRFFNUW9ZdWwtVlRwejN6N1c2b3pkSUNqNUJxWUVpX1UifQ.Z1M8JB_4nL79OJRIBB8UyEA-lWUi_nQr455P5RsGj5mhryCiHjxZNvcMTqGkgMCLsGjPWNBJza5u5CkZ-yjzvw",
+          "now": 1797965205,
+          "expect": {
+            "decision": "DENY",
+            "code": "REPLAY"
+          }
+        },
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiNmZjYjM2ZTgtNjk0YS00ZmY2LWJiNGUtNTRiZjI0YTAyYjllIiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MjkwMDAsImN1cnJlbmN5IjoiRVVSIn0sImF1ZCI6Imh0dHBzOi8vYmFuay5leGFtcGxlIiwibm9uY2UiOiJjNTU1NzI5MC1iMjcxLTQ2YmYtODU5NS0yMjExNWJiYjM4NmQiLCJpYXQiOjE3OTc5NjUyMTksImNoYWluX2hhc2giOiJZbndCd0lOT2lRUkRRTVFvWXVsLVZUcHozejdXNm96ZElDajVCcVlFaV9VIn0.owkDTFxk7c3OmNMyXFTFe7xMCYJBicwj4jlSYDitQ4rdbfQ0-eNBqpwYybfLzdT24ZaGwxREGl18JM756tBA0w",
+          "now": 1797965220,
+          "expect": {
+            "decision": "ALLOW"
+          }
+        }
+      ]
+    },
+    {
+      "id": "seq-stale-invocation",
+      "description": "An invocation verified 121 seconds after it was signed is too old.",
+      "chain": {
+        "root": {
+          "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIiwiYWNjb3VudHMucmVhZCJdLCJhZ2VudCI6eyJqd2siOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiI5RktIa0x6bnpEMDliZi1VODF1YzVOXzZhSmFCaW5JWExjTFY2a2VxUkFzIiwieSI6IklSMTlLSUxSNVhtTHNTRWxiMWtEOUR6MDlOUHpaYWIxWWZBY1o3UXdTMXcifX0sImNvdW50ZXJwYXJ0aWVzIjpbImFjcXVhdml2YS5leGFtcGxlIiwibHVtZW4tZW5lcmdpYS5leGFtcGxlIl0sImV4cCI6MTgwMDU1NzE5OSwiaWQiOiI2ZmNiMzZlOC02OTRhLTRmZjYtYmI0ZS01NGJmMjRhMDJiOWUiLCJsaW1pdHMiOnsiY3VycmVuY3kiOiJFVVIiLCJwZXJfb3BlcmF0aW9uIjozMDAwMCwidG90YWwiOjMwMDAwfSwibmJmIjoxNzk3OTY1MTk5LCJ2IjoiMC4xIn0sInR5cGUiOiJwbGVuaXBvX21hbmRhdGUifQ",
+          "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiI0MDJmN2M3Ny1mY2ExLTRhZTMtYjg3OC0zNTFmZjQwNGIzMGQiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyJvdHQxNzQ0ODlKNlhrREdJY2lZcTRMTWo2d1oxQkY3QTdJS0d0WnpsTjQ0Il0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.wzjUqrxL5D-XOGEdakXgmZ2fPqztXk3fYuxnjCyHHUHgwAGFm0adGNtJON6Hu0KGjDPr_YQeLjx3kVPToIXMhA"
+        },
+        "delegations": []
+      },
+      "verifier": {
+        "audience": "https://bank.example"
+      },
+      "steps": [
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiNmZjYjM2ZTgtNjk0YS00ZmY2LWJiNGUtNTRiZjI0YTAyYjllIiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MTAwMCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6ImE2MDJiNTE0LTJiZDMtNDBkYy1hNzIwLWExZDZjOTE0MWFiNCIsImlhdCI6MTc5Nzk2NTE5OSwiY2hhaW5faGFzaCI6Illud0J3SU5PaVFSRFFNUW9ZdWwtVlRwejN6N1c2b3pkSUNqNUJxWUVpX1UifQ.MpdgAkVQB6EoAGezjo32dvZ5pdf-NKF9qj_QMr8-Y5bxfSZt5m8hkCOaHfKB7FpT7cKO_1sCVz2v8nqbNpRtBQ",
+          "now": 1797965320,
+          "expect": {
+            "decision": "DENY",
+            "code": "INVOCATION_STALE"
+          }
+        }
+      ]
+    },
+    {
+      "id": "seq-future-invocation",
+      "description": "An invocation signed 61 seconds after the verifier clock, beyond the tolerated skew.",
+      "chain": {
+        "root": {
+          "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIiwiYWNjb3VudHMucmVhZCJdLCJhZ2VudCI6eyJqd2siOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiI5RktIa0x6bnpEMDliZi1VODF1YzVOXzZhSmFCaW5JWExjTFY2a2VxUkFzIiwieSI6IklSMTlLSUxSNVhtTHNTRWxiMWtEOUR6MDlOUHpaYWIxWWZBY1o3UXdTMXcifX0sImNvdW50ZXJwYXJ0aWVzIjpbImFjcXVhdml2YS5leGFtcGxlIiwibHVtZW4tZW5lcmdpYS5leGFtcGxlIl0sImV4cCI6MTgwMDU1NzE5OSwiaWQiOiI2ZmNiMzZlOC02OTRhLTRmZjYtYmI0ZS01NGJmMjRhMDJiOWUiLCJsaW1pdHMiOnsiY3VycmVuY3kiOiJFVVIiLCJwZXJfb3BlcmF0aW9uIjozMDAwMCwidG90YWwiOjMwMDAwfSwibmJmIjoxNzk3OTY1MTk5LCJ2IjoiMC4xIn0sInR5cGUiOiJwbGVuaXBvX21hbmRhdGUifQ",
+          "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiI0MDJmN2M3Ny1mY2ExLTRhZTMtYjg3OC0zNTFmZjQwNGIzMGQiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyJvdHQxNzQ0ODlKNlhrREdJY2lZcTRMTWo2d1oxQkY3QTdJS0d0WnpsTjQ0Il0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.wzjUqrxL5D-XOGEdakXgmZ2fPqztXk3fYuxnjCyHHUHgwAGFm0adGNtJON6Hu0KGjDPr_YQeLjx3kVPToIXMhA"
+        },
+        "delegations": []
+      },
+      "verifier": {
+        "audience": "https://bank.example"
+      },
+      "steps": [
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiNmZjYjM2ZTgtNjk0YS00ZmY2LWJiNGUtNTRiZjI0YTAyYjllIiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MTAwMCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6IjI2ZmFjZTY5LTBlZjYtNDFkZC1iNTMwLTQ2ZjM3MGVlN2YxNiIsImlhdCI6MTc5Nzk2NTI2MCwiY2hhaW5faGFzaCI6Illud0J3SU5PaVFSRFFNUW9ZdWwtVlRwejN6N1c2b3pkSUNqNUJxWUVpX1UifQ.wE53NqzqmbEjRjl7kgThU8HPZbQVFtQDRR1qi22IH1KuRFhwcQjRVoQ-uRXgK4xKGx37Hgr4UG8BzcNi4-r8UA",
+          "now": 1797965199,
+          "expect": {
+            "decision": "DENY",
+            "code": "INVOCATION_STALE"
+          }
+        }
+      ]
+    },
+    {
+      "id": "seq-idem-retry-after-execution",
+      "description": "A retry with the same idempotency key, a new nonce and the same request, after the first attempt ran.",
+      "chain": {
+        "root": {
+          "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIiwiYWNjb3VudHMucmVhZCJdLCJhZ2VudCI6eyJqd2siOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiI5RktIa0x6bnpEMDliZi1VODF1YzVOXzZhSmFCaW5JWExjTFY2a2VxUkFzIiwieSI6IklSMTlLSUxSNVhtTHNTRWxiMWtEOUR6MDlOUHpaYWIxWWZBY1o3UXdTMXcifX0sImNvdW50ZXJwYXJ0aWVzIjpbImFjcXVhdml2YS5leGFtcGxlIiwibHVtZW4tZW5lcmdpYS5leGFtcGxlIl0sImV4cCI6MTgwMDU1NzE5OSwiaWQiOiJkMDM3MzllOS03OTMwLTRmMGQtODhkNi03MTkzM2JjNGFhYjUiLCJsaW1pdHMiOnsiY3VycmVuY3kiOiJFVVIiLCJwZXJfb3BlcmF0aW9uIjoxNTAwMCwidG90YWwiOjMwMDAwfSwibmJmIjoxNzk3OTY1MTk5LCJ2IjoiMC4xIn0sInR5cGUiOiJwbGVuaXBvX21hbmRhdGUifQ",
+          "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiJhNzliNmI0Yy0yNmE3LTQzYjEtODZiNi00NWRlNDFmMjg1NzMiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyJ4b3J5QTV4WDBiN1JZdkRySW9MUmtQS3FQbHBtZWNTZGdzZUhVNDRDMUR3Il0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.RstuabzjBOnEGx08gzIACreEPtK4L2uS0pEqihvYHQ5AWNheu8dptpgbGWNvXn9jRnrJCGX558mQSZf5_qOoMQ"
+        },
+        "delegations": []
+      },
+      "verifier": {
+        "audience": "https://bank.example",
+        "idempotency": true
+      },
+      "steps": [
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiZDAzNzM5ZTktNzkzMC00ZjBkLTg4ZDYtNzE5MzNiYzRhYWI1IiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6ODk1MCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6IjFkOThmMGNkLTRlZjYtNDQ0Mi04ZjZhLWZmNDkxOTQwMDg5ZCIsImlhdCI6MTc5Nzk2NTE5OSwiYXJnc19oYXNoIjoiT0ZKckVPRGhhclhfU2E3aFhPVGZtNjU1QVR3cVplRHNoM3Z3T09uYzl0dyIsImNoYWluX2hhc2giOiJOM2VhX09tai14VWhaWkhQcWVnc0FXWm9JQUdHc1Z6VklxVHptUkhVNWJFIiwiaWRlbSI6InNlcXZlY3RvcmlkZW1rZXkwMDAwMDAwMDAwMDAwMDAxIn0.fbljF5ipJVVjjbfn9BskpM3A8dgdGSI-PRzBJoGlikIx5AA8j4j5tgym7UWI8RPjQQ9lK58dQaXK2X9Sc9Skjw",
+          "now": 1797965200,
+          "expect": {
+            "decision": "ALLOW"
+          }
+        },
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiZDAzNzM5ZTktNzkzMC00ZjBkLTg4ZDYtNzE5MzNiYzRhYWI1IiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6ODk1MCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6Ijc5MzBkMzVkLWEyYTYtNGEyNi04ZTU4LTZiZWRmZDFkZThjNSIsImlhdCI6MTc5Nzk2NTIwOSwiYXJnc19oYXNoIjoiT0ZKckVPRGhhclhfU2E3aFhPVGZtNjU1QVR3cVplRHNoM3Z3T09uYzl0dyIsImNoYWluX2hhc2giOiJOM2VhX09tai14VWhaWkhQcWVnc0FXWm9JQUdHc1Z6VklxVHptUkhVNWJFIiwiaWRlbSI6InNlcXZlY3RvcmlkZW1rZXkwMDAwMDAwMDAwMDAwMDAxIn0.NzfhorgiWOQ2IUvCLbs3pSDEgqB08eWbsnZ_HUbFx3okvMHWz4J3bK9TtQD6wlH4w_GgvXHNSFDvEYbTJ0fPpA",
+          "now": 1797965210,
+          "expect": {
+            "decision": "DENY",
+            "code": "ALREADY_EXECUTED"
+          }
+        }
+      ]
+    },
+    {
+      "id": "seq-idem-conflict",
+      "description": "The same idempotency key used again for a different amount.",
+      "chain": {
+        "root": {
+          "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIiwiYWNjb3VudHMucmVhZCJdLCJhZ2VudCI6eyJqd2siOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiI5RktIa0x6bnpEMDliZi1VODF1YzVOXzZhSmFCaW5JWExjTFY2a2VxUkFzIiwieSI6IklSMTlLSUxSNVhtTHNTRWxiMWtEOUR6MDlOUHpaYWIxWWZBY1o3UXdTMXcifX0sImNvdW50ZXJwYXJ0aWVzIjpbImFjcXVhdml2YS5leGFtcGxlIiwibHVtZW4tZW5lcmdpYS5leGFtcGxlIl0sImV4cCI6MTgwMDU1NzE5OSwiaWQiOiJkMDM3MzllOS03OTMwLTRmMGQtODhkNi03MTkzM2JjNGFhYjUiLCJsaW1pdHMiOnsiY3VycmVuY3kiOiJFVVIiLCJwZXJfb3BlcmF0aW9uIjoxNTAwMCwidG90YWwiOjMwMDAwfSwibmJmIjoxNzk3OTY1MTk5LCJ2IjoiMC4xIn0sInR5cGUiOiJwbGVuaXBvX21hbmRhdGUifQ",
+          "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiJhNzliNmI0Yy0yNmE3LTQzYjEtODZiNi00NWRlNDFmMjg1NzMiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyJ4b3J5QTV4WDBiN1JZdkRySW9MUmtQS3FQbHBtZWNTZGdzZUhVNDRDMUR3Il0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.RstuabzjBOnEGx08gzIACreEPtK4L2uS0pEqihvYHQ5AWNheu8dptpgbGWNvXn9jRnrJCGX558mQSZf5_qOoMQ"
+        },
+        "delegations": []
+      },
+      "verifier": {
+        "audience": "https://bank.example",
+        "idempotency": true
+      },
+      "steps": [
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiZDAzNzM5ZTktNzkzMC00ZjBkLTg4ZDYtNzE5MzNiYzRhYWI1IiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6ODk1MCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6ImNkZmUyMDg4LTU3ODQtNDE1Mi1hNmQ0LTkxZWExOTQwN2QxMSIsImlhdCI6MTc5Nzk2NTE5OSwiYXJnc19oYXNoIjoiT0ZKckVPRGhhclhfU2E3aFhPVGZtNjU1QVR3cVplRHNoM3Z3T09uYzl0dyIsImNoYWluX2hhc2giOiJOM2VhX09tai14VWhaWkhQcWVnc0FXWm9JQUdHc1Z6VklxVHptUkhVNWJFIiwiaWRlbSI6InNlcXZlY3RvcmlkZW1rZXkwMDAwMDAwMDAwMDAwMDAxIn0.RicQK5lD93Qj1Pe_Q-e7APq4D2Nd_WNgvmu8VZ_DgP-6z7dhSf_rvPkunfWOGEl8lgIwboL7ojxUjMsC-f8WLA",
+          "now": 1797965200,
+          "expect": {
+            "decision": "ALLOW"
+          }
+        },
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiZDAzNzM5ZTktNzkzMC00ZjBkLTg4ZDYtNzE5MzNiYzRhYWI1IiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6OTk1MCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6ImI3NzAzNmEyLWU4OTMtNGIxMy1hMzYxLWY1OGU3OGJlZWJmNCIsImlhdCI6MTc5Nzk2NTIwOSwiYXJnc19oYXNoIjoiT0ZKckVPRGhhclhfU2E3aFhPVGZtNjU1QVR3cVplRHNoM3Z3T09uYzl0dyIsImNoYWluX2hhc2giOiJOM2VhX09tai14VWhaWkhQcWVnc0FXWm9JQUdHc1Z6VklxVHptUkhVNWJFIiwiaWRlbSI6InNlcXZlY3RvcmlkZW1rZXkwMDAwMDAwMDAwMDAwMDAxIn0.8De9f9fw3mIyxOlEqOxN9vO3bqZKoJJtXGwxehLQsU7SXz3CofWrg_SKkGmj_waf3Ekg4IQ2EV9Gm1nM-vdmRQ",
+          "now": 1797965210,
+          "expect": {
+            "decision": "DENY",
+            "code": "IDEMPOTENCY_CONFLICT"
+          }
+        }
+      ]
+    },
+    {
+      "id": "seq-idem-not-executed",
+      "description": "An attempt that certainly did not run frees its key for the retry.",
+      "chain": {
+        "root": {
+          "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIiwiYWNjb3VudHMucmVhZCJdLCJhZ2VudCI6eyJqd2siOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiI5RktIa0x6bnpEMDliZi1VODF1YzVOXzZhSmFCaW5JWExjTFY2a2VxUkFzIiwieSI6IklSMTlLSUxSNVhtTHNTRWxiMWtEOUR6MDlOUHpaYWIxWWZBY1o3UXdTMXcifX0sImNvdW50ZXJwYXJ0aWVzIjpbImFjcXVhdml2YS5leGFtcGxlIiwibHVtZW4tZW5lcmdpYS5leGFtcGxlIl0sImV4cCI6MTgwMDU1NzE5OSwiaWQiOiJkMDM3MzllOS03OTMwLTRmMGQtODhkNi03MTkzM2JjNGFhYjUiLCJsaW1pdHMiOnsiY3VycmVuY3kiOiJFVVIiLCJwZXJfb3BlcmF0aW9uIjoxNTAwMCwidG90YWwiOjMwMDAwfSwibmJmIjoxNzk3OTY1MTk5LCJ2IjoiMC4xIn0sInR5cGUiOiJwbGVuaXBvX21hbmRhdGUifQ",
+          "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiJhNzliNmI0Yy0yNmE3LTQzYjEtODZiNi00NWRlNDFmMjg1NzMiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyJ4b3J5QTV4WDBiN1JZdkRySW9MUmtQS3FQbHBtZWNTZGdzZUhVNDRDMUR3Il0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.RstuabzjBOnEGx08gzIACreEPtK4L2uS0pEqihvYHQ5AWNheu8dptpgbGWNvXn9jRnrJCGX558mQSZf5_qOoMQ"
+        },
+        "delegations": []
+      },
+      "verifier": {
+        "audience": "https://bank.example",
+        "idempotency": true
+      },
+      "steps": [
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiZDAzNzM5ZTktNzkzMC00ZjBkLTg4ZDYtNzE5MzNiYzRhYWI1IiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6ODk1MCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6IjIwODU1ZmI2LThhZjEtNDg3OS1hOGIwLWZlM2NjZDg4MGM4OCIsImlhdCI6MTc5Nzk2NTE5OSwiYXJnc19oYXNoIjoiT0ZKckVPRGhhclhfU2E3aFhPVGZtNjU1QVR3cVplRHNoM3Z3T09uYzl0dyIsImNoYWluX2hhc2giOiJOM2VhX09tai14VWhaWkhQcWVnc0FXWm9JQUdHc1Z6VklxVHptUkhVNWJFIiwiaWRlbSI6InNlcXZlY3RvcmlkZW1rZXkwMDAwMDAwMDAwMDAwMDAxIn0.jNnqAK1oCwqg3omdrDh10DiOAmulDFsN_TtODYQbiB3v3G-4bMbVKBEjy00Sdfs3B37dZIuiX69Y4aB_Dk1LTg",
+          "now": 1797965200,
+          "outcome": "not_executed",
+          "expect": {
+            "decision": "ALLOW"
+          }
+        },
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiZDAzNzM5ZTktNzkzMC00ZjBkLTg4ZDYtNzE5MzNiYzRhYWI1IiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6ODk1MCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6ImU2OTFjNDhlLTllMTItNDgxNC1iMmJjLTc3MmQyMjMyYTUwMiIsImlhdCI6MTc5Nzk2NTIwOSwiYXJnc19oYXNoIjoiT0ZKckVPRGhhclhfU2E3aFhPVGZtNjU1QVR3cVplRHNoM3Z3T09uYzl0dyIsImNoYWluX2hhc2giOiJOM2VhX09tai14VWhaWkhQcWVnc0FXWm9JQUdHc1Z6VklxVHptUkhVNWJFIiwiaWRlbSI6InNlcXZlY3RvcmlkZW1rZXkwMDAwMDAwMDAwMDAwMDAxIn0.1hZ3MrbA5RQ5am_H6BG0rHIMmdF5bsLanMbXL7xpVOmQn2LQGml9UPTvWOAwJqNbqMnJfeuNjEBkrPjsnhv07g",
+          "now": 1797965210,
+          "expect": {
+            "decision": "ALLOW"
+          }
+        }
+      ]
+    },
+    {
+      "id": "seq-idem-unknown",
+      "description": "An attempt whose outcome is unknown blocks the retry until it is reconciled.",
+      "chain": {
+        "root": {
+          "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIiwiYWNjb3VudHMucmVhZCJdLCJhZ2VudCI6eyJqd2siOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiI5RktIa0x6bnpEMDliZi1VODF1YzVOXzZhSmFCaW5JWExjTFY2a2VxUkFzIiwieSI6IklSMTlLSUxSNVhtTHNTRWxiMWtEOUR6MDlOUHpaYWIxWWZBY1o3UXdTMXcifX0sImNvdW50ZXJwYXJ0aWVzIjpbImFjcXVhdml2YS5leGFtcGxlIiwibHVtZW4tZW5lcmdpYS5leGFtcGxlIl0sImV4cCI6MTgwMDU1NzE5OSwiaWQiOiJkMDM3MzllOS03OTMwLTRmMGQtODhkNi03MTkzM2JjNGFhYjUiLCJsaW1pdHMiOnsiY3VycmVuY3kiOiJFVVIiLCJwZXJfb3BlcmF0aW9uIjoxNTAwMCwidG90YWwiOjMwMDAwfSwibmJmIjoxNzk3OTY1MTk5LCJ2IjoiMC4xIn0sInR5cGUiOiJwbGVuaXBvX21hbmRhdGUifQ",
+          "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiJhNzliNmI0Yy0yNmE3LTQzYjEtODZiNi00NWRlNDFmMjg1NzMiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyJ4b3J5QTV4WDBiN1JZdkRySW9MUmtQS3FQbHBtZWNTZGdzZUhVNDRDMUR3Il0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.RstuabzjBOnEGx08gzIACreEPtK4L2uS0pEqihvYHQ5AWNheu8dptpgbGWNvXn9jRnrJCGX558mQSZf5_qOoMQ"
+        },
+        "delegations": []
+      },
+      "verifier": {
+        "audience": "https://bank.example",
+        "idempotency": true
+      },
+      "steps": [
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiZDAzNzM5ZTktNzkzMC00ZjBkLTg4ZDYtNzE5MzNiYzRhYWI1IiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6ODk1MCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6IjJiMzVhNjI4LWM3NzktNDExNy1hNDMxLTVjZDQ0ZmJlMWY2YiIsImlhdCI6MTc5Nzk2NTE5OSwiYXJnc19oYXNoIjoiT0ZKckVPRGhhclhfU2E3aFhPVGZtNjU1QVR3cVplRHNoM3Z3T09uYzl0dyIsImNoYWluX2hhc2giOiJOM2VhX09tai14VWhaWkhQcWVnc0FXWm9JQUdHc1Z6VklxVHptUkhVNWJFIiwiaWRlbSI6InNlcXZlY3RvcmlkZW1rZXkwMDAwMDAwMDAwMDAwMDAxIn0.2nZ5l7M73IK4MRL-XWijM2lrSZ0gXCwjT70x_dLNB9RmzsO51Bxa0kM9GeQomlnXjSW3ONnvcU1s_phmqxJEOA",
+          "now": 1797965200,
+          "outcome": "unknown",
+          "expect": {
+            "decision": "ALLOW"
+          }
+        },
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiZDAzNzM5ZTktNzkzMC00ZjBkLTg4ZDYtNzE5MzNiYzRhYWI1IiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6ODk1MCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6ImQ2MGRiMDBjLTdiYjUtNDQ5YS1iNTc2LWM5OThmMmI4ODAwNyIsImlhdCI6MTc5Nzk2NTIwOSwiYXJnc19oYXNoIjoiT0ZKckVPRGhhclhfU2E3aFhPVGZtNjU1QVR3cVplRHNoM3Z3T09uYzl0dyIsImNoYWluX2hhc2giOiJOM2VhX09tai14VWhaWkhQcWVnc0FXWm9JQUdHc1Z6VklxVHptUkhVNWJFIiwiaWRlbSI6InNlcXZlY3RvcmlkZW1rZXkwMDAwMDAwMDAwMDAwMDAxIn0.3lAuv2Hf6TYfwH5C00RHCMSzBkgCahymWDRxSK0KEudwLA34SyhmrkgkNoLxkJXx5gIer2OwaiqPAuSb_gdq2A",
+          "now": 1797965210,
+          "expect": {
+            "decision": "DENY",
+            "code": "IDEMPOTENCY_UNRESOLVED"
+          }
+        }
+      ]
+    },
+    {
+      "id": "seq-duplicate-payment",
+      "description": "The same payment under the same approval, signed twice without a key, after the first one ran.",
+      "chain": {
+        "root": {
+          "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIiwiYWNjb3VudHMucmVhZCJdLCJhZ2VudCI6eyJqd2siOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiI5RktIa0x6bnpEMDliZi1VODF1YzVOXzZhSmFCaW5JWExjTFY2a2VxUkFzIiwieSI6IklSMTlLSUxSNVhtTHNTRWxiMWtEOUR6MDlOUHpaYWIxWWZBY1o3UXdTMXcifX0sImNvdW50ZXJwYXJ0aWVzIjpbImFjcXVhdml2YS5leGFtcGxlIiwibHVtZW4tZW5lcmdpYS5leGFtcGxlIl0sImV4cCI6MTgwMDU1NzE5OSwiaWQiOiJkMDM3MzllOS03OTMwLTRmMGQtODhkNi03MTkzM2JjNGFhYjUiLCJsaW1pdHMiOnsiY3VycmVuY3kiOiJFVVIiLCJwZXJfb3BlcmF0aW9uIjoxNTAwMCwidG90YWwiOjMwMDAwfSwibmJmIjoxNzk3OTY1MTk5LCJ2IjoiMC4xIn0sInR5cGUiOiJwbGVuaXBvX21hbmRhdGUifQ",
+          "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiJhNzliNmI0Yy0yNmE3LTQzYjEtODZiNi00NWRlNDFmMjg1NzMiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyJ4b3J5QTV4WDBiN1JZdkRySW9MUmtQS3FQbHBtZWNTZGdzZUhVNDRDMUR3Il0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.RstuabzjBOnEGx08gzIACreEPtK4L2uS0pEqihvYHQ5AWNheu8dptpgbGWNvXn9jRnrJCGX558mQSZf5_qOoMQ"
+        },
+        "delegations": []
+      },
+      "verifier": {
+        "audience": "https://bank.example",
+        "duplicates": true
+      },
+      "steps": [
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiZDAzNzM5ZTktNzkzMC00ZjBkLTg4ZDYtNzE5MzNiYzRhYWI1IiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6ODk1MCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6ImJlOWY2OGVhLTVjNTItNGU5Mi05ZmRkLTNhZTYyMWFmYTFmMiIsImlhdCI6MTc5Nzk2NTE5OSwiYXJnc19oYXNoIjoiT0ZKckVPRGhhclhfU2E3aFhPVGZtNjU1QVR3cVplRHNoM3Z3T09uYzl0dyIsImNoYWluX2hhc2giOiJOM2VhX09tai14VWhaWkhQcWVnc0FXWm9JQUdHc1Z6VklxVHptUkhVNWJFIn0.bRCaqUOAqCtnvVYua9-mIXa0hZt1zKkf-a_CGBk1faVSxq9SHgs_ApIzS1Q38N2HCcJ71iBKI37ZFoZqomMhhw",
+          "now": 1797965200,
+          "expect": {
+            "decision": "ALLOW"
+          }
+        },
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiZDAzNzM5ZTktNzkzMC00ZjBkLTg4ZDYtNzE5MzNiYzRhYWI1IiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6ODk1MCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6IjM5ZjRjYzI2LTUyMzMtNDgxMi05OTk5LTY2NTM4Nzc2NGNhOSIsImlhdCI6MTc5Nzk2NTIwOSwiYXJnc19oYXNoIjoiT0ZKckVPRGhhclhfU2E3aFhPVGZtNjU1QVR3cVplRHNoM3Z3T09uYzl0dyIsImNoYWluX2hhc2giOiJOM2VhX09tai14VWhaWkhQcWVnc0FXWm9JQUdHc1Z6VklxVHptUkhVNWJFIn0.GYCP0QNQPTu9YkcUiQ2iM2F0VcMgzy3F48lGozh5fM3fzcrdlXdmCfdEM84Eqj8sTtkUNoX5mtZsytfBg0qAVQ",
+          "now": 1797965210,
+          "expect": {
+            "decision": "DENY",
+            "code": "DUPLICATE_SUSPECTED"
+          }
+        }
+      ]
+    },
+    {
+      "id": "seq-status-valid",
+      "description": "A mandate whose status list entry is valid.",
+      "chain": {
+        "root": {
+          "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIiwiYWNjb3VudHMucmVhZCJdLCJhZ2VudCI6eyJqd2siOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiI5RktIa0x6bnpEMDliZi1VODF1YzVOXzZhSmFCaW5JWExjTFY2a2VxUkFzIiwieSI6IklSMTlLSUxSNVhtTHNTRWxiMWtEOUR6MDlOUHpaYWIxWWZBY1o3UXdTMXcifX0sImNvdW50ZXJwYXJ0aWVzIjpbImFjcXVhdml2YS5leGFtcGxlIiwibHVtZW4tZW5lcmdpYS5leGFtcGxlIl0sImV4cCI6MTgwMDU1NzE5OSwiaWQiOiI4MmUyZTYwNC0yNDNkLTQ1ODgtYWJmYS0yNzQ0ZjZmODcwMDgiLCJsaW1pdHMiOnsiY3VycmVuY3kiOiJFVVIiLCJwZXJfb3BlcmF0aW9uIjoxNTAwMCwidG90YWwiOjMwMDAwfSwibmJmIjoxNzk3OTY1MTk5LCJzdGF0dXMiOnsic3RhdHVzX2xpc3QiOnsiaWR4IjoxNTQzMywidXJpIjoiaHR0cHM6Ly9wbGF0Zm9ybS5leGFtcGxlL3N0YXR1cy9tYW5kYXRlcyJ9fSwidiI6IjAuMSJ9LCJ0eXBlIjoicGxlbmlwb19tYW5kYXRlIn0",
+          "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiJkOGMxNjQ3YS0zNjdhLTQxODYtOTlhMS0zZDQzZDkwZjFjN2EiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyJwZFRybHYzU2hkaGxzVThHZVdQWDZtb3ZEZ3dyaUNITnh5cXg0SnlQUlZRIl0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.4ovr8vPDMNtnuQYosha4o3YmBJUTtxRamXLiIyDD_8Kt0Hej1Kog79-YF30gisSncy5wAAGrAx2q4MMmiFRzRA"
+        },
+        "delegations": []
+      },
+      "verifier": {
+        "audience": "https://bank.example"
+      },
+      "statusLists": {
+        "https://platform.example/status/mandates": "eyJhbGciOiJFUzI1NiIsInR5cCI6InN0YXR1c2xpc3Qrand0In0.eyJzdWIiOiJodHRwczovL3BsYXRmb3JtLmV4YW1wbGUvc3RhdHVzL21hbmRhdGVzIiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjIxMTMzMjUxOTksInR0bCI6NjAsImlzcyI6Imh0dHBzOi8vcGxhdGZvcm0uZXhhbXBsZSIsInN0YXR1c19saXN0Ijp7ImJpdHMiOjIsImxzdCI6ImVOcnQwTEVOQURBSUJMRVh5bURzUHhVN1VBYTd2LWFTMzd4OTJnRUFBRGlrTERoa0FBMlFBRWMifX0.-BuwwmJUAnVtjKi6SscakQ35etMsos5FWFgqjblqWuT9yq8xW_OGnxoAJuXiS6sCVGsDKbaq4z3MPfLjJB1bEg"
+      },
+      "steps": [
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiODJlMmU2MDQtMjQzZC00NTg4LWFiZmEtMjc0NGY2Zjg3MDA4IiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MTAwMCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6IjIzZGZmMjA0LTRhMzQtNGJhOS05NDE2LTZhZGQ1ZTRhNjIyYiIsImlhdCI6MTc5Nzk2NTE5OSwiY2hhaW5faGFzaCI6IjdJcXBqMk5JTEl5TGdUcEppdGxCMnlEaXZJODdjN3pIbjFFQjdGaXBmWGcifQ.OoQpa10f7RLALQuK8ErZyooKDIu-WuAS8tydjwISaYflWJztMnk8xiTMHHKwxFlPI1pdoNnShDZDsbznEQgYnw",
+          "now": 1797965200,
+          "expect": {
+            "decision": "ALLOW"
+          }
+        }
+      ]
+    },
+    {
+      "id": "seq-status-revoked",
+      "description": "A mandate revoked in its status list.",
+      "chain": {
+        "root": {
+          "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIiwiYWNjb3VudHMucmVhZCJdLCJhZ2VudCI6eyJqd2siOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiI5RktIa0x6bnpEMDliZi1VODF1YzVOXzZhSmFCaW5JWExjTFY2a2VxUkFzIiwieSI6IklSMTlLSUxSNVhtTHNTRWxiMWtEOUR6MDlOUHpaYWIxWWZBY1o3UXdTMXcifX0sImNvdW50ZXJwYXJ0aWVzIjpbImFjcXVhdml2YS5leGFtcGxlIiwibHVtZW4tZW5lcmdpYS5leGFtcGxlIl0sImV4cCI6MTgwMDU1NzE5OSwiaWQiOiJjNWViOTUzZi03ZmMwLTRiZGQtYTYwNS1jYzFiZGQ0MjA5NDUiLCJsaW1pdHMiOnsiY3VycmVuY3kiOiJFVVIiLCJwZXJfb3BlcmF0aW9uIjoxNTAwMCwidG90YWwiOjMwMDAwfSwibmJmIjoxNzk3OTY1MTk5LCJzdGF0dXMiOnsic3RhdHVzX2xpc3QiOnsiaWR4Ijo4NDEsInVyaSI6Imh0dHBzOi8vcGxhdGZvcm0uZXhhbXBsZS9zdGF0dXMvbWFuZGF0ZXMifX0sInYiOiIwLjEifSwidHlwZSI6InBsZW5pcG9fbWFuZGF0ZSJ9",
+          "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiJhMGIyNzY5ZS01YmE5LTQ1NWYtODU2OC1jYTUzZGRlNmYzMDQiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyJZZlJlaWFRT2xBVXVWV1g0OHd6R1lyMi1KV3dDWGV1M1FpdEQtLU9haVdvIl0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.LqA5FFQmoo1kVJlGyBQ2eP4aKp_Mk6zpjIvQgRB0ERsdAtILBcUOfY00jLBT6XcKhJyc2dot4hUUSZVfAjdk-Q"
+        },
+        "delegations": []
+      },
+      "verifier": {
+        "audience": "https://bank.example"
+      },
+      "statusLists": {
+        "https://platform.example/status/mandates": "eyJhbGciOiJFUzI1NiIsInR5cCI6InN0YXR1c2xpc3Qrand0In0.eyJzdWIiOiJodHRwczovL3BsYXRmb3JtLmV4YW1wbGUvc3RhdHVzL21hbmRhdGVzIiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjIxMTMzMjUxOTksInR0bCI6NjAsImlzcyI6Imh0dHBzOi8vcGxhdGZvcm0uZXhhbXBsZSIsInN0YXR1c19saXN0Ijp7ImJpdHMiOjIsImxzdCI6ImVOcnQwTEVOQURBSUJMRVh5bURzUHhVN1VBYTd2LWFTMzd4OTJnRUFBRGlrTERoa0FBMlFBRWMifX0.-BuwwmJUAnVtjKi6SscakQ35etMsos5FWFgqjblqWuT9yq8xW_OGnxoAJuXiS6sCVGsDKbaq4z3MPfLjJB1bEg"
+      },
+      "steps": [
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiYzVlYjk1M2YtN2ZjMC00YmRkLWE2MDUtY2MxYmRkNDIwOTQ1IiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MTAwMCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6ImIxZmRiZGNhLTZlOTAtNDY2Yi05N2RkLTU3MWFjNmM4NGQyNCIsImlhdCI6MTc5Nzk2NTE5OSwiY2hhaW5faGFzaCI6ImFhNTdTTHRNODJDZ2xCUmxfcFhuak9CX0FZSzc0MVAtSHItU3pOb0pIY1UifQ.LZZI8kx6IzuNg_3R-yohG6hGAujtHaJpwJeUbqAye5EX3-wH9dDMtjAvWYOp1hBw0PvKF25NEoaxLPrEJBZkRg",
+          "now": 1797965200,
+          "expect": {
+            "decision": "DENY",
+            "code": "REVOKED",
+            "at": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "seq-status-suspended",
+      "description": "A mandate suspended in its status list is refused like a revoked one.",
+      "chain": {
+        "root": {
+          "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIiwiYWNjb3VudHMucmVhZCJdLCJhZ2VudCI6eyJqd2siOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiI5RktIa0x6bnpEMDliZi1VODF1YzVOXzZhSmFCaW5JWExjTFY2a2VxUkFzIiwieSI6IklSMTlLSUxSNVhtTHNTRWxiMWtEOUR6MDlOUHpaYWIxWWZBY1o3UXdTMXcifX0sImNvdW50ZXJwYXJ0aWVzIjpbImFjcXVhdml2YS5leGFtcGxlIiwibHVtZW4tZW5lcmdpYS5leGFtcGxlIl0sImV4cCI6MTgwMDU1NzE5OSwiaWQiOiI4NTI0MWE1Ni1kOWFkLTQyYjItYjJiZC1kNjYwNjM3M2Y4NmEiLCJsaW1pdHMiOnsiY3VycmVuY3kiOiJFVVIiLCJwZXJfb3BlcmF0aW9uIjoxNTAwMCwidG90YWwiOjMwMDAwfSwibmJmIjoxNzk3OTY1MTk5LCJzdGF0dXMiOnsic3RhdHVzX2xpc3QiOnsiaWR4IjoxNDQwOCwidXJpIjoiaHR0cHM6Ly9wbGF0Zm9ybS5leGFtcGxlL3N0YXR1cy9tYW5kYXRlcyJ9fSwidiI6IjAuMSJ9LCJ0eXBlIjoicGxlbmlwb19tYW5kYXRlIn0",
+          "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiI4MWUwOGFjNC0wZDg3LTQ4OTQtYWI3Ni0wOWJhNjlhOTc2YzEiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyJJM0RvU181eHkyRE1keVA4dUJ0bWxkSjZTMjNNVzNIZzV5Um9wd3pCUGFRIl0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.FyxlWASL5eF-REerOe-kP_rPdZ3x2A0AGJocIhaceFoscCz5p3DKi86QLrVTBIi1sdgifxpXFbrfB6w_H-VXGA"
+        },
+        "delegations": []
+      },
+      "verifier": {
+        "audience": "https://bank.example"
+      },
+      "statusLists": {
+        "https://platform.example/status/mandates": "eyJhbGciOiJFUzI1NiIsInR5cCI6InN0YXR1c2xpc3Qrand0In0.eyJzdWIiOiJodHRwczovL3BsYXRmb3JtLmV4YW1wbGUvc3RhdHVzL21hbmRhdGVzIiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjIxMTMzMjUxOTksInR0bCI6NjAsImlzcyI6Imh0dHBzOi8vcGxhdGZvcm0uZXhhbXBsZSIsInN0YXR1c19saXN0Ijp7ImJpdHMiOjIsImxzdCI6ImVOcnQwTEVOQURBSUJMRVh5bURzUHhVN1VBYTd2LWFTMzd4OTJnRUFBRGlrTERoa0FBMlFBRWMifX0.-BuwwmJUAnVtjKi6SscakQ35etMsos5FWFgqjblqWuT9yq8xW_OGnxoAJuXiS6sCVGsDKbaq4z3MPfLjJB1bEg"
+      },
+      "steps": [
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiODUyNDFhNTYtZDlhZC00MmIyLWIyYmQtZDY2MDYzNzNmODZhIiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MTAwMCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6IjA2NjBiN2VjLTMyYjUtNGRlMC1iMTA1LTFiYzQ1ODdjYzZhNiIsImlhdCI6MTc5Nzk2NTE5OSwiY2hhaW5faGFzaCI6InJqM3hLLXllRHRsNjAtazhyY1U3dWtnb0Z6TWUtNHl5emRTNmtzZGo3YUEifQ.QB1N65c80qw6D7yMWqa3l6KoGjUkCGVCs6ds7bob1D_R6q97qdvQAmeRKbJl6DT5TGe-KC6SFeQLSfbOZCdGlA",
+          "now": 1797965200,
+          "expect": {
+            "decision": "DENY",
+            "code": "REVOKED",
+            "at": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "seq-status-unavailable",
+      "description": "The status list of the mandate cannot be obtained: the payment is refused, and a retry passes once the list can be read.",
+      "chain": {
+        "root": {
+          "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIiwiYWNjb3VudHMucmVhZCJdLCJhZ2VudCI6eyJqd2siOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiI5RktIa0x6bnpEMDliZi1VODF1YzVOXzZhSmFCaW5JWExjTFY2a2VxUkFzIiwieSI6IklSMTlLSUxSNVhtTHNTRWxiMWtEOUR6MDlOUHpaYWIxWWZBY1o3UXdTMXcifX0sImNvdW50ZXJwYXJ0aWVzIjpbImFjcXVhdml2YS5leGFtcGxlIiwibHVtZW4tZW5lcmdpYS5leGFtcGxlIl0sImV4cCI6MTgwMDU1NzE5OSwiaWQiOiI4MmUyZTYwNC0yNDNkLTQ1ODgtYWJmYS0yNzQ0ZjZmODcwMDgiLCJsaW1pdHMiOnsiY3VycmVuY3kiOiJFVVIiLCJwZXJfb3BlcmF0aW9uIjoxNTAwMCwidG90YWwiOjMwMDAwfSwibmJmIjoxNzk3OTY1MTk5LCJzdGF0dXMiOnsic3RhdHVzX2xpc3QiOnsiaWR4IjoxNTQzMywidXJpIjoiaHR0cHM6Ly9wbGF0Zm9ybS5leGFtcGxlL3N0YXR1cy9tYW5kYXRlcyJ9fSwidiI6IjAuMSJ9LCJ0eXBlIjoicGxlbmlwb19tYW5kYXRlIn0",
+          "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiJlNGJmZDY1Yy1lM2RlLTRlZDgtYjA3Ny0zNGY1MGI2ZTcwMGEiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyJwZFRybHYzU2hkaGxzVThHZVdQWDZtb3ZEZ3dyaUNITnh5cXg0SnlQUlZRIl0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.uUYmjNnLmIwHISuFAnHhX9Ehes-NGSofwuDIiaKOFJbvveYIQBRGAWDm5-q6DcwA9xt5X94fRceYaiGlRjkgcQ"
+        },
+        "delegations": []
+      },
+      "verifier": {
+        "audience": "https://bank.example"
+      },
+      "statusLists": {},
+      "steps": [
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiODJlMmU2MDQtMjQzZC00NTg4LWFiZmEtMjc0NGY2Zjg3MDA4IiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MTAwMCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6ImNhN2FhZDJiLTNlNGUtNDdkNi1iMGMzLTAxNTI0NjY2YWE1YiIsImlhdCI6MTc5Nzk2NTE5OSwiY2hhaW5faGFzaCI6IklsTVVpcElWRGVsVkh3VUhqQlY4ZjJUaFBubS16b3JaM3dUN1RXNjhlemMifQ.L8vGJvUsPtZHW2ZdhKJlII0ItYdn8krvWVU2OSvRR9TIT_BtyqT6auP01tnTTvbgA_i45e2r1kDgaSRT17NnJw",
+          "now": 1797965200,
+          "expect": {
+            "decision": "DENY",
+            "code": "STATUS_UNAVAILABLE"
+          }
+        },
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiODJlMmU2MDQtMjQzZC00NTg4LWFiZmEtMjc0NGY2Zjg3MDA4IiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MTAwMCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6ImIyOTI2NDEzLWM0MzMtNDdhNi05ZmVjLTg1NjFmZGMwODRiNCIsImlhdCI6MTc5Nzk2NTIwOSwiY2hhaW5faGFzaCI6IklsTVVpcElWRGVsVkh3VUhqQlY4ZjJUaFBubS16b3JaM3dUN1RXNjhlemMifQ.S8ZZcFR1GMEdpupesOmQ3CYdf79vI-qm2n9wPxzu57va6xwlVRi7Yu2R04KRxOWY0EviZWGvaCXVb6XEuVH18g",
+          "now": 1797965210,
+          "statusLists": {
+            "https://platform.example/status/mandates": "eyJhbGciOiJFUzI1NiIsInR5cCI6InN0YXR1c2xpc3Qrand0In0.eyJzdWIiOiJodHRwczovL3BsYXRmb3JtLmV4YW1wbGUvc3RhdHVzL21hbmRhdGVzIiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjIxMTMzMjUxOTksInR0bCI6NjAsImlzcyI6Imh0dHBzOi8vcGxhdGZvcm0uZXhhbXBsZSIsInN0YXR1c19saXN0Ijp7ImJpdHMiOjIsImxzdCI6ImVOcnQwTEVOQURBSUJMRVh5bURzUHhVN1VBYTd2LWFTMzd4OTJnRUFBRGlrTERoa0FBMlFBRWMifX0.-BuwwmJUAnVtjKi6SscakQ35etMsos5FWFgqjblqWuT9yq8xW_OGnxoAJuXiS6sCVGsDKbaq4z3MPfLjJB1bEg"
+          },
+          "expect": {
+            "decision": "ALLOW"
+          }
+        }
+      ]
+    },
+    {
+      "id": "seq-status-wrong-signer",
+      "description": "A status list for the right URI signed by a key the verifier does not trust.",
+      "chain": {
+        "root": {
+          "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIiwiYWNjb3VudHMucmVhZCJdLCJhZ2VudCI6eyJqd2siOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiI5RktIa0x6bnpEMDliZi1VODF1YzVOXzZhSmFCaW5JWExjTFY2a2VxUkFzIiwieSI6IklSMTlLSUxSNVhtTHNTRWxiMWtEOUR6MDlOUHpaYWIxWWZBY1o3UXdTMXcifX0sImNvdW50ZXJwYXJ0aWVzIjpbImFjcXVhdml2YS5leGFtcGxlIiwibHVtZW4tZW5lcmdpYS5leGFtcGxlIl0sImV4cCI6MTgwMDU1NzE5OSwiaWQiOiI4MmUyZTYwNC0yNDNkLTQ1ODgtYWJmYS0yNzQ0ZjZmODcwMDgiLCJsaW1pdHMiOnsiY3VycmVuY3kiOiJFVVIiLCJwZXJfb3BlcmF0aW9uIjoxNTAwMCwidG90YWwiOjMwMDAwfSwibmJmIjoxNzk3OTY1MTk5LCJzdGF0dXMiOnsic3RhdHVzX2xpc3QiOnsiaWR4IjoxNTQzMywidXJpIjoiaHR0cHM6Ly9wbGF0Zm9ybS5leGFtcGxlL3N0YXR1cy9tYW5kYXRlcyJ9fSwidiI6IjAuMSJ9LCJ0eXBlIjoicGxlbmlwb19tYW5kYXRlIn0",
+          "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiIyNWJiZTRiYy02NzYwLTRmMzctODRlNy0yZjRkZjk0MTgzOGQiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyJwZFRybHYzU2hkaGxzVThHZVdQWDZtb3ZEZ3dyaUNITnh5cXg0SnlQUlZRIl0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.OKVok7AdZYagSX2d_3SO8Pf0-GyVSVZbdqVeo8KMPlQgISe_doyQmCM06xCP8A0QhE24mUr_Fd61yek0m5uMdQ"
+        },
+        "delegations": []
+      },
+      "verifier": {
+        "audience": "https://bank.example"
+      },
+      "statusLists": {
+        "https://platform.example/status/mandates": "eyJhbGciOiJFUzI1NiIsInR5cCI6InN0YXR1c2xpc3Qrand0In0.eyJzdWIiOiJodHRwczovL3BsYXRmb3JtLmV4YW1wbGUvc3RhdHVzL21hbmRhdGVzIiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjIxMTMzMjUxOTksInR0bCI6NjAsImlzcyI6Imh0dHBzOi8vcGxhdGZvcm0uZXhhbXBsZSIsInN0YXR1c19saXN0Ijp7ImJpdHMiOjIsImxzdCI6ImVOcnR3UUVOQUFBQXdxRDNUMjBQQnhRQUFBRHdiaEFBQUFFIn19.GmVOtKAGhLr5BgQpvVv03-6TU9KAy9-Ly2xXgqyThaeonl9pTAGveaDg-E4GBAspuNovs44L6vg7GIh2MLRyKg"
+      },
+      "steps": [
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiODJlMmU2MDQtMjQzZC00NTg4LWFiZmEtMjc0NGY2Zjg3MDA4IiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MTAwMCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6ImU4ZjRlODYyLTFhMjAtNGE2YS1hYmUwLTU5ZjNmMDExYWZjNiIsImlhdCI6MTc5Nzk2NTE5OSwiY2hhaW5faGFzaCI6Ind6OW5GOW5VVXJzUlM2a2FRS01Ddll4RVJMZUhUMUMyNkc0LWVaSzFscTQifQ.UE71Sc_Y3KBUSSpU78cATmA6cMvOY33pyDNMO0ICedEkydbH4Q0S0nYrUEnmEgtIhToMbfrsOIhmKqGYnG9Fyg",
+          "now": 1797965200,
+          "expect": {
+            "decision": "DENY",
+            "code": "STATUS_UNTRUSTED"
+          }
+        }
+      ]
+    },
+    {
+      "id": "seq-revoked-between-calls",
+      "description": "The first payment passes; the person revokes the mandate; the second is refused.",
+      "chain": {
+        "root": {
+          "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIiwiYWNjb3VudHMucmVhZCJdLCJhZ2VudCI6eyJqd2siOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiI5RktIa0x6bnpEMDliZi1VODF1YzVOXzZhSmFCaW5JWExjTFY2a2VxUkFzIiwieSI6IklSMTlLSUxSNVhtTHNTRWxiMWtEOUR6MDlOUHpaYWIxWWZBY1o3UXdTMXcifX0sImNvdW50ZXJwYXJ0aWVzIjpbImFjcXVhdml2YS5leGFtcGxlIiwibHVtZW4tZW5lcmdpYS5leGFtcGxlIl0sImV4cCI6MTgwMDU1NzE5OSwiaWQiOiIxZmM5ZDQ5ZS02N2E0LTQ1YzktOGExOS0xNDNlMzliYTMwNDUiLCJsaW1pdHMiOnsiY3VycmVuY3kiOiJFVVIiLCJwZXJfb3BlcmF0aW9uIjoxNTAwMCwidG90YWwiOjMwMDAwfSwibmJmIjoxNzk3OTY1MTk5LCJzdGF0dXMiOnsic3RhdHVzX2xpc3QiOnsiaWR4IjoxMDc5LCJ1cmkiOiJodHRwczovL3BsYXRmb3JtLmV4YW1wbGUvc3RhdHVzL21hbmRhdGVzIn19LCJ2IjoiMC4xIn0sInR5cGUiOiJwbGVuaXBvX21hbmRhdGUifQ",
+          "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiIwMzNiZTg5NC1jOTZkLTQ2M2UtYWJhNi1lNmNmM2QwNjQ5M2IiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyJLVFBraFhpYkx0R1hZUXRUUkdRdFAyWmVrUVM0cDRxcHpScjU2eElvaXdVIl0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.fDXHy8oIqZYJPPI53Ea3pTG7dx3-oK4IklMtmZ5alD3FbEnxh4JI2atTtnTcHNoTY2dUfSTGifaqinkUBoYkGQ"
+        },
+        "delegations": []
+      },
+      "verifier": {
+        "audience": "https://bank.example"
+      },
+      "steps": [
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiMWZjOWQ0OWUtNjdhNC00NWM5LThhMTktMTQzZTM5YmEzMDQ1IiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MTAwMCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6ImRjNTRlOWZmLTI1MGEtNDFkOC1hNWQ4LWNmMjRiOGE2ZGM5NyIsImlhdCI6MTc5Nzk2NTE5OSwiY2hhaW5faGFzaCI6IkhnbVdxWW5TZzRLbE5xcG0zM01nWnNRaDJzUkxnVkRXVEVnY19JNXB2QlkifQ.TIlCx0tWuz2KrlIY3dM4RZtLBhorh-j8vm4IC-VSspTff-GBFRwcGHAk6HcOFhzoEEF-WNb-OqVvEeGKoP0adg",
+          "now": 1797965200,
+          "statusLists": {
+            "https://platform.example/status/mandates": "eyJhbGciOiJFUzI1NiIsInR5cCI6InN0YXR1c2xpc3Qrand0In0.eyJzdWIiOiJodHRwczovL3BsYXRmb3JtLmV4YW1wbGUvc3RhdHVzL21hbmRhdGVzIiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjIxMTMzMjUxOTksInR0bCI6NjAsImlzcyI6Imh0dHBzOi8vcGxhdGZvcm0uZXhhbXBsZSIsInN0YXR1c19saXN0Ijp7ImJpdHMiOjIsImxzdCI6ImVOcnR3UUVOQUFBQXdxRDNUMjBQQnhRQUFBRHdiaEFBQUFFIn19.AYzHL7RtPlqAX9yYuDDH7N84MfnaRp65Fnn1NSh0VAj3902tfV2v9SHH13856_0wduw859v3gOHnEzZyVou_sw"
+          },
+          "expect": {
+            "decision": "ALLOW"
+          }
+        },
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiMWZjOWQ0OWUtNjdhNC00NWM5LThhMTktMTQzZTM5YmEzMDQ1IiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MTAwMCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6IjczNjY4NDc5LTNiMDgtNGM3OC05ZDJhLTA3ZWJiZDAwZjQxNCIsImlhdCI6MTc5Nzk2NTIwOSwiY2hhaW5faGFzaCI6IkhnbVdxWW5TZzRLbE5xcG0zM01nWnNRaDJzUkxnVkRXVEVnY19JNXB2QlkifQ.8T0zoh5F4UyJWo7J5VbQdEOcKUKAPJZ9_ohzmYJuRKMZXAfJ98ZJdeP99xT7sRVyaIACzQis1JL4J_1oeGUrJg",
+          "now": 1797965210,
+          "statusLists": {
+            "https://platform.example/status/mandates": "eyJhbGciOiJFUzI1NiIsInR5cCI6InN0YXR1c2xpc3Qrand0In0.eyJzdWIiOiJodHRwczovL3BsYXRmb3JtLmV4YW1wbGUvc3RhdHVzL21hbmRhdGVzIiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjIxMTMzMjUxOTksInR0bCI6NjAsImlzcyI6Imh0dHBzOi8vcGxhdGZvcm0uZXhhbXBsZSIsInN0YXR1c19saXN0Ijp7ImJpdHMiOjIsImxzdCI6ImVOcnQwTEVOQURBSUJMRVh5bURzUHhVN1VBYTd2LWFTMzd4OTJnRUFBRGlrTERoa0FBMlFBRWMifX0.-BuwwmJUAnVtjKi6SscakQ35etMsos5FWFgqjblqWuT9yq8xW_OGnxoAJuXiS6sCVGsDKbaq4z3MPfLjJB1bEg"
+          },
+          "expect": {
+            "decision": "DENY",
+            "code": "REVOKED",
+            "at": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "seq-pid-revoked",
+      "description": "The PID at the root is valid for the first payment and revoked by its provider before the second.",
+      "chain": {
+        "root": {
+          "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIiwiYWNjb3VudHMucmVhZCJdLCJhZ2VudCI6eyJqd2siOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiI5RktIa0x6bnpEMDliZi1VODF1YzVOXzZhSmFCaW5JWExjTFY2a2VxUkFzIiwieSI6IklSMTlLSUxSNVhtTHNTRWxiMWtEOUR6MDlOUHpaYWIxWWZBY1o3UXdTMXcifX0sImNvdW50ZXJwYXJ0aWVzIjpbImFjcXVhdml2YS5leGFtcGxlIiwibHVtZW4tZW5lcmdpYS5leGFtcGxlIl0sImV4cCI6MTgwMDU1NzE5OSwiaWQiOiJmN2QzMjgwNS1jYzM0LTQ1MGEtYWM0OC1iZWQ2ODIyYmE1YTMiLCJsaW1pdHMiOnsiY3VycmVuY3kiOiJFVVIiLCJwZXJfb3BlcmF0aW9uIjoxNTAwMCwidG90YWwiOjMwMDAwfSwibmJmIjoxNzk3OTY1MTk5LCJ2IjoiMC4xIn0sInR5cGUiOiJwbGVuaXBvX21hbmRhdGUifQ",
+          "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci1zdGF0dXMudGVzdCIsImlhdCI6MTc5Nzk2NTE5OSwiZXhwIjoxODI5NTAxMTk5LCJ2Y3QiOiJ1cm46ZXVkaTpwaWQ6MSIsImNuZiI6eyJqd2siOnsia2V5X29wcyI6WyJ2ZXJpZnkiXSwiZXh0Ijp0cnVlLCJrdHkiOiJFQyIsIngiOiIzLVJCUVM3NEU5XzY5SThLQ1puYUxzNVZKaTk2cUZJOGVWSklDTWVuOEZVIiwieSI6Imd5aVBGc3dpWEo4OW01QXVTV0d0aHBmWU5rNUgtUWh2MEtfYnhEa0k0OGMiLCJjcnYiOiJQLTI1NiJ9fSwic3RhdHVzIjp7InN0YXR1c19saXN0Ijp7InVyaSI6Imh0dHBzOi8vcGlkLXByb3ZpZGVyLXN0YXR1cy50ZXN0L3N0YXR1cy8xIiwiaWR4IjoyMzYwfX0sIl9zZCI6WyJFOWItT3dMQWkyNmdobVJlc3h4UDh4emtiSVU2MlBLVUFEUTd5THlHdUZNIiwiRWpzR21TcmRZWjZneGUyeUhoNThTZkZLQ2d1RTJ0c1U5T2RESy1IbG5xOCJdLCJfc2RfYWxnIjoic2hhLTI1NiJ9.vDN4Gzoxhc1p2bpMcqG45fbdXKCPRXWEPOQiLgqs0lhzLBUW2dI4Jh4-RbqBHfp-PXwtM9UFg6CfCFJJrdAXPw~WyI5YTFhMmNlZWNjMjE4N2M0IiwiZ2l2ZW5fbmFtZSIsIkx1Y2EiXQ~WyI5NzkzYWQ5MDA5ZjkyNDZhIiwiZmFtaWx5X25hbWUiLCJCaWFuY2hpIl0~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiJlZGM3NTBiMC02ZDI0LTQ2MDktYWMxZS1iOGQ2MGY1N2YyZDEiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyJFNGRDX0RsRWpNRkRPYi15NVRiMlZGd05uQ0pkY2EzREhtVFIwNy1PTVRjIl0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiVWtmbDBBQmpuRXRGd3NWWVp3eHFPNzV2bjM0QUE0dmZOaVRvU1BCT3VnZyJ9.pOf4H9oZakOCrOq6e2GWsGwTVW4eIlxWSKN1OYWkyHE7ogqLEpvfP_aVS30wprYcn6U0c-o9s0QOQgz1-L_ZFQ"
+        },
+        "delegations": []
+      },
+      "verifier": {
+        "audience": "https://bank.example"
+      },
+      "steps": [
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiZjdkMzI4MDUtY2MzNC00NTBhLWFjNDgtYmVkNjgyMmJhNWEzIiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MTAwMCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6ImU0ZWVlYTEzLTFlNGUtNDUwOS05MWMxLThjNDA4ZDEyMzQ3YiIsImlhdCI6MTc5Nzk2NTE5OSwiY2hhaW5faGFzaCI6Il91WWJQeDRGZzRxZ0NTVWV0ejN0RE5SRzVvYkxJci13dXNob29rRk1ESnMifQ.wtIMulps2Lr8KEamzScKkc2tu-wrUJVRVEEg_RtqXe9-uTEbdms64Pm_2DlxR0t3XhUIYfiis5dYCNDqOqsu5Q",
+          "now": 1797965200,
+          "statusLists": {
+            "https://pid-provider-status.test/status/1": "eyJhbGciOiJFUzI1NiIsInR5cCI6InN0YXR1c2xpc3Qrand0In0.eyJzdWIiOiJodHRwczovL3BpZC1wcm92aWRlci1zdGF0dXMudGVzdC9zdGF0dXMvMSIsImlhdCI6MTc5Nzk2NTE5OSwiZXhwIjoxNzk3OTY4Nzk5LCJ0dGwiOjYwLCJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci1zdGF0dXMudGVzdCIsInN0YXR1c19saXN0Ijp7ImJpdHMiOjIsImxzdCI6ImVOcnR3UUVOQUFBQXdxRDNUMjBQQnhRQUFBRHdiaEFBQUFFIn19.cnvbIFKybVnXn9tC9wdqBZSGSKf5Gv-Ks1D634yBh5C_YWkWzpWiWT1-c_eRqWXCOZH3z0o17sgFzGEvJYVYPA"
+          },
+          "expect": {
+            "decision": "ALLOW"
+          }
+        },
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiZjdkMzI4MDUtY2MzNC00NTBhLWFjNDgtYmVkNjgyMmJhNWEzIiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MTAwMCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6ImJjY2E5ODJlLWFjMzMtNDJkYi1iZmEzLTUyMDZjOTk2YWY5NSIsImlhdCI6MTc5Nzk2NTIwOSwiY2hhaW5faGFzaCI6Il91WWJQeDRGZzRxZ0NTVWV0ejN0RE5SRzVvYkxJci13dXNob29rRk1ESnMifQ.4ggcySonD3xY_9ESCUa2OORQtk39iCnr-ogUQJOaWWq0OK-5sfYEi6YFaydcIokkT_y2DkAy75divAYJ2UpyLA",
+          "now": 1797965210,
+          "statusLists": {
+            "https://pid-provider-status.test/status/1": "eyJhbGciOiJFUzI1NiIsInR5cCI6InN0YXR1c2xpc3Qrand0In0.eyJzdWIiOiJodHRwczovL3BpZC1wcm92aWRlci1zdGF0dXMudGVzdC9zdGF0dXMvMSIsImlhdCI6MTc5Nzk2NTE5OSwiZXhwIjoxNzk3OTY4Nzk5LCJ0dGwiOjYwLCJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci1zdGF0dXMudGVzdCIsInN0YXR1c19saXN0Ijp7ImJpdHMiOjIsImxzdCI6ImVOcnQwREVCQUFBTUFpRHRYOW9TTzNaQUJCSzRVZ1VBQUFCUERSMnlBQUkifX0.WYSn-O7fZ6Qp5zqs6_pThGaYsZzUBQXYd7C0nnutVr-2JW4vJ6x0ktDMoQ5CGkI6OoVq5C7N8g4VaB0YQjZVMA"
+          },
+          "expect": {
+            "decision": "DENY",
+            "code": "PID_REVOKED",
+            "at": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "seq-delegation-raises-limit",
+      "description": "A delegation with a per-operation limit above its parent, for a payment within both.",
+      "chain": {
+        "root": {
+          "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIiwiYWNjb3VudHMucmVhZCJdLCJhZ2VudCI6eyJqd2siOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiI5RktIa0x6bnpEMDliZi1VODF1YzVOXzZhSmFCaW5JWExjTFY2a2VxUkFzIiwieSI6IklSMTlLSUxSNVhtTHNTRWxiMWtEOUR6MDlOUHpaYWIxWWZBY1o3UXdTMXcifX0sImNvdW50ZXJwYXJ0aWVzIjpbImFjcXVhdml2YS5leGFtcGxlIiwibHVtZW4tZW5lcmdpYS5leGFtcGxlIl0sImRlbGVnYXRpb24iOnsibWF4X2RlcHRoIjoxfSwiZXhwIjoxODAwNTU3MTk5LCJpZCI6IjBkMDQ0OTEwLWQ5MTQtNGRkZS04YTcxLWVjMGEwZjg3ZDZmNyIsImxpbWl0cyI6eyJjdXJyZW5jeSI6IkVVUiIsInBlcl9vcGVyYXRpb24iOjE1MDAwLCJ0b3RhbCI6MzAwMDB9LCJuYmYiOjE3OTc5NjUxOTksInYiOiIwLjEifSwidHlwZSI6InBsZW5pcG9fbWFuZGF0ZSJ9",
+          "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiJjZDU3NGViMS0zODZjLTQ4MTEtOTZmMS02ZDJiNDkyNTY3ZTYiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyJRQXRuMUFYUkhTOXN1NVYyQUZjdlZyN2JUYTV5N2ladlNBbERHd19uSERJIl0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.kXCmftxlZOuPIotM2dcpsoJFc9f1zoAZLTf6h5wHkoyTokvKl9bp05t39ASIFqTura6Xi8YSXbV4Y0qVDZvcXA"
+        },
+        "delegations": [
+          "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8tZGVsZWdhdGlvbitqd3QifQ.eyJtYW5kYXRlIjp7InYiOiIwLjEiLCJpZCI6Ijk2YTkyNjZhLTM3MWUtNDY3Yy1iODQ4LWYwMWFjODYwNjNiZiIsImFnZW50Ijp7Imp3ayI6eyJrdHkiOiJFQyIsImNydiI6IlAtMjU2IiwieCI6IlJkYlVUSFRMX1IxaGQ4SXFZekhCa3FEX1poYjAxUzdKVTd4bkFkSEJ5U1EiLCJ5IjoicEMxdlp1eEdhSHduOUZ1dlVodEhwSHBETW14ek9oY25GbEJUZFdRR1N1OCJ9fSwiYWN0aW9ucyI6WyJwYXltZW50cy50cmFuc2ZlciJdLCJjb3VudGVycGFydGllcyI6WyJhY3F1YXZpdmEuZXhhbXBsZSJdLCJsaW1pdHMiOnsiY3VycmVuY3kiOiJFVVIiLCJwZXJfb3BlcmF0aW9uIjoyMDAwMCwidG90YWwiOjMwMDAwfSwibmJmIjoxNzk3OTY1MTk5LCJleHAiOjE4MDA1NTcxOTl9LCJwYXJlbnRfaWQiOiIwZDA0NDkxMC1kOTE0LTRkZGUtOGE3MS1lYzBhMGY4N2Q2ZjciLCJwYXJlbnRfaGFzaCI6Iklxek5GbUV5bl9jX2dDMF9zZDJfTGVZMXFJMkRCeWR1OFlETElZc3p2UnMiLCJpYXQiOjE3OTc5NjUxOTl9.t6dDXEdix1l9lzD80Yng943RRwTPRjsrJ-zC8LXSyGT952kvEMW3gJoYFQyaz9pIqzMK1d4YH0UO8QbLdLpKZw"
+        ]
+      },
+      "verifier": {
+        "audience": "https://bank.example"
+      },
+      "steps": [
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiOTZhOTI2NmEtMzcxZS00NjdjLWI4NDgtZjAxYWM4NjA2M2JmIiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MTAwMCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6IjQyNmRjYWU4LTQzMzEtNDY1Ny1hYjExLTE4MmI2ZTFkZGU3OCIsImlhdCI6MTc5Nzk2NTE5OSwiY2hhaW5faGFzaCI6InJMQ1dPTXo4VmFOREdqamY1T3JvNzZvOFNRSmpydEtFa19jdjRsUXJoWkUifQ.zOfjYRqcKQNsCppI6mQdNWi1yNi-7tCa72FDGEbKqlIMV8ncwNE_XEz7-GcV-GyNf5p7gOblLx34i2CjJsZLTQ",
+          "now": 1797965200,
+          "expect": {
+            "decision": "DENY",
+            "code": "ATTENUATION_VIOLATION",
+            "at": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "seq-delegation-drops-total",
+      "description": "A delegation that leaves out the total of its parent.",
+      "chain": {
+        "root": {
+          "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIiwiYWNjb3VudHMucmVhZCJdLCJhZ2VudCI6eyJqd2siOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiI5RktIa0x6bnpEMDliZi1VODF1YzVOXzZhSmFCaW5JWExjTFY2a2VxUkFzIiwieSI6IklSMTlLSUxSNVhtTHNTRWxiMWtEOUR6MDlOUHpaYWIxWWZBY1o3UXdTMXcifX0sImNvdW50ZXJwYXJ0aWVzIjpbImFjcXVhdml2YS5leGFtcGxlIiwibHVtZW4tZW5lcmdpYS5leGFtcGxlIl0sImRlbGVnYXRpb24iOnsibWF4X2RlcHRoIjoxfSwiZXhwIjoxODAwNTU3MTk5LCJpZCI6IjBkMDQ0OTEwLWQ5MTQtNGRkZS04YTcxLWVjMGEwZjg3ZDZmNyIsImxpbWl0cyI6eyJjdXJyZW5jeSI6IkVVUiIsInBlcl9vcGVyYXRpb24iOjE1MDAwLCJ0b3RhbCI6MzAwMDB9LCJuYmYiOjE3OTc5NjUxOTksInYiOiIwLjEifSwidHlwZSI6InBsZW5pcG9fbWFuZGF0ZSJ9",
+          "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiJjZDU3NGViMS0zODZjLTQ4MTEtOTZmMS02ZDJiNDkyNTY3ZTYiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyJRQXRuMUFYUkhTOXN1NVYyQUZjdlZyN2JUYTV5N2ladlNBbERHd19uSERJIl0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.kXCmftxlZOuPIotM2dcpsoJFc9f1zoAZLTf6h5wHkoyTokvKl9bp05t39ASIFqTura6Xi8YSXbV4Y0qVDZvcXA"
+        },
+        "delegations": [
+          "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8tZGVsZWdhdGlvbitqd3QifQ.eyJtYW5kYXRlIjp7InYiOiIwLjEiLCJpZCI6ImVjYTJjMjA2LTczMWMtNDg3OC04ZWZkLTdiZGNmM2QzZWUzMCIsImFnZW50Ijp7Imp3ayI6eyJrdHkiOiJFQyIsImNydiI6IlAtMjU2IiwieCI6IlJkYlVUSFRMX1IxaGQ4SXFZekhCa3FEX1poYjAxUzdKVTd4bkFkSEJ5U1EiLCJ5IjoicEMxdlp1eEdhSHduOUZ1dlVodEhwSHBETW14ek9oY25GbEJUZFdRR1N1OCJ9fSwiYWN0aW9ucyI6WyJwYXltZW50cy50cmFuc2ZlciJdLCJjb3VudGVycGFydGllcyI6WyJhY3F1YXZpdmEuZXhhbXBsZSJdLCJsaW1pdHMiOnsiY3VycmVuY3kiOiJFVVIiLCJwZXJfb3BlcmF0aW9uIjoxNTAwMH0sIm5iZiI6MTc5Nzk2NTE5OSwiZXhwIjoxODAwNTU3MTk5fSwicGFyZW50X2lkIjoiMGQwNDQ5MTAtZDkxNC00ZGRlLThhNzEtZWMwYTBmODdkNmY3IiwicGFyZW50X2hhc2giOiJJcXpORm1FeW5fY19nQzBfc2QyX0xlWTFxSTJEQnlkdThZRExJWXN6dlJzIiwiaWF0IjoxNzk3OTY1MTk5fQ.L4pr5h5bGC5vER232niIrYP1o64MMB_N9pkG-_iggvkvqGwunfcxyUx8fNBipjRrz0QEQolTTy5v2-najm1R-g"
+        ]
+      },
+      "verifier": {
+        "audience": "https://bank.example"
+      },
+      "steps": [
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiZWNhMmMyMDYtNzMxYy00ODc4LThlZmQtN2JkY2YzZDNlZTMwIiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MTAwMCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6ImMwNWE0ZDk2LWFkNjMtNGM3Yi04M2M0LWExMDEyOGUwNjA3NCIsImlhdCI6MTc5Nzk2NTE5OSwiY2hhaW5faGFzaCI6IklDYkhjdG9YTTVUcjdKdWZGa0hxODBUd2l2M0pqRGlqcVFzcmo2OGJBMTQifQ.8LH0SVJC4cMQIsjMWF43EuHhx9UC4AsSKZ7vcBRP65MAQXI5huJWB6OBB6NO-Ckl1r0irx6v8wLnhpgir9NX7g",
+          "now": 1797965200,
+          "expect": {
+            "decision": "DENY",
+            "code": "ATTENUATION_VIOLATION",
+            "at": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "seq-delegation-outlives-parent",
+      "description": "A delegation that expires after its parent.",
+      "chain": {
+        "root": {
+          "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIiwiYWNjb3VudHMucmVhZCJdLCJhZ2VudCI6eyJqd2siOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiI5RktIa0x6bnpEMDliZi1VODF1YzVOXzZhSmFCaW5JWExjTFY2a2VxUkFzIiwieSI6IklSMTlLSUxSNVhtTHNTRWxiMWtEOUR6MDlOUHpaYWIxWWZBY1o3UXdTMXcifX0sImNvdW50ZXJwYXJ0aWVzIjpbImFjcXVhdml2YS5leGFtcGxlIiwibHVtZW4tZW5lcmdpYS5leGFtcGxlIl0sImRlbGVnYXRpb24iOnsibWF4X2RlcHRoIjoxfSwiZXhwIjoxODAwNTU3MTk5LCJpZCI6IjBkMDQ0OTEwLWQ5MTQtNGRkZS04YTcxLWVjMGEwZjg3ZDZmNyIsImxpbWl0cyI6eyJjdXJyZW5jeSI6IkVVUiIsInBlcl9vcGVyYXRpb24iOjE1MDAwLCJ0b3RhbCI6MzAwMDB9LCJuYmYiOjE3OTc5NjUxOTksInYiOiIwLjEifSwidHlwZSI6InBsZW5pcG9fbWFuZGF0ZSJ9",
+          "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiJjZDU3NGViMS0zODZjLTQ4MTEtOTZmMS02ZDJiNDkyNTY3ZTYiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyJRQXRuMUFYUkhTOXN1NVYyQUZjdlZyN2JUYTV5N2ladlNBbERHd19uSERJIl0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.kXCmftxlZOuPIotM2dcpsoJFc9f1zoAZLTf6h5wHkoyTokvKl9bp05t39ASIFqTura6Xi8YSXbV4Y0qVDZvcXA"
+        },
+        "delegations": [
+          "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8tZGVsZWdhdGlvbitqd3QifQ.eyJtYW5kYXRlIjp7InYiOiIwLjEiLCJpZCI6IjRmZGYzZWRlLTBhNTQtNDRhOC1iZWI5LTUwZTQzZTM2YTU3YSIsImFnZW50Ijp7Imp3ayI6eyJrdHkiOiJFQyIsImNydiI6IlAtMjU2IiwieCI6IlJkYlVUSFRMX1IxaGQ4SXFZekhCa3FEX1poYjAxUzdKVTd4bkFkSEJ5U1EiLCJ5IjoicEMxdlp1eEdhSHduOUZ1dlVodEhwSHBETW14ek9oY25GbEJUZFdRR1N1OCJ9fSwiYWN0aW9ucyI6WyJwYXltZW50cy50cmFuc2ZlciJdLCJjb3VudGVycGFydGllcyI6WyJhY3F1YXZpdmEuZXhhbXBsZSJdLCJsaW1pdHMiOnsiY3VycmVuY3kiOiJFVVIiLCJwZXJfb3BlcmF0aW9uIjoxNTAwMCwidG90YWwiOjMwMDAwfSwibmJmIjoxNzk3OTY1MTk5LCJleHAiOjE4MDA1NjA3OTl9LCJwYXJlbnRfaWQiOiIwZDA0NDkxMC1kOTE0LTRkZGUtOGE3MS1lYzBhMGY4N2Q2ZjciLCJwYXJlbnRfaGFzaCI6Iklxek5GbUV5bl9jX2dDMF9zZDJfTGVZMXFJMkRCeWR1OFlETElZc3p2UnMiLCJpYXQiOjE3OTc5NjUxOTl9.6AKgC5cr6H5Cncg4L5HL5d0HdOqWoe8HV1GjD3u3j2so5_JgLN32ejQtv-XCLFRTBna6spfQGHTD1DYgTBBdLw"
+        ]
+      },
+      "verifier": {
+        "audience": "https://bank.example"
+      },
+      "steps": [
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiNGZkZjNlZGUtMGE1NC00NGE4LWJlYjktNTBlNDNlMzZhNTdhIiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MTAwMCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6IjI1ZmUwZmU1LTcyNTgtNDViNi04ZjhhLTFkNWYxMjlmMjM0YSIsImlhdCI6MTc5Nzk2NTE5OSwiY2hhaW5faGFzaCI6IkhuMkFWRkFwNmFBMEE1SlY0RmRwUE9QNy1Xcy1kcVREWUpydDdCaUY5aU0ifQ._wwsrY-X--_fPD0twcHfrWwSbmhD5QKeKXNZZYftD8gK1CraW3m8d_HDi96V4vFbvotwBXU3Xw2ucGQQppQS-A",
+          "now": 1797965200,
+          "expect": {
+            "decision": "DENY",
+            "code": "ATTENUATION_VIOLATION",
+            "at": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "seq-delegation-adds-payee",
+      "description": "A delegation that adds a payee its parent does not list, for a payment to a listed one.",
+      "chain": {
+        "root": {
+          "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIiwiYWNjb3VudHMucmVhZCJdLCJhZ2VudCI6eyJqd2siOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiI5RktIa0x6bnpEMDliZi1VODF1YzVOXzZhSmFCaW5JWExjTFY2a2VxUkFzIiwieSI6IklSMTlLSUxSNVhtTHNTRWxiMWtEOUR6MDlOUHpaYWIxWWZBY1o3UXdTMXcifX0sImNvdW50ZXJwYXJ0aWVzIjpbImFjcXVhdml2YS5leGFtcGxlIiwibHVtZW4tZW5lcmdpYS5leGFtcGxlIl0sImRlbGVnYXRpb24iOnsibWF4X2RlcHRoIjoxfSwiZXhwIjoxODAwNTU3MTk5LCJpZCI6IjBkMDQ0OTEwLWQ5MTQtNGRkZS04YTcxLWVjMGEwZjg3ZDZmNyIsImxpbWl0cyI6eyJjdXJyZW5jeSI6IkVVUiIsInBlcl9vcGVyYXRpb24iOjE1MDAwLCJ0b3RhbCI6MzAwMDB9LCJuYmYiOjE3OTc5NjUxOTksInYiOiIwLjEifSwidHlwZSI6InBsZW5pcG9fbWFuZGF0ZSJ9",
+          "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiJjZDU3NGViMS0zODZjLTQ4MTEtOTZmMS02ZDJiNDkyNTY3ZTYiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyJRQXRuMUFYUkhTOXN1NVYyQUZjdlZyN2JUYTV5N2ladlNBbERHd19uSERJIl0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.kXCmftxlZOuPIotM2dcpsoJFc9f1zoAZLTf6h5wHkoyTokvKl9bp05t39ASIFqTura6Xi8YSXbV4Y0qVDZvcXA"
+        },
+        "delegations": [
+          "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8tZGVsZWdhdGlvbitqd3QifQ.eyJtYW5kYXRlIjp7InYiOiIwLjEiLCJpZCI6IjRhMTZjZDAyLTViMTMtNDQwZi04Zjg2LWFlODUyYzY2MTE2ZiIsImFnZW50Ijp7Imp3ayI6eyJrdHkiOiJFQyIsImNydiI6IlAtMjU2IiwieCI6IlJkYlVUSFRMX1IxaGQ4SXFZekhCa3FEX1poYjAxUzdKVTd4bkFkSEJ5U1EiLCJ5IjoicEMxdlp1eEdhSHduOUZ1dlVodEhwSHBETW14ek9oY25GbEJUZFdRR1N1OCJ9fSwiYWN0aW9ucyI6WyJwYXltZW50cy50cmFuc2ZlciJdLCJjb3VudGVycGFydGllcyI6WyJhY3F1YXZpdmEuZXhhbXBsZSIsImV4YW1wbGUub3JnIl0sImxpbWl0cyI6eyJjdXJyZW5jeSI6IkVVUiIsInBlcl9vcGVyYXRpb24iOjE1MDAwLCJ0b3RhbCI6MzAwMDB9LCJuYmYiOjE3OTc5NjUxOTksImV4cCI6MTgwMDU1NzE5OX0sInBhcmVudF9pZCI6IjBkMDQ0OTEwLWQ5MTQtNGRkZS04YTcxLWVjMGEwZjg3ZDZmNyIsInBhcmVudF9oYXNoIjoiSXF6TkZtRXluX2NfZ0MwX3NkMl9MZVkxcUkyREJ5ZHU4WURMSVlzenZScyIsImlhdCI6MTc5Nzk2NTE5OX0.T3AmVmqjKutNlgMzbHnLNVcOVIBz5aCwEnchLww8W8qamE4t2twkAElfal9jxQhgrU9o_pNeG_ki4uYbMrjlsg"
+        ]
+      },
+      "verifier": {
+        "audience": "https://bank.example"
+      },
+      "steps": [
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiNGExNmNkMDItNWIxMy00NDBmLThmODYtYWU4NTJjNjYxMTZmIiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MTAwMCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6Ijg5NDc1ODAzLTY5OGYtNDU0YS04NzdjLTg4YmI2MTlmOWZkNiIsImlhdCI6MTc5Nzk2NTE5OSwiY2hhaW5faGFzaCI6IjdDV3pwRE4xdG1LdmZPR0s4aFlVTkllZktBTnJhTUp1ckQ1dEtqX3dVdEUifQ.gYpWDsRf4uG-FsYEJOlehu-t2_SZZZf_AH-Zv-PPGW-XwDFp0i5974X0i_1KbZ1saEgSWQ5sOiedQ2_2fWjU0A",
+          "now": 1797965200,
+          "expect": {
+            "decision": "DENY",
+            "code": "ATTENUATION_VIOLATION",
+            "at": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "seq-delegation-wrong-parent",
+      "description": "A delegation that names another mandate as its parent.",
+      "chain": {
+        "root": {
+          "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIiwiYWNjb3VudHMucmVhZCJdLCJhZ2VudCI6eyJqd2siOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiI5RktIa0x6bnpEMDliZi1VODF1YzVOXzZhSmFCaW5JWExjTFY2a2VxUkFzIiwieSI6IklSMTlLSUxSNVhtTHNTRWxiMWtEOUR6MDlOUHpaYWIxWWZBY1o3UXdTMXcifX0sImNvdW50ZXJwYXJ0aWVzIjpbImFjcXVhdml2YS5leGFtcGxlIiwibHVtZW4tZW5lcmdpYS5leGFtcGxlIl0sImRlbGVnYXRpb24iOnsibWF4X2RlcHRoIjoxfSwiZXhwIjoxODAwNTU3MTk5LCJpZCI6IjBkMDQ0OTEwLWQ5MTQtNGRkZS04YTcxLWVjMGEwZjg3ZDZmNyIsImxpbWl0cyI6eyJjdXJyZW5jeSI6IkVVUiIsInBlcl9vcGVyYXRpb24iOjE1MDAwLCJ0b3RhbCI6MzAwMDB9LCJuYmYiOjE3OTc5NjUxOTksInYiOiIwLjEifSwidHlwZSI6InBsZW5pcG9fbWFuZGF0ZSJ9",
+          "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiJjZDU3NGViMS0zODZjLTQ4MTEtOTZmMS02ZDJiNDkyNTY3ZTYiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyJRQXRuMUFYUkhTOXN1NVYyQUZjdlZyN2JUYTV5N2ladlNBbERHd19uSERJIl0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.kXCmftxlZOuPIotM2dcpsoJFc9f1zoAZLTf6h5wHkoyTokvKl9bp05t39ASIFqTura6Xi8YSXbV4Y0qVDZvcXA"
+        },
+        "delegations": [
+          "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8tZGVsZWdhdGlvbitqd3QifQ.eyJtYW5kYXRlIjp7InYiOiIwLjEiLCJpZCI6IjE3MzA3NWU2LTQ0ZjktNGQwNC1hYzA2LWJiMzkyOWJiNjU3NyIsImFnZW50Ijp7Imp3ayI6eyJrdHkiOiJFQyIsImNydiI6IlAtMjU2IiwieCI6IlJkYlVUSFRMX1IxaGQ4SXFZekhCa3FEX1poYjAxUzdKVTd4bkFkSEJ5U1EiLCJ5IjoicEMxdlp1eEdhSHduOUZ1dlVodEhwSHBETW14ek9oY25GbEJUZFdRR1N1OCJ9fSwiYWN0aW9ucyI6WyJwYXltZW50cy50cmFuc2ZlciJdLCJjb3VudGVycGFydGllcyI6WyJhY3F1YXZpdmEuZXhhbXBsZSJdLCJsaW1pdHMiOnsiY3VycmVuY3kiOiJFVVIiLCJwZXJfb3BlcmF0aW9uIjoxNTAwMCwidG90YWwiOjMwMDAwfSwibmJmIjoxNzk3OTY1MTk5LCJleHAiOjE4MDA1NTcxOTl9LCJwYXJlbnRfaWQiOiI1NjMyYzFkZS1jZDQ1LTQwMDktYWZjMy0zOTgwMGFmZWM3ZWIiLCJwYXJlbnRfaGFzaCI6Ik5nb0U3Wk9CZ3UyYS1teVI0MFd6M09ySDNBbDc4Mm85YXVwN0VzbzFXd1UiLCJpYXQiOjE3OTc5NjUxOTl9.LWgG6AZWcLTOHDNrGb2Sr7pIfM9gskJKyvbozbbJtxbuAUoe0rv0XQcoJ9yQGDRlCpP0GpwPSDtjLBylSi8Q3g"
+        ]
+      },
+      "verifier": {
+        "audience": "https://bank.example"
+      },
+      "steps": [
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiMTczMDc1ZTYtNDRmOS00ZDA0LWFjMDYtYmIzOTI5YmI2NTc3IiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MTAwMCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6IjcwZDlmZWMxLWNmNTYtNDcyNC04Yzk2LTE2MDg2NGZkZTY2MSIsImlhdCI6MTc5Nzk2NTE5OSwiY2hhaW5faGFzaCI6Ik5RWW45N09XbGsxRm9lQW1pN0dYTkVQWG90aEFxV2g0a0VraU9nUFNybTQifQ.fK2pllwBBbq1LgvqDAegsX0Sxz5Iv0cL5dFRzUc8NMbrY2Z2w_UHqSjXgUjdsAJYnuoe3NhSxBk6gMLqzM6B3Q",
+          "now": 1797965200,
+          "expect": {
+            "decision": "DENY",
+            "code": "DELEGATION_PARENT_MISMATCH",
+            "at": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "seq-delegation-not-allowed",
+      "description": "A delegation under a mandate that allows none.",
+      "chain": {
+        "root": {
+          "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIiwiYWNjb3VudHMucmVhZCJdLCJhZ2VudCI6eyJqd2siOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiI5RktIa0x6bnpEMDliZi1VODF1YzVOXzZhSmFCaW5JWExjTFY2a2VxUkFzIiwieSI6IklSMTlLSUxSNVhtTHNTRWxiMWtEOUR6MDlOUHpaYWIxWWZBY1o3UXdTMXcifX0sImNvdW50ZXJwYXJ0aWVzIjpbImFjcXVhdml2YS5leGFtcGxlIiwibHVtZW4tZW5lcmdpYS5leGFtcGxlIl0sImRlbGVnYXRpb24iOnsibWF4X2RlcHRoIjowfSwiZXhwIjoxODAwNTU3MTk5LCJpZCI6IjlmMDczMzJhLWFkZWMtNDA2Mi05NzcwLWUxNzQ0MDA5MDUyYiIsImxpbWl0cyI6eyJjdXJyZW5jeSI6IkVVUiIsInBlcl9vcGVyYXRpb24iOjE1MDAwLCJ0b3RhbCI6MzAwMDB9LCJuYmYiOjE3OTc5NjUxOTksInYiOiIwLjEifSwidHlwZSI6InBsZW5pcG9fbWFuZGF0ZSJ9",
+          "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiI4ZTUyZThjNy1jZjUyLTQxMGEtYTc0NS0xNzVkMzA5YjhhYWYiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyIySDJnTm9KWXZmZHFSZ1FLaWNZX1ZyRHh3dTVnTTV1elByRXY1QlZXTi13Il0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.QmlijEJ5cGanegkghPSjMTfIxPKskL2hq0rUdzjOcXr6qN2ys2tvxaGAtf2q1JICsgxE1SyJYER-BZhbRDZkTA"
+        },
+        "delegations": [
+          "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8tZGVsZWdhdGlvbitqd3QifQ.eyJtYW5kYXRlIjp7InYiOiIwLjEiLCJpZCI6ImFkYjdhYWE4LTY1YmYtNGI0MS1hNGNjLTU0YmVkNTc5ZTMyOCIsImFnZW50Ijp7Imp3ayI6eyJrdHkiOiJFQyIsImNydiI6IlAtMjU2IiwieCI6IlJkYlVUSFRMX1IxaGQ4SXFZekhCa3FEX1poYjAxUzdKVTd4bkFkSEJ5U1EiLCJ5IjoicEMxdlp1eEdhSHduOUZ1dlVodEhwSHBETW14ek9oY25GbEJUZFdRR1N1OCJ9fSwiYWN0aW9ucyI6WyJwYXltZW50cy50cmFuc2ZlciJdLCJjb3VudGVycGFydGllcyI6WyJhY3F1YXZpdmEuZXhhbXBsZSJdLCJsaW1pdHMiOnsiY3VycmVuY3kiOiJFVVIiLCJwZXJfb3BlcmF0aW9uIjoxNTAwMCwidG90YWwiOjMwMDAwfSwibmJmIjoxNzk3OTY1MTk5LCJleHAiOjE4MDA1NTcxOTl9LCJwYXJlbnRfaWQiOiI5ZjA3MzMyYS1hZGVjLTQwNjItOTc3MC1lMTc0NDAwOTA1MmIiLCJwYXJlbnRfaGFzaCI6Im1LdEh5S09tVnZBNEljaEY4TjlBNXpjcFE3aDc4SkNSY2Nka2c2cmVHYU0iLCJpYXQiOjE3OTc5NjUxOTl9.nxcuQ_TZ3i17mPLm_mV_SOebrBeeSFdDXHVQxHJTkqxPf74C39tMRg8LakfG0oUqyjfTIFYgAInO0F61bhrTyw"
+        ]
+      },
+      "verifier": {
+        "audience": "https://bank.example"
+      },
+      "steps": [
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiYWRiN2FhYTgtNjViZi00YjQxLWE0Y2MtNTRiZWQ1NzllMzI4IiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MTAwMCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6IjE2OWYyYWMzLTk1MTMtNDQ5NC04YTU4LTQ2NDIwYmIzZDhhOCIsImlhdCI6MTc5Nzk2NTE5OSwiY2hhaW5faGFzaCI6Ik9DNzNkWGczQzBnMGxZOTR4dG96Ykl4SmQ5TXJhWUNZdloxM3hqLW5QMlUifQ.l5RTMl9x9KqCrbeBeZe5fOm6zjwL66zBZMfkRzcnMvXRoMiye9zSgzoxbiS-QEqDqhP9lWvnxb9Tr0TJTQ-0Wg",
+          "now": 1797965200,
+          "expect": {
+            "decision": "DENY",
+            "code": "DELEGATION_NOT_ALLOWED",
+            "at": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "seq-tampered-transaction-data",
+      "description": "Transaction data changed after the person approved them.",
+      "chain": {
+        "root": {
+          "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIiwiYWNjb3VudHMucmVhZCJdLCJhZ2VudCI6eyJqd2siOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiI5RktIa0x6bnpEMDliZi1VODF1YzVOXzZhSmFCaW5JWExjTFY2a2VxUkFzIiwieSI6IklSMTlLSUxSNVhtTHNTRWxiMWtEOUR6MDlOUHpaYWIxWWZBY1o3UXdTMXcifX0sImNvdW50ZXJwYXJ0aWVzIjpbImFjcXVhdml2YS5leGFtcGxlIiwibHVtZW4tZW5lcmdpYS5leGFtcGxlIl0sImV4cCI6MTgwMDU1NzE5OSwiaWQiOiI4MDYyYmZmZC0wMTc0LTQ1MGEtYmY0MC03NTQzNjBjOGZhNDMiLCJsaW1pdHMiOnsiY3VycmVuY3kiOiJFVVIiLCJwZXJfb3BlcmF0aW9uIjoxNTAwMDAsInRvdGFsIjozMDAwMH0sIm5iZiI6MTc5Nzk2NTE5OSwidiI6IjAuMSJ9LCJ0eXBlIjoicGxlbmlwb19tYW5kYXRlIn0",
+          "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiI5MjBlMjZkYi0zYWI0LTQwMDAtYTc3My1kNjNmZjBiYjk4NzgiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyJ2WmxnejhIeTRBR3JOUkVUOS1zLWNOTjhNVEVROEdPc1lmRWcyNF8zMGpnIl0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.dHwdoggeaPfLwa1clppQ7E_Z-8PlBAqpc-B2qBHxbYTeVGrkUFAB73nmID3vKjcAAXod4c17eJzpI6t73xqsmg"
+        },
+        "delegations": []
+      },
+      "verifier": {
+        "audience": "https://bank.example"
+      },
+      "steps": [
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiODA2MmJmZmQtMDE3NC00NTBhLWJmNDAtNzU0MzYwYzhmYTQzIiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MTAwMCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6IjlkNjUyODdiLTc1ZjUtNDJhMC1iNjBiLTUyYmM1M2YzOWQ5YSIsImlhdCI6MTc5Nzk2NTE5OSwiY2hhaW5faGFzaCI6IlA1ek04SVdkaFB6UXo2RnN4eGhabkwteXJpa0lBNjNqd0MxTFlTbHdXN0EifQ.b_oYUPNmIpcM3Zc_-dcyXEwxOUkpwsIhFHqt9EnPKEAVwiGh85T9WnCzfLH1TbI54zOQoxPxhuYHWB2KcGspZA",
+          "now": 1797965200,
+          "expect": {
+            "decision": "DENY",
+            "code": "TX_DATA_MISMATCH",
+            "at": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "seq-untrusted-pid-provider",
+      "description": "A mandate approved with a PID from a provider the verifier does not trust.",
+      "chain": {
+        "root": {
+          "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIiwiYWNjb3VudHMucmVhZCJdLCJhZ2VudCI6eyJqd2siOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiI5RktIa0x6bnpEMDliZi1VODF1YzVOXzZhSmFCaW5JWExjTFY2a2VxUkFzIiwieSI6IklSMTlLSUxSNVhtTHNTRWxiMWtEOUR6MDlOUHpaYWIxWWZBY1o3UXdTMXcifX0sImNvdW50ZXJwYXJ0aWVzIjpbImFjcXVhdml2YS5leGFtcGxlIiwibHVtZW4tZW5lcmdpYS5leGFtcGxlIl0sImV4cCI6MTgwMDU1NzE5OSwiaWQiOiIwNWIwMTY1Mi1hMmFmLTRjMDEtOWNjMy0xMzFiMThjNDgzZWYiLCJsaW1pdHMiOnsiY3VycmVuY3kiOiJFVVIiLCJwZXJfb3BlcmF0aW9uIjoxNTAwMCwidG90YWwiOjMwMDAwfSwibmJmIjoxNzk3OTY1MTk5LCJ2IjoiMC4xIn0sInR5cGUiOiJwbGVuaXBvX21hbmRhdGUifQ",
+          "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci1vdXRzaWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6InE1VzUtS0hlTVRjV2ZyNjNxeXVZbG1odktSbjlaekJwREFKU0Q1RmZRMGsiLCJ5IjoiWFY1TmRXZkI2eFU5R3k2RzhGNEZySFZKQnUxSHliQmxJYkdiZTNycEc4OCIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiTkotYjlCcS1tMHVZOXFHUngxM0g5SHZ0VFZUd2ZTRlNySTdfTEZ4bktvZyIsIldkTDB0QTFLNVM4Slp6dmZkd1d3RmQ3QjhIVkhER00wWFNLTXVKRXBmOGciXSwiX3NkX2FsZyI6InNoYS0yNTYifQ._DbgtqKUqj50t6_ffX53E46ng3ajFFqd0o46Q_Q4nKnqBhztcEu6m_VbxAp25uwCxvZdXwAW5ls_U5Kd331asw~WyIzMTg3ZjkxNTE3YmI4MzliIiwiZ2l2ZW5fbmFtZSIsIkFubmEiXQ~WyJmZDExMzNhNjgyNmZlZTkyIiwiZmFtaWx5X25hbWUiLCJWZXJkaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiIzOGExMzM1Yy1lMzQ4LTRhZWQtOTEyNi1lZWE3NjUwM2Y2ZDciLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyIyQldTZ05zUVJNcHJSNFBnM2xIOEFfUWQwMFp0endJMy05WFdjNDNyYWpnIl0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoicXN6Vm1WRHNvOVE5RW5iVGxjMmlVRUlVUkVwdXFhejM1REhQenptTjlLWSJ9.iCSdBMAmI_hlKDXV0CJ4e-3X5KXygQvzcruV5JMs-9hDHiaoh3Fmid32krCK20uo5DbO2ysJS94VmLq7hw9YDQ"
+        },
+        "delegations": []
+      },
+      "verifier": {
+        "audience": "https://bank.example"
+      },
+      "steps": [
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiMDViMDE2NTItYTJhZi00YzAxLTljYzMtMTMxYjE4YzQ4M2VmIiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6MTAwMCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6IjdhMTU4MTIyLTE1ZTYtNDIzMi05MjcxLTQ5N2QxMzFlZGE1NyIsImlhdCI6MTc5Nzk2NTE5OSwiY2hhaW5faGFzaCI6InZWM2dydVJoWGw5anUxQWlRN2o4eXo3NEtySDZpczBid1o0alh4czhzbGMifQ.YrmvU8xckL3u2Lanriu0pul2qTBryHBgPqtsLL97Qbe-PhhOTBL5XqHI3a3bg5YmFgd-8DayY3IQtde98RlXcg",
+          "now": 1797965200,
+          "expect": {
+            "decision": "DENY",
+            "code": "PID_ISSUER_UNTRUSTED",
+            "at": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "seq-confirmation-once",
+      "description": "A payment above the threshold with the wallet confirmation, then the same confirmation presented again.",
+      "chain": {
+        "root": {
+          "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIiwiYWNjb3VudHMucmVhZCJdLCJhZ2VudCI6eyJqd2siOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiI5RktIa0x6bnpEMDliZi1VODF1YzVOXzZhSmFCaW5JWExjTFY2a2VxUkFzIiwieSI6IklSMTlLSUxSNVhtTHNTRWxiMWtEOUR6MDlOUHpaYWIxWWZBY1o3UXdTMXcifX0sImNvdW50ZXJwYXJ0aWVzIjpbImFjcXVhdml2YS5leGFtcGxlIiwibHVtZW4tZW5lcmdpYS5leGFtcGxlIl0sImV4cCI6MTgwMDU1NzE5OSwiaWQiOiJhNzAwMDlhMS01NmEzLTQ1MjEtODJjYi1lMWIzMjM1ZTRhY2UiLCJsaW1pdHMiOnsiY29uZmlybV9hYm92ZSI6NTAwMCwiY3VycmVuY3kiOiJFVVIiLCJwZXJfb3BlcmF0aW9uIjoxNTAwMCwidG90YWwiOjMwMDAwfSwibmJmIjoxNzk3OTY1MTk5LCJ2IjoiMC4xIn0sInR5cGUiOiJwbGVuaXBvX21hbmRhdGUifQ",
+          "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiI0ZDJmYWY3ZC01MTcyLTQ3NzUtODk4NC0xYThmNjRlNzUzYWEiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyJJMVNvcGUxbTFuS1F3ZElkUHpqNjVoZTV1N3dGd19RZXBTYnY5SHhCbHU4Il0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.NaIsG3jTxCAKWx4dSZcbAPRM7t80KzUixs0JCIC-iKF66pMmsIJOeeOiLo_YRzkP_WJbMFihTiIIZ0gS5sU4UQ"
+        },
+        "delegations": []
+      },
+      "verifier": {
+        "audience": "https://bank.example"
+      },
+      "steps": [
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiYTcwMDA5YTEtNTZhMy00NTIxLTgyY2ItZTFiMzIzNWU0YWNlIiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6ODk1MCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6IjVkODc3MDlhLThkYTUtNDJiZi04OThlLWYzMTFjNDcxMjA1ZiIsImlhdCI6MTc5Nzk2NTE5OSwiY2hhaW5faGFzaCI6IjNLNzFQU25SazZiWThNTEpqNHhOdF95cHBBOHE0a2phUGdfclZFSlBITlUifQ.FG3tPpkLSZWx3-Lhg26ZprOpoLm-rKg_6pjVc1tZlRZSQRWKsHNvrIZLyJU4YDi4XxDUvkGnKcLqiGd6KJJGOw",
+          "now": 1797965200,
+          "confirmation": {
+            "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIl0sImFnZW50Ijp7Imp3ayI6eyJjcnYiOiJQLTI1NiIsImt0eSI6IkVDIiwieCI6IjlGS0hrTHpuekQwOWJmLVU4MXVjNU5fNmFKYUJpbklYTGNMVjZrZXFSQXMiLCJ5IjoiSVIxOUtJTFI1WG1Mc1NFbGIxa0Q5RHowOU5QelphYjFZZkFjWjdRd1MxdyJ9fSwiY291bnRlcnBhcnRpZXMiOlsiYWNxdWF2aXZhLmV4YW1wbGUiXSwiZXhwIjoxNzk3OTY1NDk5LCJpZCI6IjMwMzdiY2EyLTU5ZjgtNGRmZC1hNGZlLWIyN2Y5OGMxYTJiZSIsImxpbWl0cyI6eyJjdXJyZW5jeSI6IkVVUiIsIm1heF9vcGVyYXRpb25zIjoxLCJwZXJfb3BlcmF0aW9uIjo4OTUwLCJ0b3RhbCI6ODk1MH0sIm5iZiI6MTc5Nzk2NTE5OSwicHVycG9zZSI6IkNvbmZpcm0gb25lIHBheW1lbnQgb2YgODkuNTAgRVVSIHRvIGFjcXVhdml2YS5leGFtcGxlIiwidiI6IjAuMSJ9LCJ0eXBlIjoicGxlbmlwb19tYW5kYXRlIn0",
+            "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiJkOTBjMzkwNi1jYzNhLTQ0MTgtYTg0Yi1hZWEyMzJlNTFkNTgiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyJpcW1rTTZ2djQyMks4SEtHZnppSklYSFZySy1pV05Xbk44eTJxaUdTODRjIl0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.TqD-COMpLOJcgo_6A_IyYIcDMP1IVZdLvqOcHrFlXiEjfIPa1yQJ3JhGBWKBMAYHnh5CR-FEUndBpZWzMv0tOQ"
+          },
+          "expect": {
+            "decision": "ALLOW"
+          }
+        },
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiYTcwMDA5YTEtNTZhMy00NTIxLTgyY2ItZTFiMzIzNWU0YWNlIiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6ODk1MCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6IjU2YzJhMjQyLWRlODYtNDdjNy1iMzRkLTY5NWRkNzFkYzQ5YSIsImlhdCI6MTc5Nzk2NTIwOSwiY2hhaW5faGFzaCI6IjNLNzFQU25SazZiWThNTEpqNHhOdF95cHBBOHE0a2phUGdfclZFSlBITlUifQ.gtVApiugwMDgCPRCTUdHlOmu0h-X0CcV-0jEWR5dQV7F6jd_7DT2wEQ6I575z0b9QKVoxDKp9MjA27BTGuGwfQ",
+          "now": 1797965210,
+          "confirmation": {
+            "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIl0sImFnZW50Ijp7Imp3ayI6eyJjcnYiOiJQLTI1NiIsImt0eSI6IkVDIiwieCI6IjlGS0hrTHpuekQwOWJmLVU4MXVjNU5fNmFKYUJpbklYTGNMVjZrZXFSQXMiLCJ5IjoiSVIxOUtJTFI1WG1Mc1NFbGIxa0Q5RHowOU5QelphYjFZZkFjWjdRd1MxdyJ9fSwiY291bnRlcnBhcnRpZXMiOlsiYWNxdWF2aXZhLmV4YW1wbGUiXSwiZXhwIjoxNzk3OTY1NDk5LCJpZCI6IjMwMzdiY2EyLTU5ZjgtNGRmZC1hNGZlLWIyN2Y5OGMxYTJiZSIsImxpbWl0cyI6eyJjdXJyZW5jeSI6IkVVUiIsIm1heF9vcGVyYXRpb25zIjoxLCJwZXJfb3BlcmF0aW9uIjo4OTUwLCJ0b3RhbCI6ODk1MH0sIm5iZiI6MTc5Nzk2NTE5OSwicHVycG9zZSI6IkNvbmZpcm0gb25lIHBheW1lbnQgb2YgODkuNTAgRVVSIHRvIGFjcXVhdml2YS5leGFtcGxlIiwidiI6IjAuMSJ9LCJ0eXBlIjoicGxlbmlwb19tYW5kYXRlIn0",
+            "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiJkOTBjMzkwNi1jYzNhLTQ0MTgtYTg0Yi1hZWEyMzJlNTFkNTgiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyJpcW1rTTZ2djQyMks4SEtHZnppSklYSFZySy1pV05Xbk44eTJxaUdTODRjIl0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.TqD-COMpLOJcgo_6A_IyYIcDMP1IVZdLvqOcHrFlXiEjfIPa1yQJ3JhGBWKBMAYHnh5CR-FEUndBpZWzMv0tOQ"
+          },
+          "expect": {
+            "decision": "DENY",
+            "code": "CONFIRMATION_INVALID"
+          }
+        }
+      ]
+    },
+    {
+      "id": "seq-confirmation-other-amount",
+      "description": "A confirmation of another amount does not confirm this payment.",
+      "chain": {
+        "root": {
+          "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIiwiYWNjb3VudHMucmVhZCJdLCJhZ2VudCI6eyJqd2siOnsiY3J2IjoiUC0yNTYiLCJrdHkiOiJFQyIsIngiOiI5RktIa0x6bnpEMDliZi1VODF1YzVOXzZhSmFCaW5JWExjTFY2a2VxUkFzIiwieSI6IklSMTlLSUxSNVhtTHNTRWxiMWtEOUR6MDlOUHpaYWIxWWZBY1o3UXdTMXcifX0sImNvdW50ZXJwYXJ0aWVzIjpbImFjcXVhdml2YS5leGFtcGxlIiwibHVtZW4tZW5lcmdpYS5leGFtcGxlIl0sImV4cCI6MTgwMDU1NzE5OSwiaWQiOiJhNzAwMDlhMS01NmEzLTQ1MjEtODJjYi1lMWIzMjM1ZTRhY2UiLCJsaW1pdHMiOnsiY29uZmlybV9hYm92ZSI6NTAwMCwiY3VycmVuY3kiOiJFVVIiLCJwZXJfb3BlcmF0aW9uIjoxNTAwMCwidG90YWwiOjMwMDAwfSwibmJmIjoxNzk3OTY1MTk5LCJ2IjoiMC4xIn0sInR5cGUiOiJwbGVuaXBvX21hbmRhdGUifQ",
+          "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiI0ZDJmYWY3ZC01MTcyLTQ3NzUtODk4NC0xYThmNjRlNzUzYWEiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyJJMVNvcGUxbTFuS1F3ZElkUHpqNjVoZTV1N3dGd19RZXBTYnY5SHhCbHU4Il0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.NaIsG3jTxCAKWx4dSZcbAPRM7t80KzUixs0JCIC-iKF66pMmsIJOeeOiLo_YRzkP_WJbMFihTiIIZ0gS5sU4UQ"
+        },
+        "delegations": []
+      },
+      "verifier": {
+        "audience": "https://bank.example"
+      },
+      "steps": [
+        {
+          "invocation": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8taW52b2NhdGlvbitqd3QifQ.eyJtYW5kYXRlIjoiYTcwMDA5YTEtNTZhMy00NTIxLTgyY2ItZTFiMzIzNWU0YWNlIiwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJjb3VudGVycGFydHkiOiJhY3F1YXZpdmEuZXhhbXBsZSIsImFtb3VudCI6eyJ2YWx1ZSI6ODk1MCwiY3VycmVuY3kiOiJFVVIifSwiYXVkIjoiaHR0cHM6Ly9iYW5rLmV4YW1wbGUiLCJub25jZSI6IjhmOTcyYWZhLTNlNDMtNDU4My1iNmZjLTNhNTJhMTkxMjVhMCIsImlhdCI6MTc5Nzk2NTE5OSwiY2hhaW5faGFzaCI6IjNLNzFQU25SazZiWThNTEpqNHhOdF95cHBBOHE0a2phUGdfclZFSlBITlUifQ.WoXctVXVUdfwRAXc8MjoLFA59MNebl7-o8oavqvPG3fyeYfaoFS12nnf-Uc7qm55MIw2oa8nAcJk2g5-K3Tnwg",
+          "now": 1797965200,
+          "confirmation": {
+            "transaction_data": "eyJjcmVkZW50aWFsX2lkcyI6WyJwaWQiXSwibWFuZGF0ZSI6eyJhY3Rpb25zIjpbInBheW1lbnRzLnRyYW5zZmVyIl0sImFnZW50Ijp7Imp3ayI6eyJjcnYiOiJQLTI1NiIsImt0eSI6IkVDIiwieCI6IjlGS0hrTHpuekQwOWJmLVU4MXVjNU5fNmFKYUJpbklYTGNMVjZrZXFSQXMiLCJ5IjoiSVIxOUtJTFI1WG1Mc1NFbGIxa0Q5RHowOU5QelphYjFZZkFjWjdRd1MxdyJ9fSwiY291bnRlcnBhcnRpZXMiOlsiYWNxdWF2aXZhLmV4YW1wbGUiXSwiZXhwIjoxNzk3OTY1NDk5LCJpZCI6IjBlZWY5NzQxLWE1YTgtNDQ3OS1iZjMyLTI1Y2I4MDI4NTUxZiIsImxpbWl0cyI6eyJjdXJyZW5jeSI6IkVVUiIsIm1heF9vcGVyYXRpb25zIjoxLCJwZXJfb3BlcmF0aW9uIjo3MDAwLCJ0b3RhbCI6NzAwMH0sIm5iZiI6MTc5Nzk2NTE5OSwicHVycG9zZSI6IkNvbmZpcm0gb25lIHBheW1lbnQgb2YgNzAuMDAgRVVSIHRvIGFjcXVhdml2YS5leGFtcGxlIiwidiI6IjAuMSJ9LCJ0eXBlIjoicGxlbmlwb19tYW5kYXRlIn0",
+            "presentation": "eyJ0eXAiOiJkYytzZC1qd3QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL3BpZC1wcm92aWRlci50ZXN0IiwiaWF0IjoxNzk3OTY1MTk5LCJleHAiOjE4Mjk1MDExOTksInZjdCI6InVybjpldWRpOnBpZDoxIiwiY25mIjp7Imp3ayI6eyJrZXlfb3BzIjpbInZlcmlmeSJdLCJleHQiOnRydWUsImt0eSI6IkVDIiwieCI6IldGSWVsWDhpUzRvNFpaZjcyVFR5UGtsR1kxMkFxUjZMcWZNRG10c1JBUHciLCJ5IjoiZEhmM0V4dkZhX0VnTjJiZnRIeXFyemNyU19EU083cVd6dXBaMmVDcGxVayIsImNydiI6IlAtMjU2In19LCJfc2QiOlsiSG1GbGtXQV91eEFQTllYcU5iVU8yaHlPVDRfZzM3YTZPZ3hpcmtPVmQ0USIsIklqemdTTU5Ic2ZiRjJ2ZEowMGZiWDBmbEpOOVJoc2hXOFFvQ3Y0TnZRRkUiXSwiX3NkX2FsZyI6InNoYS0yNTYifQ.ZkXNFHS60pUGBPJw0dB-VnOfA-K90aWXYuOCUPdt0hDEfms3SUftN4ipHtMtad_3sLbIEEw1Ybm2gEG0LtEIKw~WyJiMmI4NTI4YzNjNWY4MmFjIiwiZ2l2ZW5fbmFtZSIsIk1hcmlhIl0~WyIyMmRmZDJmMzMzODgyM2EzIiwiZmFtaWx5X25hbWUiLCJSb3NzaSJd~eyJ0eXAiOiJrYitqd3QiLCJhbGciOiJFUzI1NiJ9.eyJpYXQiOjE3OTc5NjUxOTksImF1ZCI6InBsZW5pcG86bWFuZGF0ZS1yZXF1ZXN0Iiwibm9uY2UiOiI3MGYxNjcwNy03OTViLTQxOTItYTRhNC00OWM5MTMxOGU2MmUiLCJ0cmFuc2FjdGlvbl9kYXRhX2hhc2hlcyI6WyJQOUpZZG1xaWpkVE0ySjJtZWkwN1R2dFcxYVZ6ZE40Mkl0Y2RyQkU5bkI0Il0sInRyYW5zYWN0aW9uX2RhdGFfaGFzaGVzX2FsZyI6InNoYS0yNTYiLCJzZF9oYXNoIjoiYl9XVmxQS0FrbXJnWEpHc3gxWGlJWkZPLW1rdEp6bmhMNjNwT1BYSENGTSJ9.7PL7yA2FHnAHgNGrzhNnSIZeOYjkkkiudCP6JVVhxKGaTZR_LBCvvh_e90X02po5rsPOGuWtFphnKjHIcra0Lw"
+          },
+          "expect": {
+            "decision": "DENY",
+            "code": "CONFIRMATION_INVALID"
+          }
+        }
+      ]
+    }
+  ]
+}
