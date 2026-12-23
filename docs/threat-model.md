@@ -1,6 +1,6 @@
 # Threat model: the payment moment
 
-Status: December 2026, library 0.17.0, with the payment safeguards of #83, the profile 0.3 draft members `accounts`, `limits.max_operations`, `limits.confirm_above`, the limits per period and `catalog`, and decision receipts (experimental, T17). This document lists what can go
+Status: December 2026, library 0.18.0, with the payment safeguards of #83, the profile 0.3 draft members `accounts`, `limits.max_operations`, `limits.confirm_above`, the limits per period and `catalog`, and decision receipts (experimental, T17). This document lists what can go
 wrong when an agent pays under a Plenipo mandate, what stops it, and what is left to the relying party. The
 verification rules are in [spec.md](spec.md), their reasons in [design.md](design.md).
 
