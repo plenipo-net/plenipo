@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.18.0 (23 December 2026)
+
+Python package 0.2.1: `verify_receipt` and `verify_outcome_receipt` accept receipts of format 0.1 and 0.2.
+No change to profile 0.3 or to what agents and wallets sign.
 
 - Decision receipts, format 0.2 (experimental): a receipt says who decided. `by: 'verifier'` for the verifier's
   decision; `by: 'service'` for a refusal by the service after the verifier allowed (`createServiceDenyReceipt`,

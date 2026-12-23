@@ -27,6 +27,10 @@ Shipped as separate packages, both contributed by @lucarocchi: `plenipo-aws-kms`
 through PKCS#11 (#39), tested against SoftHSM2 and not yet on a hardware HSM. Both sign delegations,
 invocations, request objects, status lists and audit log records.
 
+Shipped in 0.18.0: decision receipts of format 0.2, which say who decided (the verifier, or the service
+after the verifier allowed, with a closed list of codes and fraud refusals as `SERVICE_REFUSED`) and how a
+payment above a threshold was confirmed (in the wallet, or by the service's strong customer authentication).
+
 Shipped in 0.17.0: decision receipts, signed by the verifier and checked offline (experimental, outside the
 scope of the audit in #91), with `verify_receipt` in the Python package 0.2.0; 32 test vectors of several steps
 that share their stores; and formal models of the spending ledger and of attenuation in Alloy 6.
