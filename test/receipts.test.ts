@@ -18,6 +18,7 @@ import {
   InMemorySpendingLedger,
   sha256,
   verifyAuthorization,
+  createPaymentConfirmation,
   type AgentKey,
   type Decision,
   type ExternalSigner,
@@ -28,6 +29,8 @@ import { guardTool, META_KEY } from '../src/mcp.js';
 import {
   createDecisionReceipt,
   createOutcomeReceipt,
+  createServiceDenyReceipt,
+  SERVICE_DENY_CODES,
   receiptable,
   ReceiptRateLimiter,
   verifyDecisionReceipt,
@@ -50,10 +53,12 @@ let mandateId: string;
 let bank: { privateKey: CryptoKey; publicJwk: JWK };
 let trusted: TrustedVerifier[];
 let provider: Awaited<ReturnType<typeof createTestPidProvider>>;
+let maria: Awaited<ReturnType<typeof createTestWallet>>;
 
 beforeAll(async () => {
   provider = await createTestPidProvider();
   const wallet = await createTestWallet();
+  maria = wallet;
   wallet.storePid(await provider.issuePid(wallet.holderJwk, { given_name: 'Maria', family_name: 'Rossi', birthdate: '1984-03-12', personal_administrative_number: 'IT-RSSMRA84C52H501X' }));
   agent = await generateAgentKey();
   stranger = await generateAgentKey();
@@ -99,7 +104,8 @@ describe('decision receipts', () => {
     const r = await receiptOf(d, invocation);
     const v = await verifyDecisionReceipt(r.receipt, { trustedVerifiers: trusted });
     expect(v.payload).toMatchObject({
-      v: '0.1',
+      v: '0.2',
+      by: 'verifier',
       iss: VERIFIER,
       service: AUD,
       result: 'ALLOW',
@@ -288,6 +294,33 @@ describe('receipts in the gateway and the MCP guard', () => {
     expect(res.headers.get('plenipo-outcome-receipt')).toBeNull();
   });
 
+  it('receipts a refusal of its own policy after an ALLOW as a decision of the service', async () => {
+    const gw = createGateway({
+      routes: [route],
+      verify: { trustedIssuers: [provider.trusted], audience: AUD, nonces: new InMemoryNonceStore(), ledger: new InMemorySpendingLedger() },
+      downstream: async () => new Response('{}', { status: 201 }),
+      policy: () => false,
+      receipts: { verifierId: VERIFIER, signer: bank.privateKey },
+    });
+    const res = await send(gw, 1000);
+    expect(res.status).toBe(403);
+    const v = await verifyDecisionReceipt(res.headers.get('plenipo-receipt')!, { trustedVerifiers: trusted });
+    expect(v.payload).toMatchObject({ by: 'service', result: 'DENY', code: 'POLICY_DENIED' });
+    expect(res.headers.get('plenipo-outcome-receipt')).toBeNull();
+    // An issuer written for 0.17, without forServiceDeny, still works: the refusal goes out without a receipt.
+    const old = { forDecision: async () => undefined, forOutcome: async () => undefined };
+    const legacy = createGateway({
+      routes: [route],
+      verify: { trustedIssuers: [provider.trusted], audience: AUD, nonces: new InMemoryNonceStore(), ledger: new InMemorySpendingLedger() },
+      downstream: async () => new Response('{}', { status: 201 }),
+      policy: () => false,
+      receipts: old,
+    });
+    const r2 = await send(legacy, 1000);
+    expect(r2.status).toBe(403);
+    expect(r2.headers.get('plenipo-receipt')).toBeNull();
+  });
+
   it('answers without a receipt when the signer fails, and reports it', async () => {
     const errors: unknown[] = [];
     const broken: ExternalSigner = { alg: 'ES256', sign: async () => { throw new Error('KMS unavailable'); } };
@@ -325,11 +358,11 @@ describe('receipts in the gateway and the MCP guard', () => {
   });
 });
 
-describe('receipt vectors (test-vectors/receipts-0.1.json)', async () => {
+for (const name of ['receipts-0.1.json', 'receipts-0.2.json']) describe(`receipt vectors (test-vectors/${name})`, async () => {
   const { readFileSync } = await import('node:fs');
-  const file = JSON.parse(readFileSync(new URL('../test-vectors/receipts-0.1.json', import.meta.url), 'utf8')) as {
+  const file = JSON.parse(readFileSync(new URL(`../test-vectors/${name}`, import.meta.url), 'utf8')) as {
     trustedVerifiers: TrustedVerifier[];
-    vectors: Array<{ id: string; description: string; receipt: string; disclosures?: string[]; expect: { valid: boolean; kind?: string; result?: string; code?: string; revealed?: Record<string, string>; error?: string } }>;
+    vectors: Array<{ id: string; description: string; receipt: string; disclosures?: string[]; expect: { valid: boolean; kind?: string; result?: string; code?: string; by?: string; confirmed?: string; revealed?: Record<string, string>; error?: string } }>;
   };
   for (const v of file.vectors) {
     it(`${v.id}: ${v.description}`, async () => {
@@ -342,11 +375,89 @@ describe('receipt vectors (test-vectors/receipts-0.1.json)', async () => {
         await expect(check()).rejects.toMatchObject({ code: v.expect.error });
         return;
       }
-      const got = (await check()) as { kind: string; payload: { result?: string; code?: string }; revealed?: Record<string, string> };
+      const got = (await check()) as { kind: string; payload: { result?: string; code?: string; by?: string; confirmed?: string }; revealed?: Record<string, string> };
       expect(got.kind).toBe(v.expect.kind);
       if (v.expect.result) expect(got.payload.result).toBe(v.expect.result);
       if (v.expect.code) expect(got.payload.code).toBe(v.expect.code);
+      if (v.expect.by) expect(got.payload.by).toBe(v.expect.by);
+      if (v.expect.confirmed) expect(got.payload.confirmed).toBe(v.expect.confirmed);
       if (v.expect.revealed) expect(got.revealed).toEqual(v.expect.revealed);
     });
   }
+});
+
+describe('format 0.2: who decided, and how a payment was confirmed', () => {
+  const allowOf = async (value = 8950) => {
+    const { d, invocation } = await decide(value);
+    if (d.decision !== 'ALLOW') throw new Error(`expected ALLOW, got ${d.code}`);
+    return { d, invocation };
+  };
+  const serviceDeny = async (code: (typeof SERVICE_DENY_CODES)[number]) => {
+    const { d, invocation } = await allowOf();
+    return createServiceDenyReceipt(d, code, { verifierId: VERIFIER, signer: bank.privateKey, invocation, service: AUD });
+  };
+
+  it('signs a refusal by the service after an ALLOW, with no person and no reservation', async () => {
+    const r = await serviceDeny('POLICY_DENIED');
+    const v = await verifyDecisionReceipt(r.receipt, { trustedVerifiers: trusted, disclosures: [r.disclosures.counterparty!] });
+    expect(v.payload).toMatchObject({ v: '0.2', by: 'service', result: 'DENY', code: 'POLICY_DENIED', mandates: [mandateId], amount: { value: 8950, currency: 'EUR' } });
+    expect(v.payload.principal).toBeUndefined();
+    expect(v.payload.reservation).toBeUndefined();
+    expect(v.revealed.counterparty).toBe(PAYEE);
+  });
+
+  it('signs a refusal by fraud prevention as SERVICE_REFUSED, with nothing that tells it apart', async () => {
+    const r = await serviceDeny('SERVICE_REFUSED');
+    const p = (await verifyDecisionReceipt(r.receipt, { trustedVerifiers: trusted })).payload as unknown as Record<string, unknown>;
+    expect(p.code).toBe('SERVICE_REFUSED');
+    expect(Object.keys(p).sort()).toEqual(['action', 'amount', 'by', 'chain_hash', 'code', 'counterparty', 'iat', 'invocation_hash', 'iss', 'jti', 'mandates', 'result', 'service', 'v']);
+  });
+
+  it('refuses a service refusal with a code outside the list, or without an ALLOW', async () => {
+    const { d, invocation } = await allowOf();
+    await expect(createServiceDenyReceipt(d, 'FRAUD_SUSPECTED' as never, { verifierId: VERIFIER, signer: bank.privateKey, invocation, service: AUD })).rejects.toThrow(RangeError);
+    const denied = await decide(15001);
+    await expect(createServiceDenyReceipt(denied.d as never, 'POLICY_DENIED', { verifierId: VERIFIER, signer: bank.privateKey, invocation: denied.invocation, service: AUD })).rejects.toMatchObject({ code: 'NOT_RECEIPTABLE' });
+  });
+
+  it('refuses receipts whose who-decided does not fit the result or the code', async () => {
+    const allowed = (await receiptOf((await allowOf()).d, (await allowOf()).invocation)).payload as unknown as Record<string, unknown>;
+    const refused = (await serviceDeny('POLICY_DENIED')).payload as unknown as Record<string, unknown>;
+    for (const p of [
+      { ...allowed, by: 'service' },
+      { ...refused, by: 'verifier' },
+      { ...refused, code: 'LIMIT_TOTAL' },
+      { ...refused, code: 'FRAUD_SUSPECTED' },
+      { ...allowed, by: undefined },
+      { ...allowed, by: 'bank' },
+      { ...allowed, confirmed: 'sms' },
+      { ...refused, confirmed: 'sca' },
+      { ...allowed, v: '0.1' },
+    ]) {
+      await expect(verifyDecisionReceipt(await resign(JSON.parse(JSON.stringify(p))), { trustedVerifiers: trusted })).rejects.toMatchObject({ code: 'MALFORMED' });
+    }
+  });
+
+  it('still accepts a receipt of format 0.1', async () => {
+    const allowed = (await receiptOf((await allowOf()).d, (await allowOf()).invocation)).payload as unknown as Record<string, unknown>;
+    const { by: _by, ...old } = allowed;
+    const v = await verifyDecisionReceipt(await resign({ ...old, v: '0.1' }), { trustedVerifiers: trusted });
+    expect(v.payload.v).toBe('0.1');
+  });
+
+  it('states confirmed: sca when the service says so, and confirmed: wallet only from a checked wallet confirmation', async () => {
+    const { d, invocation } = await allowOf();
+    expect((await receiptOf(d, invocation, { confirmed: 'sca' })).payload.confirmed).toBe('sca');
+    expect((await receiptOf(d, invocation)).payload.confirmed).toBeUndefined();
+    await expect(receiptOf(d, invocation, { confirmed: 'wallet' as never })).rejects.toThrow(RangeError);
+
+    const m = createMandate({ agentJwk: agent.publicJwk, actions: ['payments.transfer'], counterparties: [PAYEE], limits: { currency: 'EUR', per_operation: 50000, total: 100000, confirm_above: 5000 }, ttlSeconds: 3600 });
+    const c = { root: await maria.approveMandate(m), delegations: [] };
+    const inv = await createInvocation(agent.privateKey, { chain: c, mandateId: m.id, aud: AUD, action: 'payments.transfer', counterparty: PAYEE, amount: { value: 8430, currency: 'EUR' } });
+    const confirmation = await maria.approveMandate(createPaymentConfirmation({ agentJwk: agent.publicJwk, action: 'payments.transfer', counterparty: PAYEE, amount: { value: 8430, currency: 'EUR' } }));
+    const confirmed = await verifyAuthorization(c, inv, { trustedIssuers: [provider.trusted], audience: AUD, nonces: new InMemoryNonceStore(), ledger: new InMemorySpendingLedger(), confirmation });
+    expect(confirmed.decision).toBe('ALLOW');
+    const r = await receiptOf(confirmed, inv, { confirmed: 'sca' });
+    expect((await verifyDecisionReceipt(r.receipt, { trustedVerifiers: trusted })).payload.confirmed).toBe('wallet');
+  });
 });

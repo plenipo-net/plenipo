@@ -15,6 +15,12 @@
  *   captured a fresh invocation can replay it for a DENY receipt within its freshness window; the per-agent bound
  *   of the issuer caps that. `receiptable` tells.
  *
+ * - Format 0.2 says who decided (`by`): the verifier, or the service after the verifier allowed (its policy,
+ *   fraud prevention, an admitted platform, a step-up), with a code from a closed list and no free text. A refusal
+ *   by fraud prevention is `SERVICE_REFUSED`, which does not tell it apart from other refusals of the service.
+ *   An ALLOW says how a payment above a threshold was confirmed (`confirmed`): in the wallet, or by the service's
+ *   own strong customer authentication. Checkers accept 0.1 and 0.2.
+ *
  * Format: a compact JWS, `typ: plenipo-receipt+jwt` (decisions) or `plenipo-outcome+jwt` (outcomes), ES256.
  */
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
@@ -26,7 +32,17 @@ import type { Amount, Decision, DenyCode } from './types.js';
 
 export const RECEIPT_TYP = 'plenipo-receipt+jwt';
 export const OUTCOME_RECEIPT_TYP = 'plenipo-outcome+jwt';
-export const RECEIPT_VERSION = '0.1';
+export const RECEIPT_VERSION = '0.2';
+/** Versions a checker accepts. A 0.1 receipt has no `by` (the verifier decided) and no `confirmed`. */
+export const RECEIPT_VERSIONS = ['0.1', '0.2'] as const;
+
+/**
+ * Codes of a refusal by the service after the verifier allowed (`by: 'service'`). A closed list: a signed proof
+ * that may be shown to the person and to third parties carries no free text. `SERVICE_REFUSED` is what fraud and
+ * anti-money-laundering refusals use, so that a receipt never tells the person a suspicion was raised.
+ */
+export const SERVICE_DENY_CODES = ['POLICY_DENIED', 'PLATFORM_NOT_ADMITTED', 'STEP_UP_DENIED', 'STEP_UP_EXPIRED', 'INVOCATION_MISMATCH', 'SERVICE_REFUSED'] as const;
+export type ServiceDenyCode = (typeof SERVICE_DENY_CODES)[number];
 /** Bound on a receipt token, in bytes: a receipt is small, and a verifier never parses a large one. */
 export const MAX_RECEIPT_LENGTH = 16 * 1024;
 
@@ -37,7 +53,7 @@ type DenyDecision = Extract<Decision, { decision: 'DENY' }>;
 export type Disclosure = string;
 
 export interface ReceiptPayload {
-  v: typeof RECEIPT_VERSION;
+  v: (typeof RECEIPT_VERSIONS)[number];
   /** The verifier that signed: its identifier, matched against `trustedVerifiers`. */
   iss: string;
   iat: number;
@@ -46,8 +62,10 @@ export interface ReceiptPayload {
   /** The relying party the invocation was for (`VerifyOptions.audience`). */
   service: string;
   result: 'ALLOW' | 'DENY';
-  /** With DENY: the deny code, and where in the chain the check failed when it applies. */
-  code?: DenyCode;
+  /** Who decided (0.2): the verifier, or the service after the verifier allowed. */
+  by?: 'verifier' | 'service';
+  /** With DENY: the deny code (a `ServiceDenyCode` when `by` is `service`), and where in the chain the check failed. */
+  code?: DenyCode | ServiceDenyCode;
   at?: number;
   /** SHA-256 of the invocation as presented, as the audit log records it (`invocation_hash`). */
   invocation_hash: string;
@@ -70,10 +88,16 @@ export interface ReceiptPayload {
   catalog?: { uri: string; version: number; profile: string };
   /** The audit record of the decision, when the service keeps an `AuditLog`. */
   audit?: { seq: number; hash: string };
+  /**
+   * With ALLOW (0.2): how the payment was confirmed above a threshold. `wallet`: the person confirmed it in the
+   * wallet (spec section 6.2), which the verifier checked. `sca`: the service says it ran its own strong customer
+   * authentication, which the receipt states but does not prove.
+   */
+  confirmed?: 'wallet' | 'sca';
 }
 
 export interface OutcomePayload {
-  v: typeof RECEIPT_VERSION;
+  v: (typeof RECEIPT_VERSIONS)[number];
   iss: string;
   iat: number;
   jti: string;
@@ -105,6 +129,11 @@ export interface CreateReceiptOptions {
    * Without one the receipt carries no `principal`.
    */
   principalSecret?: string | Uint8Array;
+  /**
+   * With an ALLOW: `sca` when the service confirmed the payment with its own strong customer authentication. A
+   * wallet confirmation that the verifier checked is stated by itself (`confirmed: 'wallet'`).
+   */
+  confirmed?: 'sca';
 }
 
 export interface DecisionReceipt {
@@ -152,6 +181,7 @@ export function receiptPrincipal(service: string, d: AllowDecision, secret: stri
 /** Signs a receipt for a decision. Throws `ReceiptError('NOT_RECEIPTABLE')` for a DENY before the invocation was verified. */
 export async function createDecisionReceipt(d: Decision, opts: CreateReceiptOptions): Promise<DecisionReceipt> {
   if (!receiptable(d)) throw new ReceiptError('NOT_RECEIPTABLE', 'a DENY is receipted only after its invocation was verified');
+  if (opts.confirmed !== undefined && opts.confirmed !== 'sca') throw new RangeError("confirmed must be 'sca': a wallet confirmation is stated from the decision");
   const inv = d.decision === 'ALLOW' ? d.invocation : (d as DenyDecision).invocation!;
   const mode = opts.counterparty ?? 'salted-hash';
   const disclosures: DecisionReceipt['disclosures'] = {};
@@ -171,6 +201,7 @@ export async function createDecisionReceipt(d: Decision, opts: CreateReceiptOpti
     jti: randomUUID(),
     service: opts.service,
     result: d.decision,
+    by: 'verifier',
     ...(d.decision === 'DENY' ? { code: d.code, ...(d.at !== undefined ? { at: d.at } : {}) } : {}),
     invocation_hash: sha256(opts.invocation),
     chain_hash: inv.chain_hash,
@@ -185,8 +216,52 @@ export async function createDecisionReceipt(d: Decision, opts: CreateReceiptOpti
           ...(d.reservation ? { reservation: d.reservation } : {}),
           ...(d.operation_reservation ? { operation_reservation: d.operation_reservation } : {}),
           ...(d.catalog ? { catalog: d.catalog } : {}),
+          ...(d.confirmation ? { confirmed: 'wallet' as const } : opts.confirmed === 'sca' ? { confirmed: 'sca' as const } : {}),
         }
       : {}),
+    ...(opts.audit ? { audit: { seq: opts.audit.seq, hash: opts.audit.hash } } : {}),
+  };
+  const receipt = await signCompactJwt(payload as unknown as Record<string, unknown>, { alg: 'ES256', typ: RECEIPT_TYP, ...(opts.kid ? { kid: opts.kid } : {}) }, opts.signer);
+  return { receipt, disclosures, payload };
+}
+
+/**
+ * Signs the refusal of a call by the service after the verifier allowed it (`by: 'service'`): its policy, fraud
+ * prevention, a platform it does not admit, a step-up the person refused or let expire. The allowed decision gives
+ * the invocation, the chain and the mandates; the receipt carries no person and no reservation, as every DENY.
+ * The caller releases the reservation of the ALLOW: the action certainly did not run.
+ */
+export async function createServiceDenyReceipt(allowed: AllowDecision, code: ServiceDenyCode, opts: Omit<CreateReceiptOptions, 'principalSecret' | 'confirmed'>): Promise<DecisionReceipt> {
+  if (allowed?.decision !== 'ALLOW') throw new ReceiptError('NOT_RECEIPTABLE', 'a refusal by the service follows an ALLOW of the verifier');
+  if (!(SERVICE_DENY_CODES as readonly string[]).includes(code)) throw new RangeError(`not a service deny code: ${String(code)}`);
+  const inv = allowed.invocation;
+  const mode = opts.counterparty ?? 'salted-hash';
+  const disclosures: DecisionReceipt['disclosures'] = {};
+  const member = (name: 'counterparty' | 'account', value: string | undefined) => {
+    if (value === undefined) return undefined;
+    if (mode === 'value') return { value };
+    const sd = disclose(name, value);
+    disclosures[name] = sd.disclosure;
+    return { _sd: sd.digest };
+  };
+  const counterparty = member('counterparty', inv.counterparty);
+  const account = member('account', allowed.payee_account?.iban);
+  const payload: ReceiptPayload = {
+    v: RECEIPT_VERSION,
+    iss: opts.verifierId,
+    iat: opts.now ?? Math.floor(Date.now() / 1000),
+    jti: randomUUID(),
+    service: opts.service,
+    result: 'DENY',
+    by: 'service',
+    code,
+    invocation_hash: sha256(opts.invocation),
+    chain_hash: inv.chain_hash,
+    mandates: allowed.mandates.map((m) => m.id),
+    action: inv.action,
+    ...(inv.amount ? { amount: { value: inv.amount.value, currency: inv.amount.currency } } : {}),
+    ...(counterparty ? { counterparty } : {}),
+    ...(account ? { account } : {}),
     ...(opts.audit ? { audit: { seq: opts.audit.seq, hash: opts.audit.hash } } : {}),
   };
   const receipt = await signCompactJwt(payload as unknown as Record<string, unknown>, { alg: 'ES256', typ: RECEIPT_TYP, ...(opts.kid ? { kid: opts.kid } : {}) }, opts.signer);
@@ -227,6 +302,8 @@ const RECEIPT_MEMBERS = [
   'v', 'iss', 'iat', 'jti', 'service', 'result', 'code', 'at', 'invocation_hash', 'chain_hash', 'mandates', 'action',
   'amount', 'counterparty', 'account', 'principal', 'reservation', 'operation_reservation', 'catalog', 'audit',
 ];
+/** Members added by 0.2. */
+const RECEIPT_MEMBERS_0_2 = ['by', 'confirmed'];
 const OUTCOME_MEMBERS = ['v', 'iss', 'iat', 'jti', 'receipt', 'outcome'];
 
 async function verifyToken(token: string, typ: string, opts: VerifyReceiptOptions): Promise<Record<string, unknown>> {
@@ -264,9 +341,16 @@ function sdOrValue(x: unknown): boolean {
 
 function receiptShape(p: Record<string, unknown>): string[] {
   const e: string[] = [];
-  const extra = Object.keys(p).filter((k) => !RECEIPT_MEMBERS.includes(k));
+  const v2 = p.v === '0.2';
+  const extra = Object.keys(p).filter((k) => !RECEIPT_MEMBERS.includes(k) && !(v2 && RECEIPT_MEMBERS_0_2.includes(k)));
   if (extra.length) e.push(`unknown member ${extra.join(', ')}`);
-  if (p.v !== RECEIPT_VERSION) e.push('unsupported version');
+  if (!(RECEIPT_VERSIONS as readonly unknown[]).includes(p.v)) e.push('unsupported version');
+  if (v2) {
+    if (p.by !== 'verifier' && p.by !== 'service') e.push('by must be verifier or service');
+    if (p.by === 'service' && (p.result !== 'DENY' || !(SERVICE_DENY_CODES as readonly unknown[]).includes(p.code))) e.push('a decision by the service is a DENY with a service deny code');
+    if (p.by === 'verifier' && (SERVICE_DENY_CODES as readonly unknown[]).includes(p.code) && p.code !== 'INVOCATION_MISMATCH') e.push('a service deny code needs by: service');
+    if (p.confirmed !== undefined && (p.result !== 'ALLOW' || (p.confirmed !== 'wallet' && p.confirmed !== 'sca'))) e.push('confirmed is wallet or sca, on an ALLOW');
+  }
   for (const k of ['iss', 'jti', 'service', 'invocation_hash', 'chain_hash', 'action']) if (typeof p[k] !== 'string') e.push(`${k} must be a string`);
   if (!Number.isInteger(p.iat)) e.push('iat must be an integer');
   if (p.result !== 'ALLOW' && p.result !== 'DENY') e.push('result must be ALLOW or DENY');
@@ -317,7 +401,7 @@ export async function verifyDecisionReceipt(token: string, opts: VerifyReceiptOp
 export async function verifyOutcomeReceipt(token: string, opts: VerifyReceiptOptions): Promise<OutcomePayload> {
   const p = await verifyToken(token, OUTCOME_RECEIPT_TYP, opts);
   const extra = Object.keys(p).filter((k) => !OUTCOME_MEMBERS.includes(k));
-  if (extra.length || p.v !== RECEIPT_VERSION || typeof p.iss !== 'string' || typeof p.jti !== 'string' || typeof p.receipt !== 'string' || !Number.isInteger(p.iat) || !['executed', 'not_executed', 'unknown'].includes(p.outcome as string)) {
+  if (extra.length || !(RECEIPT_VERSIONS as readonly unknown[]).includes(p.v) || typeof p.iss !== 'string' || typeof p.jti !== 'string' || typeof p.receipt !== 'string' || !Number.isInteger(p.iat) || !['executed', 'not_executed', 'unknown'].includes(p.outcome as string)) {
     throw new ReceiptError('MALFORMED', 'outcome receipt is malformed');
   }
   return p as unknown as OutcomePayload;
@@ -374,6 +458,11 @@ export interface ReceiptIssuerOptions {
 export interface ReceiptIssuer {
   forDecision(d: Decision, invocation: string, service: string, audit?: { seq: number; hash: string }): Promise<DecisionReceipt | undefined>;
   forOutcome(receipt: DecisionReceipt | undefined, outcome: OutcomePayload['outcome']): Promise<string | undefined>;
+  /**
+   * A refusal by the service after an ALLOW (`by: 'service'`), counted with the DENY receipts of its root mandate.
+   * Optional, so that an issuer written for 0.17 still works: gateways skip the receipt when it is missing.
+   */
+  forServiceDeny?(allowed: Decision, code: ServiceDenyCode, invocation: string, service: string, audit?: { seq: number; hash: string }): Promise<DecisionReceipt | undefined>;
 }
 
 /** True for an issuer made by `createReceiptIssuer`, as gateways and guards accept either one. */
@@ -422,6 +511,19 @@ export function createReceiptIssuer(opts: ReceiptIssuerOptions): ReceiptIssuer {
       try {
         return await withTimeout(
           createDecisionReceipt(d, { verifierId: opts.verifierId, signer: opts.signer, invocation, service, counterparty: opts.counterparty, audit, kid: opts.kid, principalSecret: opts.principalSecret }),
+          timeoutMs,
+        );
+      } catch (e) {
+        fail(e);
+        return undefined;
+      }
+    },
+    async forServiceDeny(allowed, code, invocation, service, audit) {
+      if (allowed?.decision !== 'ALLOW' || opts.deny === false) return undefined;
+      if (!limiter.take(allowed.path[0]?.mandate_id ?? allowed.invocation.chain_hash)) return undefined;
+      try {
+        return await withTimeout(
+          createServiceDenyReceipt(allowed, code, { verifierId: opts.verifierId, signer: opts.signer, invocation, service, counterparty: opts.counterparty, audit, kid: opts.kid }),
           timeoutMs,
         );
       } catch (e) {

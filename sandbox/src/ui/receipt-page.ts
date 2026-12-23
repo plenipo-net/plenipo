@@ -20,11 +20,17 @@ const MEMBERS = {
   'plenipo-outcome+jwt': ['v', 'iss', 'iat', 'jti', 'receipt', 'outcome'],
 };
 /** The same shape rules as verifyDecisionReceipt and verifyOutcomeReceipt in the library, in short. */
+const SERVICE_CODES = ['POLICY_DENIED', 'PLATFORM_NOT_ADMITTED', 'STEP_UP_DENIED', 'STEP_UP_EXPIRED', 'INVOCATION_MISMATCH', 'SERVICE_REFUSED'];
 function shapeProblem(typ, p) {
-  const extra = Object.keys(p).filter((k) => !MEMBERS[typ].includes(k));
+  const v2 = p.v === '0.2' && typ === 'plenipo-receipt+jwt';
+  const extra = Object.keys(p).filter((k) => !MEMBERS[typ].includes(k) && !(v2 && (k === 'by' || k === 'confirmed')));
   if (extra.length) return 'unknown member ' + extra.join(', ');
-  if (p.v !== '0.1') return 'unsupported version';
+  if (p.v !== '0.1' && p.v !== '0.2') return 'unsupported version';
   if (typ === 'plenipo-outcome+jwt') return ['executed', 'not_executed', 'unknown'].includes(p.outcome) ? '' : 'unknown outcome';
+  if (v2 && p.by !== 'verifier' && p.by !== 'service') return 'by must be verifier or service';
+  if (v2 && p.by === 'service' && (p.result !== 'DENY' || !SERVICE_CODES.includes(p.code))) return 'a decision by the service is a DENY with a service deny code';
+  if (v2 && p.by === 'verifier' && SERVICE_CODES.includes(p.code) && p.code !== 'INVOCATION_MISMATCH') return 'a service deny code needs by: service';
+  if (v2 && p.confirmed !== undefined && (p.result !== 'ALLOW' || !['wallet', 'sca'].includes(p.confirmed))) return 'confirmed is wallet or sca, on an ALLOW';
   if (p.result !== 'ALLOW' && p.result !== 'DENY') return 'result must be ALLOW or DENY';
   if (p.result === 'DENY' && typeof p.code !== 'string') return 'a DENY needs a code';
   if (p.result === 'ALLOW' && (p.code !== undefined || p.at !== undefined)) return 'an ALLOW has no code';

@@ -3,6 +3,10 @@
 A receipt is a compact JWS signed by the verifier, `typ: plenipo-receipt+jwt` for a decision and
 `plenipo-outcome+jwt` for how the action ended. An agent can keep them; anyone who trusts the verifier's key can
 check them later. The payee is a salted digest unless the verifier chose to show it: its disclosure reveals it.
+
+Format 0.2 says who decided (`by`: the verifier, or the service after the verifier allowed, with a code from a
+closed list) and how a payment above a threshold was confirmed (`confirmed`: wallet or sca). Both formats are
+accepted.
 """
 from __future__ import annotations
 
@@ -18,13 +22,16 @@ from .encoding import b64url_decode, sha256
 
 RECEIPT_TYP = "plenipo-receipt+jwt"
 OUTCOME_RECEIPT_TYP = "plenipo-outcome+jwt"
-RECEIPT_VERSION = "0.1"
+RECEIPT_VERSION = "0.2"
+RECEIPT_VERSIONS = ("0.1", "0.2")
+SERVICE_DENY_CODES = ("POLICY_DENIED", "PLATFORM_NOT_ADMITTED", "STEP_UP_DENIED", "STEP_UP_EXPIRED", "INVOCATION_MISMATCH", "SERVICE_REFUSED")
 MAX_RECEIPT_LENGTH = 16 * 1024
 
 _RECEIPT_MEMBERS = {
     "v", "iss", "iat", "jti", "service", "result", "code", "at", "invocation_hash", "chain_hash", "mandates", "action",
     "amount", "counterparty", "account", "principal", "reservation", "operation_reservation", "catalog", "audit",
 }
+_RECEIPT_MEMBERS_0_2 = {"by", "confirmed"}
 _OUTCOME_MEMBERS = {"v", "iss", "iat", "jti", "receipt", "outcome"}
 
 
@@ -90,11 +97,21 @@ def _sd_or_value(x: Any) -> bool:
 
 def _shape(p: dict) -> list[str]:
     e: list[str] = []
-    extra = set(p) - _RECEIPT_MEMBERS
+    v2 = p.get("v") == "0.2"
+    extra = set(p) - _RECEIPT_MEMBERS - (_RECEIPT_MEMBERS_0_2 if v2 else set())
     if extra:
         e.append(f"unknown member {', '.join(sorted(extra))}")
-    if p.get("v") != RECEIPT_VERSION:
+    if p.get("v") not in RECEIPT_VERSIONS:
         e.append("unsupported version")
+    if v2:
+        if p.get("by") not in ("verifier", "service"):
+            e.append("by must be verifier or service")
+        if p.get("by") == "service" and (p.get("result") != "DENY" or p.get("code") not in SERVICE_DENY_CODES):
+            e.append("a decision by the service is a DENY with a service deny code")
+        if p.get("by") == "verifier" and p.get("code") in SERVICE_DENY_CODES and p.get("code") != "INVOCATION_MISMATCH":
+            e.append("a service deny code needs by: service")
+        if "confirmed" in p and (p.get("result") != "ALLOW" or p["confirmed"] not in ("wallet", "sca")):
+            e.append("confirmed is wallet or sca, on an ALLOW")
     for k in ("iss", "jti", "service", "invocation_hash", "chain_hash", "action"):
         if not isinstance(p.get(k), str):
             e.append(f"{k} must be a string")
@@ -158,7 +175,7 @@ def verify_outcome_receipt(token: str, trusted_verifiers: list[dict]) -> dict:
     p = _verify(token, OUTCOME_RECEIPT_TYP, trusted_verifiers)
     if (
         set(p) - _OUTCOME_MEMBERS
-        or p.get("v") != RECEIPT_VERSION
+        or p.get("v") not in RECEIPT_VERSIONS
         or not all(isinstance(p.get(k), str) for k in ("iss", "jti", "receipt"))
         or not _int(p.get("iat"))
         or p.get("outcome") not in ("executed", "not_executed", "unknown")

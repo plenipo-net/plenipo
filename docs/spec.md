@@ -438,7 +438,9 @@ accepts them only when configured to, and their formats may change in a minor re
 - decision receipts ([receipts.md](receipts.md)): the verifier signs what it decided (`plenipo-receipt+jwt`) and how
   the call ended (`plenipo-outcome+jwt`), with no PID data and salted payees, so that anyone can check a decision
   offline. A DENY is receipted only after the invocation was verified (step 6 of section 6). Receipts change nothing
-  in mandates, roots, delegations or invocations; vectors in `test-vectors/receipts-0.1.json`.
+  in mandates, roots, delegations or invocations. Format 0.2 says who decided (`by`: the verifier, or the
+  service after the verifier allowed, with a closed list of codes) and how a payment was confirmed (`confirmed`);
+  vectors in `test-vectors/receipts-0.1.json` and `receipts-0.2.json`.
 
 ## 10. Test vectors
 
