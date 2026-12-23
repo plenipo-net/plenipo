@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Formal models in `formal/`, for reviewers and auditors: the spending ledger as a state machine in Alloy 6, with
+  an inductive invariant (rows equal reservations, an action that ran is always counted, money moved stays within
+  each total, a committed reservation is final, an expired one waits for reconciliation), and the attenuation rule
+  over chains of up to six mandates. `formal/check.sh` runs them; the `formal` workflow runs it when a model, the
+  stores or the delegation code changes. Their twins in `test/formal-properties.test.ts` run in every build:
+  transitivity of `actionCovers`, `hostCovers` and `attenuationViolations`, and the in-memory and Postgres (PGlite)
+  ledgers driven through random steps against the same state machine.
 - Status: public beta (README, ROADMAP), with no external security audit yet. Phase 2b closed with the
   TestFlight build of the iOS test wallet.
 - Sandbox: when the PID of the person who approved a mandate matches no account, the bank says which value
