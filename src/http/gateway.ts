@@ -14,6 +14,7 @@
 import type { SpendingLedger } from '../registry.js';
 import { DEFAULT_MAX_REPLAY_BYTES, MAX_STORED_RESULT_BYTES, type AttemptOutcome, type IdempotencyStore } from '../idempotency.js';
 import type { AuditLog } from '../audit.js';
+import { createReceiptIssuer, isReceiptIssuer, type DecisionReceipt, type ReceiptIssuer, type ReceiptIssuerOptions } from '../receipt.js';
 import type { Amount, Decision } from '../types.js';
 import { verifyAuthorization, type VerifyOptions } from '../verify.js';
 import {
@@ -37,6 +38,10 @@ export type DenyDecision = Extract<Decision, { decision: 'DENY' }>;
  * It overrides the status-code rule and is removed before the response reaches the client.
  */
 export const OUTCOME_HEADER = 'plenipo-outcome';
+/** Response headers of decision receipts (experimental, `GatewayOptions.receipts`). */
+export const RECEIPT_HEADER = 'plenipo-receipt';
+export const RECEIPT_DISCLOSURES_HEADER = 'plenipo-receipt-disclosures';
+export const OUTCOME_RECEIPT_HEADER = 'plenipo-outcome-receipt';
 
 /**
  * Response header set to `true` on the stored response of an earlier attempt with the same idempotency key,
@@ -175,6 +180,15 @@ export interface GatewayOptions extends HeaderLimits, ProblemResponseOptions {
    * Kept responses live in the idempotency store with whatever personal data they carry.
    */
   maxReplayBytes?: number;
+  /**
+   * Decision receipts (experimental, see `plenipo/experimental`): the gateway signs the verifier's decision and
+   * returns it in `Plenipo-Receipt`, with the disclosures of the salted payee in `Plenipo-Receipt-Disclosures`
+   * (comma-separated). An ALLOW gets one; `handle` also returns the outcome receipt in `Plenipo-Outcome-Receipt`.
+   * A DENY gets one once its invocation was verified, within `denyPerMinute` per root mandate. Refusals of the gateway
+   * itself after an ALLOW (route mismatch, policy, audit) get none. A receipt that cannot be signed is reported to
+   * `onError` and left out: it never fails the request.
+   */
+  receipts?: ReceiptIssuerOptions | ReceiptIssuer;
 }
 
 /**
@@ -211,6 +225,8 @@ export type AuthorizeResult =
   | {
       kind: 'allow';
       decision: AllowDecision;
+      /** The receipt of the decision, when `receipts` is set; `withReceipt` adds it to a response. */
+      receipt?: DecisionReceipt;
       route: GatewayRoute;
       params: Record<string, string>;
       /**
@@ -656,6 +672,24 @@ export interface Gateway {
   outcomeForStatus(status: number): SettlementOutcome;
 }
 
+/**
+ * Adds a decision receipt, its disclosures and an outcome receipt to a response, as `handle` does. For services
+ * that use `authorize` and answer themselves.
+ */
+export function withReceiptHeaders(response: Response, receipt: DecisionReceipt | undefined, outcomeReceipt?: string): Response {
+  const reserved = [RECEIPT_HEADER, RECEIPT_DISCLOSURES_HEADER, OUTCOME_RECEIPT_HEADER];
+  // Only the gateway sets these: a copy from the API, or left from elsewhere, is removed even without a receipt.
+  if (!receipt && !reserved.some((h) => response.headers.has(h))) return response;
+  const headers = new Headers(response.headers);
+  for (const h of reserved) headers.delete(h);
+  if (!receipt) return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  headers.set(RECEIPT_HEADER, receipt.receipt);
+  const disclosures = Object.values(receipt.disclosures).filter((d): d is string => typeof d === 'string');
+  if (disclosures.length) headers.set(RECEIPT_DISCLOSURES_HEADER, disclosures.join(','));
+  if (outcomeReceipt) headers.set(OUTCOME_RECEIPT_HEADER, outcomeReceipt);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
 export function createGateway(opts: GatewayOptions): Gateway {
   if (!opts?.verify) throw new Error('gateway needs verify options');
   if (!Array.isArray(opts.routes) || opts.routes.length === 0) throw new Error('gateway needs at least one route');
@@ -678,6 +712,18 @@ export function createGateway(opts: GatewayOptions): Gateway {
   };
   const reportError = (e: unknown, phase: string) => safe(() => opts.onError?.(e, phase));
   const emit = (e: GatewayEvent) => safe(() => opts.onEvent?.(e));
+  const receiptOpts = opts.receipts;
+  const receipts = !receiptOpts
+    ? undefined
+    : isReceiptIssuer(receiptOpts)
+      ? receiptOpts
+      : createReceiptIssuer({
+          ...receiptOpts,
+          onError: (e) => {
+            reportError(e, 'receipt');
+            safe(() => receiptOpts.onError?.(e));
+          },
+        });
 
   function outcomeForStatus(status: number): SettlementOutcome {
     if (!Number.isInteger(status)) return 'pending';
@@ -818,11 +864,14 @@ export function createGateway(opts: GatewayOptions): Gateway {
     if (decision.decision === 'DENY') {
       const denied = await deny(info, problemSpecForDecision(decision), { decision, invocation: parsed.invocation }, decision.at);
       // A retry of a request that already ran gets that request's stored response, and the API is not called.
+      let response = denied.kind === 'deny' ? denied.response : undefined;
       if (decision.code === 'ALREADY_EXECUTED' && denied.kind === 'deny') {
         const replay = replayResponse(decision.replay?.result);
-        if (replay) return { ...denied, response: replay };
+        if (replay) response = replay;
       }
-      return denied;
+      if (denied.kind !== 'deny' || !response) return denied;
+      const receipt = receipts ? await receipts.forDecision(decision, parsed.invocation, opts.verify.audience) : undefined;
+      return { ...denied, response: withReceiptHeaders(response, receipt) };
     }
 
     // From here on an ALLOW holds a reservation. Until the API is called, the action certainly has not run,
@@ -862,14 +911,16 @@ export function createGateway(opts: GatewayOptions): Gateway {
       }
     }
 
+    let auditRef: { seq: number; hash: string } | undefined;
     if (opts.audit) {
       try {
-        await opts.audit.recordDecision({
+        const record = await opts.audit.recordDecision({
           decision: allowed,
           invocation: parsed.invocation,
           chain: parsed.chain,
           http: { method, path: url.pathname },
         });
+        auditRef = record && typeof record.seq === 'number' ? { seq: record.seq, hash: record.hash } : undefined;
       } catch (e) {
         reportError(e, 'audit');
         if ((opts.auditFailure ?? 'deny') === 'deny') {
@@ -894,6 +945,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
       }
     }
     emit({ phase: 'decision', request: info, decision: allowed });
+    const receipt = receipts ? await receipts.forDecision(allowed, parsed.invocation, opts.verify.audience, auditRef) : undefined;
 
     let final = false;
     const settle = async (input: SettleInput, replay?: ReplayResponse): Promise<void> => {
@@ -930,6 +982,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
     return {
       kind: 'allow',
       decision: allowed,
+      ...(receipt ? { receipt } : {}),
       route,
       params,
       request: forwardRequest(request, ctx, opts.forwardAuthorizationHeaders ?? false),
@@ -957,7 +1010,8 @@ export function createGateway(opts: GatewayOptions): Gateway {
       // The API may have acted before failing: the outcome is unknown, so the reservation stays pending.
       await result.settle({ error: e });
       reportError(e, 'downstream');
-      return problemResponse(problemFromSpec(GATEWAY_PROBLEMS.processing_error), opts);
+      const failed = problemResponse(problemFromSpec(GATEWAY_PROBLEMS.processing_error), opts);
+      return receipts ? withReceiptHeaders(failed, result.receipt, await receipts.forOutcome(result.receipt, 'unknown')) : failed;
     }
     const explicit = outcomeFromHeader(response.headers.get(OUTCOME_HEADER));
     if (response.headers.has(OUTCOME_HEADER)) {
@@ -975,7 +1029,10 @@ export function createGateway(opts: GatewayOptions): Gateway {
       replay = captured.replay;
     }
     await result.settle(input, replay);
-    return response;
+    if (!receipts || !result.receipt) return withReceiptHeaders(response, undefined);
+    const settled = explicit ?? outcomeForStatus(response.status);
+    const outcome = settled === 'commit' ? 'executed' : settled === 'release' ? 'not_executed' : 'unknown';
+    return withReceiptHeaders(response, result.receipt, await receipts.forOutcome(result.receipt, outcome));
   }
 
   return { authorize, handle, outcomeForStatus };

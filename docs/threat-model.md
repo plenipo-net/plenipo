@@ -34,6 +34,7 @@ verification rules are in [spec.md](spec.md), their reasons in [design.md](desig
 | T14 | Theft of the agent key | the key signs only inside the mandate's limits; revocation | agent host | payments within the mandate until revoked: keep keys in an OS keystore or HSM, short mandates, low totals |
 | T15 | Injected instructions make the agent pay an allowed payee the wrong amount | per-operation limit, duplicates; `limits.confirm_above`: above it, the person confirms each payment in the wallet for that payee, amount and agent, once (`CONFIRMATION_REQUIRED`, `CONFIRMATION_INVALID`) | verifier, wallet | below the threshold a wrong but allowed payment passes; a person who confirms without reading |
 | T16 | A compromised release of the library | npm trusted publishing (OIDC) from the release workflow, actions pinned by commit, Dependabot, CodeQL | CI | maintainer account takeover: 2FA on GitHub and npm |
+| T17 | A dispute over what the verifier decided (an agent, a person or a service says another decision was taken) | decision receipts (experimental): the verifier signs each ALLOW, and each DENY once its invocation was verified; outcome receipts at settlement; no PID data, keyed pseudonyms and salted payees ([receipts](receipts.md)) | gateway, MCP guard, service | a receipt proves a decision, not a payment; a stolen verifier key signs false receipts until it is rotated; a caller without a fresh signed invocation gets no receipt, and refusals are bounded per root mandate |
 
 ## Configuration a payment service needs
 

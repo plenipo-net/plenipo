@@ -435,6 +435,10 @@ accepts them only when configured to, and their formats may change in a minor re
   `trusted_authorities` of type `etsi_tl`, a request object whose `iss` is the client identifier, and a
   `wallet_nonce` echoed when the wallet fetches the request with `request_uri_method=post`. Mandates and
   roots are unchanged.
+- decision receipts ([receipts.md](receipts.md)): the verifier signs what it decided (`plenipo-receipt+jwt`) and how
+  the call ended (`plenipo-outcome+jwt`), with no PID data and salted payees, so that anyone can check a decision
+  offline. A DENY is receipted only after the invocation was verified (step 6 of section 6). Receipts change nothing
+  in mandates, roots, delegations or invocations; vectors in `test-vectors/receipts-0.1.json`.
 
 ## 10. Test vectors
 

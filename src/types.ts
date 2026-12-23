@@ -319,6 +319,11 @@ export type Decision =
       path: PathEntry[];
       /** With `ALREADY_EXECUTED`: what the service stored when the first attempt ran, if it kept anything. */
       replay?: { result?: string };
+      /**
+       * Present when the refusal came after the invocation was verified: signed by the leaf agent, for this chain
+       * and this relying party, and fresh. A refusal without it may come from anyone; see `receiptable`.
+       */
+      invocation?: InvocationPayload;
     };
 
 /** Principal of a Decision whose root mandate was given on behalf of a legal person. */

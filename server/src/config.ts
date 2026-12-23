@@ -71,6 +71,12 @@ export interface ServiceConfig {
   /** Mirrors of status lists; absent when every list is read from its original server only. */
   statusMirrors?: StatusMirrorsConfig;
   routes: RouteConfig[];
+  /**
+   * Decision receipts (experimental): the service signs each decision with this key and returns it in
+   * `Plenipo-Receipt`. `privateJwk` is a P-256 private JWK, from the environment or a file; a KMS or PKCS#11
+   * key is passed in code as `ServiceOptions.receiptSigner` instead.
+   */
+  receipts?: { verifierId: string; privateJwk?: JWK; deny: boolean; denyPerMinute: number; counterparty: 'salted-hash' | 'value'; principalSecret?: string };
 }
 
 export class ConfigError extends Error {}
@@ -228,7 +234,7 @@ export function parseConfig(raw: unknown, env: NodeJS.ProcessEnv = process.env, 
   only(raw, 'config', [
     'listen', 'admin', 'upstream', 'audience', 'trust', 'acceptedRootAudiences', 'pidStatus', 'strict',
     'requireIdempotency', 'duplicateWindowSeconds', 'certificateRevocation', 'production', 'stores', 'unmatched',
-    'sweepSeconds', 'statusMirrors', 'routes',
+    'sweepSeconds', 'statusMirrors', 'routes', 'receipts',
   ]);
   const listen = isObj(raw.listen) ? raw.listen : {};
   const admin = isObj(raw.admin) ? raw.admin : {};
@@ -280,6 +286,40 @@ export function parseConfig(raw: unknown, env: NodeJS.ProcessEnv = process.env, 
     sweepSeconds: sweepSeconds as number,
     ...(raw.statusMirrors !== undefined ? { statusMirrors: statusMirrors(raw.statusMirrors) } : {}),
     routes,
+    ...(raw.receipts !== undefined ? { receipts: receipts(raw.receipts, env, readFile) } : {}),
+  };
+}
+
+function receipts(x: unknown, env: NodeJS.ProcessEnv, readFile: (path: string) => string): NonNullable<ServiceConfig['receipts']> {
+  const where = 'receipts';
+  if (!isObj(x)) throw new ConfigError(`${where} must be an object`);
+  only(x, where, ['verifierId', 'key', 'keyFile', 'deny', 'denyPerMinute', 'counterparty', 'principalSecret']);
+  if (x.key !== undefined && x.keyFile !== undefined) throw new ConfigError(`${where}: give key or keyFile, not both`);
+  let privateJwk: JWK | undefined;
+  const text = x.keyFile !== undefined ? readFile(str(x, 'keyFile', where)) : secret(x.key, `${where}.key`, env);
+  if (text !== undefined) {
+    try {
+      privateJwk = JSON.parse(text) as JWK;
+    } catch {
+      throw new ConfigError(`${where}: the key must be a private JWK in JSON`);
+    }
+    if (!isObj(privateJwk) || privateJwk.kty !== 'EC' || privateJwk.crv !== 'P-256' || typeof privateJwk.d !== 'string') {
+      throw new ConfigError(`${where}: the key must be a P-256 private JWK (kty EC, crv P-256, with d)`);
+    }
+  }
+  const counterparty = (x.counterparty ?? 'salted-hash') as string;
+  if (counterparty !== 'salted-hash' && counterparty !== 'value') throw new ConfigError(`${where}.counterparty must be salted-hash or value`);
+  const denyPerMinute = x.denyPerMinute ?? 30;
+  if (!Number.isSafeInteger(denyPerMinute) || (denyPerMinute as number) < 0) throw new ConfigError(`${where}.denyPerMinute must be a non-negative integer`);
+  const principalSecret = secret(x.principalSecret, `${where}.principalSecret`, env);
+  if (principalSecret !== undefined && Buffer.byteLength(principalSecret, 'utf8') < 16) throw new ConfigError(`${where}.principalSecret must be at least 16 bytes`);
+  return {
+    verifierId: str(x, 'verifierId', where),
+    ...(privateJwk ? { privateJwk } : {}),
+    ...(principalSecret ? { principalSecret } : {}),
+    deny: bool(x, 'deny', where, true),
+    denyPerMinute: denyPerMinute as number,
+    counterparty,
   };
 }
 

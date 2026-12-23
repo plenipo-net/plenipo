@@ -1,0 +1,150 @@
+{
+  "format": "plenipo-receipt 0.1 (experimental)",
+  "generated": "2026-12-22",
+  "notes": "Check each receipt with the trusted verifiers below and the disclosures of the vector: a decision receipt (typ plenipo-receipt+jwt) or an outcome receipt (typ plenipo-outcome+jwt), by its typ. A valid one gives the result and the values its disclosures reveal; a refused one gives the error: MALFORMED, SIGNATURE_INVALID or UNTRUSTED.",
+  "trustedVerifiers": [
+    {
+      "iss": "https://verifier.bank.example",
+      "jwk": {
+        "kty": "EC",
+        "x": "t2YAGDUcnEmci6VQqwS5Fo0cJ_R1Y2QeZOMDOzeNnf8",
+        "y": "u3c0ynExQfQ4P5wFG22gwnO0QwHfNRUBUHymwAUKTNE",
+        "crv": "P-256"
+      }
+    }
+  ],
+  "vectors": [
+    {
+      "id": "allow",
+      "description": "A decision receipt of an ALLOW.",
+      "receipt": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8tcmVjZWlwdCtqd3QifQ.eyJ2IjoiMC4xIiwiaXNzIjoiaHR0cHM6Ly92ZXJpZmllci5iYW5rLmV4YW1wbGUiLCJpYXQiOjE3OTc5NzA0OTYsImp0aSI6IjkyNDQ4Yjc0LTE2MjAtNGQ4ZC04OWJiLWE2NjhiNjgyMWIzOSIsInNlcnZpY2UiOiJodHRwczovL2JhbmsuZXhhbXBsZSIsInJlc3VsdCI6IkFMTE9XIiwiaW52b2NhdGlvbl9oYXNoIjoiV3p5bDlwaFEzMENwMmNZWldaTkM2SktZQmtxVEJvSnhJdGMwLThOd19NSSIsImNoYWluX2hhc2giOiJneXFTUFlWYTVWTHFNOFMxenVMWnRDa0xRbGFrMnkydkhQNFNwTE9ycVBVIiwibWFuZGF0ZXMiOlsiZGQwZTU2ZTgtZTUzMS00MzZmLTk0YWQtMzZlMGZlZTMzZTc3Il0sImFjdGlvbiI6InBheW1lbnRzLnRyYW5zZmVyIiwiYW1vdW50Ijp7InZhbHVlIjo4OTUwLCJjdXJyZW5jeSI6IkVVUiJ9LCJjb3VudGVycGFydHkiOnsiX3NkIjoidG9nYXdWXzhXODFRTU92Nno2RWFaVVlwZG5zWEZJbS0tUHVia1ctTVU0VSJ9LCJwcmluY2lwYWwiOiJzaFE4eVNZc3k4VDZEdk5BMkdnT3VFekJmOFdXSTctMGxrU1AzckFKNF8wIiwicmVzZXJ2YXRpb24iOiJmODg5YTU0NC1jMzQ4LTQ5MjMtODUzYy1lN2NkYzY1ZmVhOWMifQ.Skg24177p1B4dfOlW96pLk8AQsN-gyPh3Np2AkY8HW89pX6lb4qPe9oQH0M3kmvCt6ijiSPiMKyxWcawgHmAxQ",
+      "expect": {
+        "valid": true,
+        "kind": "decision",
+        "result": "ALLOW",
+        "revealed": {}
+      }
+    },
+    {
+      "id": "allow-disclosed",
+      "description": "The same receipt with the disclosure of its payee.",
+      "receipt": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8tcmVjZWlwdCtqd3QifQ.eyJ2IjoiMC4xIiwiaXNzIjoiaHR0cHM6Ly92ZXJpZmllci5iYW5rLmV4YW1wbGUiLCJpYXQiOjE3OTc5NzA0OTYsImp0aSI6IjkyNDQ4Yjc0LTE2MjAtNGQ4ZC04OWJiLWE2NjhiNjgyMWIzOSIsInNlcnZpY2UiOiJodHRwczovL2JhbmsuZXhhbXBsZSIsInJlc3VsdCI6IkFMTE9XIiwiaW52b2NhdGlvbl9oYXNoIjoiV3p5bDlwaFEzMENwMmNZWldaTkM2SktZQmtxVEJvSnhJdGMwLThOd19NSSIsImNoYWluX2hhc2giOiJneXFTUFlWYTVWTHFNOFMxenVMWnRDa0xRbGFrMnkydkhQNFNwTE9ycVBVIiwibWFuZGF0ZXMiOlsiZGQwZTU2ZTgtZTUzMS00MzZmLTk0YWQtMzZlMGZlZTMzZTc3Il0sImFjdGlvbiI6InBheW1lbnRzLnRyYW5zZmVyIiwiYW1vdW50Ijp7InZhbHVlIjo4OTUwLCJjdXJyZW5jeSI6IkVVUiJ9LCJjb3VudGVycGFydHkiOnsiX3NkIjoidG9nYXdWXzhXODFRTU92Nno2RWFaVVlwZG5zWEZJbS0tUHVia1ctTVU0VSJ9LCJwcmluY2lwYWwiOiJzaFE4eVNZc3k4VDZEdk5BMkdnT3VFekJmOFdXSTctMGxrU1AzckFKNF8wIiwicmVzZXJ2YXRpb24iOiJmODg5YTU0NC1jMzQ4LTQ5MjMtODUzYy1lN2NkYzY1ZmVhOWMifQ.Skg24177p1B4dfOlW96pLk8AQsN-gyPh3Np2AkY8HW89pX6lb4qPe9oQH0M3kmvCt6ijiSPiMKyxWcawgHmAxQ",
+      "disclosures": [
+        "WyJIcjVyT25BOWRmTENqWDd3alBUNDBBIiwiY291bnRlcnBhcnR5IiwiYWNxdWF2aXZhLmV4YW1wbGUiXQ"
+      ],
+      "expect": {
+        "valid": true,
+        "kind": "decision",
+        "result": "ALLOW",
+        "revealed": {
+          "counterparty": "acquaviva.example"
+        }
+      }
+    },
+    {
+      "id": "deny",
+      "description": "A decision receipt of a DENY after the invocation was verified.",
+      "receipt": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8tcmVjZWlwdCtqd3QifQ.eyJ2IjoiMC4xIiwiaXNzIjoiaHR0cHM6Ly92ZXJpZmllci5iYW5rLmV4YW1wbGUiLCJpYXQiOjE3OTc5NzA0OTYsImp0aSI6ImJlZDgxY2RiLTAxOTYtNDkxOC1hMGY5LTEzODRjOGI4MjVlOSIsInNlcnZpY2UiOiJodHRwczovL2JhbmsuZXhhbXBsZSIsInJlc3VsdCI6IkRFTlkiLCJjb2RlIjoiTElNSVRfUEVSX09QRVJBVElPTiIsImF0IjowLCJpbnZvY2F0aW9uX2hhc2giOiJNNDk5VTBzWkhqZ09DSkNaRGRsWGdrSEpuWnFmVFBYVDN5TklEUU9rSzYwIiwiY2hhaW5faGFzaCI6Imd5cVNQWVZhNVZMcU04UzF6dUxadENrTFFsYWsyeTJ2SFA0U3BMT3JxUFUiLCJtYW5kYXRlcyI6WyJkZDBlNTZlOC1lNTMxLTQzNmYtOTRhZC0zNmUwZmVlMzNlNzciXSwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJhbW91bnQiOnsidmFsdWUiOjE1MDAxLCJjdXJyZW5jeSI6IkVVUiJ9LCJjb3VudGVycGFydHkiOnsiX3NkIjoiTTZ6bWdNZmlEQlA5MUlvQ3JhV2NXeVc4dmQ5OXE3T1RHdVBMa01WLTVzbyJ9fQ.FDS4Ja1uRXYF-TlrpOdCKsZ5tmBidqMBE60iArS-_tkZloe5jP7hYXlVaaf7bP8c40HjASz7JiPaSjhqV99Tkg",
+      "expect": {
+        "valid": true,
+        "kind": "decision",
+        "result": "DENY",
+        "code": "LIMIT_PER_OPERATION",
+        "revealed": {}
+      }
+    },
+    {
+      "id": "outcome",
+      "description": "The outcome receipt of the ALLOW.",
+      "receipt": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8tb3V0Y29tZStqd3QifQ.eyJ2IjoiMC4xIiwiaXNzIjoiaHR0cHM6Ly92ZXJpZmllci5iYW5rLmV4YW1wbGUiLCJpYXQiOjE3OTc5NzA0OTYsImp0aSI6IjczMjg5YTk5LTM1YTQtNGMyMS1hMDYzLTZjOWQyMWNlODU2YSIsInJlY2VpcHQiOiI5MjQ0OGI3NC0xNjIwLTRkOGQtODliYi1hNjY4YjY4MjFiMzkiLCJvdXRjb21lIjoiZXhlY3V0ZWQifQ.Hfm1iVD4aITzM5VLmdMJujn3hS_8ObloW7-l-hH3Zwa1OLF8PGCl1jmFLXU8SY8kxGeqyfMDUN_Y1GQ_FwtLmg",
+      "expect": {
+        "valid": true,
+        "kind": "outcome"
+      }
+    },
+    {
+      "id": "altered",
+      "description": "The ALLOW with its amount changed after signing.",
+      "receipt": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8tcmVjZWlwdCtqd3QifQ.eyJ2IjoiMC4xIiwiaXNzIjoiaHR0cHM6Ly92ZXJpZmllci5iYW5rLmV4YW1wbGUiLCJpYXQiOjE3OTc5NzA0OTYsImp0aSI6IjkyNDQ4Yjc0LTE2MjAtNGQ4ZC04OWJiLWE2NjhiNjgyMWIzOSIsInNlcnZpY2UiOiJodHRwczovL2JhbmsuZXhhbXBsZSIsInJlc3VsdCI6IkFMTE9XIiwiaW52b2NhdGlvbl9oYXNoIjoiV3p5bDlwaFEzMENwMmNZWldaTkM2SktZQmtxVEJvSnhJdGMwLThOd19NSSIsImNoYWluX2hhc2giOiJneXFTUFlWYTVWTHFNOFMxenVMWnRDa0xRbGFrMnkydkhQNFNwTE9ycVBVIiwibWFuZGF0ZXMiOlsiZGQwZTU2ZTgtZTUzMS00MzZmLTk0YWQtMzZlMGZlZTMzZTc3Il0sImFjdGlvbiI6InBheW1lbnRzLnRyYW5zZmVyIiwiYW1vdW50Ijp7InZhbHVlIjoxLCJjdXJyZW5jeSI6IkVVUiJ9LCJjb3VudGVycGFydHkiOnsiX3NkIjoidG9nYXdWXzhXODFRTU92Nno2RWFaVVlwZG5zWEZJbS0tUHVia1ctTVU0VSJ9LCJwcmluY2lwYWwiOiJzaFE4eVNZc3k4VDZEdk5BMkdnT3VFekJmOFdXSTctMGxrU1AzckFKNF8wIiwicmVzZXJ2YXRpb24iOiJmODg5YTU0NC1jMzQ4LTQ5MjMtODUzYy1lN2NkYzY1ZmVhOWMifQ.Skg24177p1B4dfOlW96pLk8AQsN-gyPh3Np2AkY8HW89pX6lb4qPe9oQH0M3kmvCt6ijiSPiMKyxWcawgHmAxQ",
+      "expect": {
+        "valid": false,
+        "error": "SIGNATURE_INVALID"
+      }
+    },
+    {
+      "id": "other-key",
+      "description": "A receipt in the name of the trusted verifier, signed with another key.",
+      "receipt": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8tcmVjZWlwdCtqd3QifQ.eyJ2IjoiMC4xIiwiaXNzIjoiaHR0cHM6Ly92ZXJpZmllci5iYW5rLmV4YW1wbGUiLCJpYXQiOjE3OTc5NzA0OTYsImp0aSI6IjkyNDQ4Yjc0LTE2MjAtNGQ4ZC04OWJiLWE2NjhiNjgyMWIzOSIsInNlcnZpY2UiOiJodHRwczovL2JhbmsuZXhhbXBsZSIsInJlc3VsdCI6IkFMTE9XIiwiaW52b2NhdGlvbl9oYXNoIjoiV3p5bDlwaFEzMENwMmNZWldaTkM2SktZQmtxVEJvSnhJdGMwLThOd19NSSIsImNoYWluX2hhc2giOiJneXFTUFlWYTVWTHFNOFMxenVMWnRDa0xRbGFrMnkydkhQNFNwTE9ycVBVIiwibWFuZGF0ZXMiOlsiZGQwZTU2ZTgtZTUzMS00MzZmLTk0YWQtMzZlMGZlZTMzZTc3Il0sImFjdGlvbiI6InBheW1lbnRzLnRyYW5zZmVyIiwiYW1vdW50Ijp7InZhbHVlIjo4OTUwLCJjdXJyZW5jeSI6IkVVUiJ9LCJjb3VudGVycGFydHkiOnsiX3NkIjoidG9nYXdWXzhXODFRTU92Nno2RWFaVVlwZG5zWEZJbS0tUHVia1ctTVU0VSJ9LCJwcmluY2lwYWwiOiJzaFE4eVNZc3k4VDZEdk5BMkdnT3VFekJmOFdXSTctMGxrU1AzckFKNF8wIiwicmVzZXJ2YXRpb24iOiJmODg5YTU0NC1jMzQ4LTQ5MjMtODUzYy1lN2NkYzY1ZmVhOWMifQ.o5A2J5mTvqpunZADNrQETrQKyINRcJ97V6rRdgfhUU0Ixq3-gfleZRGlusma-HyY-B5yljNPJRk4D18_bejKuQ",
+      "expect": {
+        "valid": false,
+        "error": "SIGNATURE_INVALID"
+      }
+    },
+    {
+      "id": "untrusted",
+      "description": "A receipt by a verifier that is not trusted.",
+      "receipt": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8tcmVjZWlwdCtqd3QifQ.eyJ2IjoiMC4xIiwiaXNzIjoiaHR0cHM6Ly9zb21lb25lLmV4YW1wbGUiLCJpYXQiOjE3OTc5NzA0OTYsImp0aSI6IjkyNDQ4Yjc0LTE2MjAtNGQ4ZC04OWJiLWE2NjhiNjgyMWIzOSIsInNlcnZpY2UiOiJodHRwczovL2JhbmsuZXhhbXBsZSIsInJlc3VsdCI6IkFMTE9XIiwiaW52b2NhdGlvbl9oYXNoIjoiV3p5bDlwaFEzMENwMmNZWldaTkM2SktZQmtxVEJvSnhJdGMwLThOd19NSSIsImNoYWluX2hhc2giOiJneXFTUFlWYTVWTHFNOFMxenVMWnRDa0xRbGFrMnkydkhQNFNwTE9ycVBVIiwibWFuZGF0ZXMiOlsiZGQwZTU2ZTgtZTUzMS00MzZmLTk0YWQtMzZlMGZlZTMzZTc3Il0sImFjdGlvbiI6InBheW1lbnRzLnRyYW5zZmVyIiwiYW1vdW50Ijp7InZhbHVlIjo4OTUwLCJjdXJyZW5jeSI6IkVVUiJ9LCJjb3VudGVycGFydHkiOnsiX3NkIjoidG9nYXdWXzhXODFRTU92Nno2RWFaVVlwZG5zWEZJbS0tUHVia1ctTVU0VSJ9LCJwcmluY2lwYWwiOiJzaFE4eVNZc3k4VDZEdk5BMkdnT3VFekJmOFdXSTctMGxrU1AzckFKNF8wIiwicmVzZXJ2YXRpb24iOiJmODg5YTU0NC1jMzQ4LTQ5MjMtODUzYy1lN2NkYzY1ZmVhOWMifQ.mnngD860AxxbnoRizpA5n4J654vcFwMohPGktnHR6Gpq-C_jeCUV_jzzs4SiA4R4wS7gEHe8i8VzXVGo1KDklw",
+      "expect": {
+        "valid": false,
+        "error": "UNTRUSTED"
+      }
+    },
+    {
+      "id": "wrong-typ",
+      "description": "A receipt with another media type.",
+      "receipt": "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJ2IjoiMC4xIiwiaXNzIjoiaHR0cHM6Ly92ZXJpZmllci5iYW5rLmV4YW1wbGUiLCJpYXQiOjE3OTc5NzA0OTYsImp0aSI6IjkyNDQ4Yjc0LTE2MjAtNGQ4ZC04OWJiLWE2NjhiNjgyMWIzOSIsInNlcnZpY2UiOiJodHRwczovL2JhbmsuZXhhbXBsZSIsInJlc3VsdCI6IkFMTE9XIiwiaW52b2NhdGlvbl9oYXNoIjoiV3p5bDlwaFEzMENwMmNZWldaTkM2SktZQmtxVEJvSnhJdGMwLThOd19NSSIsImNoYWluX2hhc2giOiJneXFTUFlWYTVWTHFNOFMxenVMWnRDa0xRbGFrMnkydkhQNFNwTE9ycVBVIiwibWFuZGF0ZXMiOlsiZGQwZTU2ZTgtZTUzMS00MzZmLTk0YWQtMzZlMGZlZTMzZTc3Il0sImFjdGlvbiI6InBheW1lbnRzLnRyYW5zZmVyIiwiYW1vdW50Ijp7InZhbHVlIjo4OTUwLCJjdXJyZW5jeSI6IkVVUiJ9LCJjb3VudGVycGFydHkiOnsiX3NkIjoidG9nYXdWXzhXODFRTU92Nno2RWFaVVlwZG5zWEZJbS0tUHVia1ctTVU0VSJ9LCJwcmluY2lwYWwiOiJzaFE4eVNZc3k4VDZEdk5BMkdnT3VFekJmOFdXSTctMGxrU1AzckFKNF8wIiwicmVzZXJ2YXRpb24iOiJmODg5YTU0NC1jMzQ4LTQ5MjMtODUzYy1lN2NkYzY1ZmVhOWMifQ.zM_n8lwfTqzMKa1YDDQCBGDPDzmUqK-mpLiV-S9JBr-H9QMRCiGafMhBZ8Tal1qDUOVjunXd-b5LMlnOGCoV8A",
+      "expect": {
+        "valid": false,
+        "error": "MALFORMED"
+      }
+    },
+    {
+      "id": "unknown-member",
+      "description": "A receipt with a member the format does not define.",
+      "receipt": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8tcmVjZWlwdCtqd3QifQ.eyJ2IjoiMC4xIiwiaXNzIjoiaHR0cHM6Ly92ZXJpZmllci5iYW5rLmV4YW1wbGUiLCJpYXQiOjE3OTc5NzA0OTYsImp0aSI6IjkyNDQ4Yjc0LTE2MjAtNGQ4ZC04OWJiLWE2NjhiNjgyMWIzOSIsInNlcnZpY2UiOiJodHRwczovL2JhbmsuZXhhbXBsZSIsInJlc3VsdCI6IkFMTE9XIiwiaW52b2NhdGlvbl9oYXNoIjoiV3p5bDlwaFEzMENwMmNZWldaTkM2SktZQmtxVEJvSnhJdGMwLThOd19NSSIsImNoYWluX2hhc2giOiJneXFTUFlWYTVWTHFNOFMxenVMWnRDa0xRbGFrMnkydkhQNFNwTE9ycVBVIiwibWFuZGF0ZXMiOlsiZGQwZTU2ZTgtZTUzMS00MzZmLTk0YWQtMzZlMGZlZTMzZTc3Il0sImFjdGlvbiI6InBheW1lbnRzLnRyYW5zZmVyIiwiYW1vdW50Ijp7InZhbHVlIjo4OTUwLCJjdXJyZW5jeSI6IkVVUiJ9LCJjb3VudGVycGFydHkiOnsiX3NkIjoidG9nYXdWXzhXODFRTU92Nno2RWFaVVlwZG5zWEZJbS0tUHVia1ctTVU0VSJ9LCJwcmluY2lwYWwiOiJzaFE4eVNZc3k4VDZEdk5BMkdnT3VFekJmOFdXSTctMGxrU1AzckFKNF8wIiwicmVzZXJ2YXRpb24iOiJmODg5YTU0NC1jMzQ4LTQ5MjMtODUzYy1lN2NkYzY1ZmVhOWMiLCJzZXR0bGVkIjp0cnVlfQ.RbRGwoKbWt1PMXzcGn3G8AmrNUqwXhKUn9BfCqa3OFNrZJQbFXCkzt87TkQ3lpi3U2vUVSVbaJo_uiOOY-stsw",
+      "expect": {
+        "valid": false,
+        "error": "MALFORMED"
+      }
+    },
+    {
+      "id": "allow-with-code",
+      "description": "An ALLOW that carries a deny code.",
+      "receipt": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8tcmVjZWlwdCtqd3QifQ.eyJ2IjoiMC4xIiwiaXNzIjoiaHR0cHM6Ly92ZXJpZmllci5iYW5rLmV4YW1wbGUiLCJpYXQiOjE3OTc5NzA0OTYsImp0aSI6IjkyNDQ4Yjc0LTE2MjAtNGQ4ZC04OWJiLWE2NjhiNjgyMWIzOSIsInNlcnZpY2UiOiJodHRwczovL2JhbmsuZXhhbXBsZSIsInJlc3VsdCI6IkFMTE9XIiwiaW52b2NhdGlvbl9oYXNoIjoiV3p5bDlwaFEzMENwMmNZWldaTkM2SktZQmtxVEJvSnhJdGMwLThOd19NSSIsImNoYWluX2hhc2giOiJneXFTUFlWYTVWTHFNOFMxenVMWnRDa0xRbGFrMnkydkhQNFNwTE9ycVBVIiwibWFuZGF0ZXMiOlsiZGQwZTU2ZTgtZTUzMS00MzZmLTk0YWQtMzZlMGZlZTMzZTc3Il0sImFjdGlvbiI6InBheW1lbnRzLnRyYW5zZmVyIiwiYW1vdW50Ijp7InZhbHVlIjo4OTUwLCJjdXJyZW5jeSI6IkVVUiJ9LCJjb3VudGVycGFydHkiOnsiX3NkIjoidG9nYXdWXzhXODFRTU92Nno2RWFaVVlwZG5zWEZJbS0tUHVia1ctTVU0VSJ9LCJwcmluY2lwYWwiOiJzaFE4eVNZc3k4VDZEdk5BMkdnT3VFekJmOFdXSTctMGxrU1AzckFKNF8wIiwicmVzZXJ2YXRpb24iOiJmODg5YTU0NC1jMzQ4LTQ5MjMtODUzYy1lN2NkYzY1ZmVhOWMiLCJjb2RlIjoiTElNSVRfVE9UQUwifQ.HCauajPZtg20gQXUFigs8zeQrqMvGMLA0NKt5gVTArNbU6JexC73Ky77NLc-m3sOqnuIG67Pw2S0EuDdiE-FJQ",
+      "expect": {
+        "valid": false,
+        "error": "MALFORMED"
+      }
+    },
+    {
+      "id": "deny-with-principal",
+      "description": "A DENY that names a person.",
+      "receipt": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8tcmVjZWlwdCtqd3QifQ.eyJ2IjoiMC4xIiwiaXNzIjoiaHR0cHM6Ly92ZXJpZmllci5iYW5rLmV4YW1wbGUiLCJpYXQiOjE3OTc5NzA0OTYsImp0aSI6ImJlZDgxY2RiLTAxOTYtNDkxOC1hMGY5LTEzODRjOGI4MjVlOSIsInNlcnZpY2UiOiJodHRwczovL2JhbmsuZXhhbXBsZSIsInJlc3VsdCI6IkRFTlkiLCJjb2RlIjoiTElNSVRfUEVSX09QRVJBVElPTiIsImF0IjowLCJpbnZvY2F0aW9uX2hhc2giOiJNNDk5VTBzWkhqZ09DSkNaRGRsWGdrSEpuWnFmVFBYVDN5TklEUU9rSzYwIiwiY2hhaW5faGFzaCI6Imd5cVNQWVZhNVZMcU04UzF6dUxadENrTFFsYWsyeTJ2SFA0U3BMT3JxUFUiLCJtYW5kYXRlcyI6WyJkZDBlNTZlOC1lNTMxLTQzNmYtOTRhZC0zNmUwZmVlMzNlNzciXSwiYWN0aW9uIjoicGF5bWVudHMudHJhbnNmZXIiLCJhbW91bnQiOnsidmFsdWUiOjE1MDAxLCJjdXJyZW5jeSI6IkVVUiJ9LCJjb3VudGVycGFydHkiOnsiX3NkIjoiTTZ6bWdNZmlEQlA5MUlvQ3JhV2NXeVc4dmQ5OXE3T1RHdVBMa01WLTVzbyJ9LCJwcmluY2lwYWwiOiJzaFE4eVNZc3k4VDZEdk5BMkdnT3VFekJmOFdXSTctMGxrU1AzckFKNF8wIn0.rhKKe8V2F6DDaMNZq8_nguz2AqJIYz0dumYheCCARofytWl813av2zU72060k9CN_CBUtyErTf3X42HsmnBUWQ",
+      "expect": {
+        "valid": false,
+        "error": "MALFORMED"
+      }
+    },
+    {
+      "id": "disclosure-mismatch",
+      "description": "A disclosure of another payee.",
+      "receipt": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8tcmVjZWlwdCtqd3QifQ.eyJ2IjoiMC4xIiwiaXNzIjoiaHR0cHM6Ly92ZXJpZmllci5iYW5rLmV4YW1wbGUiLCJpYXQiOjE3OTc5NzA0OTYsImp0aSI6IjkyNDQ4Yjc0LTE2MjAtNGQ4ZC04OWJiLWE2NjhiNjgyMWIzOSIsInNlcnZpY2UiOiJodHRwczovL2JhbmsuZXhhbXBsZSIsInJlc3VsdCI6IkFMTE9XIiwiaW52b2NhdGlvbl9oYXNoIjoiV3p5bDlwaFEzMENwMmNZWldaTkM2SktZQmtxVEJvSnhJdGMwLThOd19NSSIsImNoYWluX2hhc2giOiJneXFTUFlWYTVWTHFNOFMxenVMWnRDa0xRbGFrMnkydkhQNFNwTE9ycVBVIiwibWFuZGF0ZXMiOlsiZGQwZTU2ZTgtZTUzMS00MzZmLTk0YWQtMzZlMGZlZTMzZTc3Il0sImFjdGlvbiI6InBheW1lbnRzLnRyYW5zZmVyIiwiYW1vdW50Ijp7InZhbHVlIjo4OTUwLCJjdXJyZW5jeSI6IkVVUiJ9LCJjb3VudGVycGFydHkiOnsiX3NkIjoidG9nYXdWXzhXODFRTU92Nno2RWFaVVlwZG5zWEZJbS0tUHVia1ctTVU0VSJ9LCJwcmluY2lwYWwiOiJzaFE4eVNZc3k4VDZEdk5BMkdnT3VFekJmOFdXSTctMGxrU1AzckFKNF8wIiwicmVzZXJ2YXRpb24iOiJmODg5YTU0NC1jMzQ4LTQ5MjMtODUzYy1lN2NkYzY1ZmVhOWMifQ.Skg24177p1B4dfOlW96pLk8AQsN-gyPh3Np2AkY8HW89pX6lb4qPe9oQH0M3kmvCt6ijiSPiMKyxWcawgHmAxQ",
+      "disclosures": [
+        "WyJjMkZzZEhOaGJIUnpZV3gwYzJGc2RBIiwiY291bnRlcnBhcnR5IiwiZXhhbXBsZS5vcmciXQ"
+      ],
+      "expect": {
+        "valid": false,
+        "error": "MALFORMED"
+      }
+    },
+    {
+      "id": "outcome-unknown-value",
+      "description": "An outcome receipt with an outcome the format does not define.",
+      "receipt": "eyJhbGciOiJFUzI1NiIsInR5cCI6InBsZW5pcG8tb3V0Y29tZStqd3QifQ.eyJ2IjoiMC4xIiwiaXNzIjoiaHR0cHM6Ly92ZXJpZmllci5iYW5rLmV4YW1wbGUiLCJpYXQiOjE3OTc5NzA0OTYsImp0aSI6IjczMjg5YTk5LTM1YTQtNGMyMS1hMDYzLTZjOWQyMWNlODU2YSIsInJlY2VpcHQiOiI5MjQ0OGI3NC0xNjIwLTRkOGQtODliYi1hNjY4YjY4MjFiMzkiLCJvdXRjb21lIjoicGFpZCJ9.AwH2jhi2DEGTqKwIqRlBE4foIfDlZG999eSXR3iBQ--z00GJo06Md6OwpSVgBGxdiSRwX3jgdSzy4xWpQ9twCA",
+      "expect": {
+        "valid": false,
+        "error": "MALFORMED"
+      }
+    }
+  ]
+}

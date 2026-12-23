@@ -5,7 +5,9 @@
  */
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { createGateway, httpRevocationFetcher, mirroredStatusFetcher, productionConfigProblems, toNodeListener, type Gateway, type VerifyOptions } from 'plenipo';
+import { webcrypto } from 'node:crypto';
+import { createGateway, httpRevocationFetcher, isExternalSigner, mirroredStatusFetcher, productionConfigProblems, toNodeListener, type Gateway, type SigningKey, type VerifyOptions } from 'plenipo';
+import type { JWK } from 'jose';
 import type { ServiceConfig } from './config.js';
 import { Metrics } from './metrics.js';
 import { toGatewayRoute } from './routes.js';
@@ -29,6 +31,8 @@ export interface ServiceOptions {
   stores?: Stores;
   log?: (line: Record<string, unknown>) => void;
   fetchImpl?: typeof fetch;
+  /** Signs decision receipts with a key held elsewhere (KMS, PKCS#11); takes the place of `receipts.key`. */
+  receiptSigner?: SigningKey;
 }
 
 function upstreamHandler(upstream: string, fetchImpl: typeof fetch, timeoutMs = 30_000) {
@@ -97,6 +101,23 @@ export async function startService(cfg: ServiceConfig, o: ServiceOptions = {}): 
     throw new Error(`the configuration is not fit for production: ${problems.map((p) => `${p.option}: ${p.problem}`).join('; ')}`);
   }
 
+  // Decision receipts: the signing key, and the public key to publish on the admin listener.
+  let receiptSigner: SigningKey | undefined;
+  let receiptKeys: Array<{ iss: string; jwk: JWK }> = [];
+  if (cfg.receipts) {
+    if (o.receiptSigner) {
+      receiptSigner = o.receiptSigner;
+      if (isExternalSigner(o.receiptSigner) && o.receiptSigner.publicJwk) receiptKeys = [{ iss: cfg.receipts.verifierId, jwk: o.receiptSigner.publicJwk }];
+    } else if (cfg.receipts.privateJwk) {
+      receiptSigner = (await webcrypto.subtle.importKey('jwk', cfg.receipts.privateJwk as webcrypto.JsonWebKey, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign'])) as unknown as SigningKey;
+      const { kty, crv, x, y } = cfg.receipts.privateJwk;
+      receiptKeys = [{ iss: cfg.receipts.verifierId, jwk: { kty, crv, x, y } }];
+    } else {
+      await stores.close();
+      throw new Error('receipts needs a key: receipts.key, receipts.keyFile or the receiptSigner option');
+    }
+  }
+
   const metrics = new Metrics();
   const gateway = createGateway({
     routes: cfg.routes.map(toGatewayRoute),
@@ -120,6 +141,18 @@ export async function startService(cfg: ServiceConfig, o: ServiceOptions = {}): 
       metrics.errors.inc({ phase });
       log({ level: 'error', msg: 'gateway error', phase, error: error instanceof Error ? error.message : String(error) });
     },
+    ...(cfg.receipts && receiptSigner
+      ? {
+          receipts: {
+            verifierId: cfg.receipts.verifierId,
+            signer: receiptSigner,
+            deny: cfg.receipts.deny,
+            denyPerMinute: cfg.receipts.denyPerMinute,
+            counterparty: cfg.receipts.counterparty,
+            ...(cfg.receipts.principalSecret ? { principalSecret: cfg.receipts.principalSecret } : {}),
+          },
+        }
+      : {}),
   });
 
   const api = http.createServer({ maxHeaderSize: 80 * 1024 }, toNodeListener(gateway.handle, { origin: cfg.audience }));
@@ -133,6 +166,8 @@ export async function startService(cfg: ServiceConfig, o: ServiceOptions = {}): 
     if (req.method !== 'GET') return send(405, 'method not allowed\n');
     if (path === '/healthz') return send(200, 'ok\n');
     if (path === '/metrics') return send(200, metrics.render(), 'text/plain; version=0.0.4; charset=utf-8');
+    // The keys that verify this service's decision receipts, to publish where people and auditors find them.
+    if (path === '/receipt-keys' && cfg.receipts) return send(200, `${JSON.stringify({ trustedVerifiers: receiptKeys })}\n`, 'application/json');
     if (path === '/readyz') {
       if (!ready) return send(503, 'shutting down\n');
       stores.ping().then(

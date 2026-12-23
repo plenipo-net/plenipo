@@ -1,5 +1,7 @@
 /**
  * Experimental formats. They work and are tested, but they follow drafts that are still moving:
+ * - decision receipts (plenipo-receipt+jwt, plenipo-outcome+jwt), a Plenipo format to be agreed with those who
+ *   run payments;
  * - Delegate SD-JWT links (draft-ietf-oauth-delegate-sd-jwt-00, an OAuth working group draft);
  * - TS12 e-mandate roots (urn:eudi:sca:emandate:1, EUDI technical specification still in draft);
  * - mandates on behalf of a legal person (urn:plenipo:representation:1, a Plenipo-defined attestation
@@ -7,6 +9,36 @@
  * Their API may change in any minor release. Verifiers accept them only when configured to:
  * `delegationFormats: ['jws', 'sd-jwt']`, `emandate`, `representation` in `VerifyOptions`.
  */
+// Decision receipts
+export {
+  createDecisionReceipt,
+  createOutcomeReceipt,
+  createReceiptIssuer,
+  isReceiptIssuer,
+  verifyDecisionReceipt,
+  verifyOutcomeReceipt,
+  receiptable,
+  receiptPrincipal,
+  ReceiptError,
+  ReceiptRateLimiter,
+  RECEIPT_TYP,
+  OUTCOME_RECEIPT_TYP,
+  RECEIPT_VERSION,
+  MAX_RECEIPT_LENGTH,
+  type CreateReceiptOptions,
+  type ReceiptIssuer,
+  type ReceiptIssuerOptions,
+  type DecisionReceipt,
+  type Disclosure,
+  type OutcomePayload,
+  type ReceiptPayload,
+  type TrustedVerifier,
+  type VerifiedReceipt,
+  type VerifyReceiptOptions,
+} from './receipt.js';
+export { withReceiptHeaders, RECEIPT_HEADER, RECEIPT_DISCLOSURES_HEADER, OUTCOME_RECEIPT_HEADER } from './http/gateway.js';
+export { RECEIPT_META_KEY } from './mcp.js';
+
 // Delegate SD-JWT
 export { delegateMandateSdJwt } from './mandate.js';
 export {

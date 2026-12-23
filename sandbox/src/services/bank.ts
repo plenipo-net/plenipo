@@ -6,7 +6,7 @@
  * bank verifies them (PID trust, attenuation, limits, status lists, replay) before touching an account.
  * Every decision is appended to the bank's event log.
  */
-import { randomUUID } from 'node:crypto';
+import { randomUUID, webcrypto } from 'node:crypto';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
@@ -32,7 +32,7 @@ import {
   type TrustedIssuer,
   type VerifyOptions,
 } from 'plenipo';
-import { IT_WALLET_PID_VCT } from 'plenipo/experimental';
+import { createReceiptIssuer, IT_WALLET_PID_VCT, type DecisionReceipt } from 'plenipo/experimental';
 import { guardTool } from 'plenipo/mcp';
 import { BINDING_META_KEY, bindCall, type BoundCall, type ToolBinding } from '../binding.js';
 import { BILLS, formatEuro, OPENING_BALANCES, PAYEES, PERSONS, type Person } from '../catalog.js';
@@ -52,6 +52,7 @@ import {
   type RunningServer,
 } from '../http.js';
 import { page } from '../ui/layout.js';
+import { receiptVerifyPage } from '../ui/receipt-page.js';
 import type { BankStores } from './stores.js';
 
 export interface BankOptions {
@@ -136,6 +137,23 @@ export async function startBank(opts: BankOptions): Promise<BankService> {
   const statusCache = new StatusListCache(opts.statusCacheSeconds);
   const audiences = bankAudiences(opts.bankHost);
   const clock = { offset: 0 };
+  // Decision receipts (experimental): the bank signs each decision with a key of its own, published at
+  // /.well-known/plenipo-receipt-keys, and /receipts/verify checks a receipt in the browser.
+  const receiptKey = await webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify']);
+  const receiptPublic = await webcrypto.subtle.exportKey('jwk', receiptKey.publicKey);
+  const receiptVerifier = { iss: `https://${opts.bankHost}`, jwk: { kty: receiptPublic.kty, crv: receiptPublic.crv, x: receiptPublic.x, y: receiptPublic.y } };
+  // One issuer for the REST API and every MCP tool, whose server is built per request: it keeps the bound on refusal
+  // receipts. The pseudonym secret lives as long as the process, like the sandbox's accounts.
+  const receipts = createReceiptIssuer({ verifierId: receiptVerifier.iss, signer: receiptKey.privateKey as unknown as CryptoKey, principalSecret: randomUUID() + randomUUID() });
+  const receiptHeaders = (r: DecisionReceipt | undefined, outcome?: string): Record<string, string> => {
+    if (!r) return {};
+    const disclosures = Object.values(r.disclosures).filter((x): x is string => typeof x === 'string');
+    return {
+      'plenipo-receipt': r.receipt,
+      ...(disclosures.length ? { 'plenipo-receipt-disclosures': disclosures.join(',') } : {}),
+      ...(outcome ? { 'plenipo-outcome-receipt': outcome } : {}),
+    };
+  };
 
   const accounts = new Map<string, Account>();
   const register = new Map(REGISTER);
@@ -406,6 +424,7 @@ export async function startBank(opts: BankOptions): Promise<BankService> {
           now,
           action: binding.action,
           ...extractors(binding),
+          receipts,
           onDecision: (d, a) => recordDecision('mcp', name, d, bindCall(binding, a as Record<string, unknown>), pendingInvocation.value),
         },
       );
@@ -502,13 +521,14 @@ export async function startBank(opts: BankOptions): Promise<BankService> {
       expected: { action: call.action, counterparty: call.counterparty, amount: call.amount, args, account: registerIbanOf(call.counterparty) ?? null },
     });
     recordDecision('rest', tool, d, call, invocation);
+    const receipt = await receipts.forDecision(d, invocation, audiences.rest);
     if (d.decision === 'DENY') {
       // The retry of a payment that already ran: the stored answer, not a second payment.
       if (d.code === 'ALREADY_EXECUTED' && d.replay?.result !== undefined) {
-        return sendJson(res, 200, { ...(JSON.parse(d.replay.result) as Record<string, unknown>), replay: true });
+        return sendJson(res, 200, { ...(JSON.parse(d.replay.result) as Record<string, unknown>), replay: true }, receiptHeaders(receipt));
       }
       const conflict = d.code === 'ALREADY_EXECUTED' || d.code === 'DUPLICATE_SUSPECTED' || d.code.startsWith('IDEMPOTENCY_');
-      return sendJson(res, conflict ? 409 : 403, { decision: 'DENY', code: d.code, reason: d.reason });
+      return sendJson(res, conflict ? 409 : 403, { decision: 'DENY', code: d.code, reason: d.reason }, receiptHeaders(receipt));
     }
     const acct = accountFor(d);
     const attempt = d.idempotency;
@@ -537,7 +557,8 @@ export async function startBank(opts: BankOptions): Promise<BankService> {
       else await stores.ledger.commit(r);
     }
     events.append('ledger', { tool, outcome: result.isError ? 'not_executed' : 'executed', reservation: Boolean(d.reservation), usage: await usage(d.mandates, 'EUR') });
-    sendJson(res, result.isError ? 422 : 200, body);
+    const outcome = await receipts.forOutcome(receipt, result.isError ? 'not_executed' : 'executed');
+    sendJson(res, result.isError ? 422 : 200, body, receiptHeaders(receipt, outcome));
   }
 
   router.get('/psd2/v1/accounts/balance', (req, res) => restCall(req, res, 'get_balance', {}, (acct) => getBalance(acct)));
@@ -578,6 +599,8 @@ export async function startBank(opts: BankOptions): Promise<BankService> {
     sendJson(res, 200, { offset_seconds: offset });
   });
   router.get('/', (_req, res) => sendHtml(res, homePage()));
+  router.get('/.well-known/plenipo-receipt-keys', (_req, res) => sendJson(res, 200, { trustedVerifiers: [receiptVerifier] }));
+  router.get('/receipts/verify', (_req, res) => sendHtml(res, receiptVerifyPage(opts.bankHost)));
 
   function accountView(a: Account & { root?: string }) {
     return {
@@ -614,7 +637,7 @@ export async function startBank(opts: BankOptions): Promise<BankService> {
       service: 'bank',
       subtitle: `Accounts, payee register, PSD2-like API and MCP server at /mcp · ${opts.bankHost}`,
       head: '<meta http-equiv="refresh" content="3">',
-      nav: [['Accounts API', '/api/accounts'], ['Events', '/events']],
+      nav: [['Accounts API', '/api/accounts'], ['Events', '/events'], ['Check a receipt', '/receipts/verify']],
       body: `${opts.accountScope === 'mandate' ? '<p class="notice">Public sandbox: every mandate gets its own copy of the account, with the opening balance and every bill unpaid. The latest ones are shown.</p>' : ''}<div class="grid cols-2">${accts || '<div class="card muted">No mandate has used the bank yet.</div>'}</div>
 <div class="grid cols-2" style="margin-top:16px"><div class="card"><h2>Payee register</h2><table>${PAYEES.map((p) => `<tr><td class="mono">${escapeHtml(p.id)}</td><td>${escapeHtml(p.name)}</td><td class="muted">${p.category}</td></tr>`).join('')}</table></div>
 <div class="card"><h2>Latest decisions</h2><table>${decisions || '<tr><td class="muted">none yet</td></tr>'}</table>${clock.offset ? `<p class="notice">Bank clock moved forward by ${clock.offset} s</p>` : ''}</div></div>`,
