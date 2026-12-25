@@ -121,7 +121,8 @@
           <plugin>
             <groupId>org.sonatype.central</groupId>
             <artifactId>central-publishing-maven-plugin</artifactId>
-            <version>0.7.0</version>
+            <!-- 0.7.0 uploaded and published 0.2.2 but failed while waiting: it does not know the field "warnings" of the Portal answer. -->
+            <version>0.12.0</version>
             <extensions>true</extensions>
             <configuration>
               <publishingServerId>central</publishingServerId>

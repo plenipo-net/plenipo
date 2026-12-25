@@ -6,7 +6,7 @@ another agent. The same functions as the [Python package](../python/README.md), 
 tests. Verification stays on the bank side, in the TypeScript library of this repository or in its service
 ([`server/`](../server/README.md)).
 
-Status: 0.2.2, experimental, not yet on Maven Central. Java 17 or later, no dependency outside the JDK. The library
+Status: 0.2.2, experimental, on Maven Central since 25 December 2026. Java 17 or later, no dependency outside the JDK. The library
 does no network I/O: it signs and encodes, and the agent sends the request with the HTTP or MCP client it already uses.
 
 ```xml
@@ -17,7 +17,7 @@ does no network I/O: it signs and encodes, and the agent sends the request with 
 </dependency>
 ```
 
-Until the first release, build it from this folder with `mvn install`.
+The artifacts are signed with the key `B86C7C5605DA1F15C3AF1A0A6DE56D88402B7CC6` (keys.openpgp.org, keyserver.ubuntu.com).
 
 ## JSON values
 

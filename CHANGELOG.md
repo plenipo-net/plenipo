@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Java release workflow: `central-publishing-maven-plugin` 0.12.0. With 0.7.0 the release of 0.2.2 was uploaded and
+  published, then the workflow failed while waiting, on a field of the Portal answer it did not know.
 - Contributing: issue forms for implementation reports and independent reviews, `REVIEWS.md` listing outside
   reviews, implementations and citations as written, and the rule that a normative change brings at least one
   vector the new rule accepts and one it refuses.
@@ -12,7 +14,7 @@ Released together, at parity: the same functions, the same tests. No change to t
 or to what agents and wallets sign. Java goes to Maven Central once the namespace `net.plenipo` is verified
 (`java/RELEASING.md`).
 
-- Java package 0.2.2 (`java/`, `net.plenipo:plenipo`, not yet on Maven Central): the agent side in Java 17 with no
+- Java package 0.2.2 (`java/`, `net.plenipo:plenipo` on Maven Central): the agent side in Java 17 with no
   dependency outside the JDK, at parity with the Python package. Keys and KMS or HSM adapters, the mandate chain,
   delegation, signed invocations with the HTTP and MCP bindings, and offline checks of decision and outcome receipts.
   Its tests are those of the Python package, against the same test vectors and, through the same bridge, against
