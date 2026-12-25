@@ -25,7 +25,8 @@ and the person can revoke it at any time.
 > or an Android app can hand a mandate request to the wallet over the Digital Credentials API; since 0.14 an
 > agent written in Python holds its mandate and signs invocations with the `plenipo` package on PyPI
 > ([python/](python/README.md)), and an agent written in Java does the same with the package in
-> [java/](java/README.md), not yet on Maven Central. The code went
+> [java/](java/README.md), on Maven Central since 25 December 2026, which also carries a first verifier for
+> services written in Java, held to the same test vectors as the TypeScript one. The code went
 > through security reviews by independent AI review agents at every release and an internal red team of
 > the moment of payment, and their findings are fixed (see [CHANGELOG.md](CHANGELOG.md)); it has not yet
 > been audited by an external security firm (#91). Do not use it to protect real money or real data yet.

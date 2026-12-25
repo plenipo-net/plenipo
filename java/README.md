@@ -3,8 +3,9 @@
 The agent side of [Plenipo](https://github.com/plenipo-net/plenipo/blob/main/docs/spec.md) in Java: hold the agent key and the mandate chain the
 person approved, sign what the agent is about to do, send it over HTTP or MCP, and delegate a narrower mandate to
 another agent. The same functions as the [Python package](../python/README.md), with Java names, held to the same
-tests. Verification stays on the bank side, in the TypeScript library of this repository or in its service
-([`server/`](../server/README.md)).
+tests. On the bank side, the package also carries a verifier (`net.plenipo.verifier`, not yet released) for services
+written in Java that cannot put the TypeScript library or its service ([`server/`](../server/README.md)) in front of
+their API.
 
 Status: 0.2.2, experimental, on Maven Central since 25 December 2026. Java 17 or later, no dependency outside the JDK. The library
 does no network I/O: it signs and encodes, and the agent sends the request with the HTTP or MCP client it already uses.
@@ -143,6 +144,43 @@ r.revealed().get("counterparty"); // the payee, when its disclosure was given
 
 `Receipts.verifyOutcomeReceipt` checks how the action ended. A refusal throws `ReceiptException` with a code:
 `MALFORMED`, `SIGNATURE_INVALID` or `UNTRUSTED`.
+
+## Verifier for banks and services (unreleased, experimental)
+
+`net.plenipo.verifier.Verifier.verifyAuthorization` is the check of section 6 of the
+[spec](../docs/spec.md) in Java: the PID root presented by the wallet, every delegation, the invocation, the scope of
+every mandate of the chain, then status lists, idempotency, duplicates, the spending ledger and the nonce, in the
+order and with the codes of the TypeScript library, which stays the reference.
+
+```java
+VerifyOptions o = new VerifyOptions()
+    .trustedIssuers(List.of(Map.of("iss", "https://pid-provider.example", "jwk", pidProviderJwk)))
+    .audience("https://bank.example")
+    .nonces(nonceStore)            // NonceStore: your database, InMemoryNonceStore for tests
+    .ledger(spendingLedger)        // SpendingLedger, needed when a mandate has totals or limits per period
+    .expected(Expected.fromJson(Map.of("action", "payments.transfer",
+        "amount", Map.of("value", 4500, "currency", "EUR"), "counterparty", "acquaviva.example")));
+Decision d = Verifier.verifyAuthorization(chain, invocation, o);
+if (d.allowed()) { /* run the payment, then ledger.commit(d.reservation()) */ }
+else { /* refuse with d.code(): REPLAY, LIMIT_TOTAL, EXPIRED, ... */ }
+```
+
+The storage interfaces mirror the TypeScript ones: `NonceStore`, `SpendingLedger`, `RevocationRegistry`,
+`IdempotencyStore`, and `StatusLists.Fetcher` for status lists. A refusal is a `Decision` with `DENY`, a code and,
+when it concerns one mandate, its position in the chain (`at`); the verifier does not throw for an authorisation
+failure.
+
+It passes every test vector: 16 of profile 0.2, 15 of the 0.3 draft and 32 sequence vectors (totals and counts of
+payments across calls, reservations released or left pending, replay, idempotency keys, duplicates, status lists,
+revocation between two calls, a wallet confirmation spent once), in its own tests and through the
+[conformance runner](../conformance/README.md) (`implementations/plenipo-java.mjs`). On every commit it is also run
+against the TypeScript library on 1,860 altered copies of the vectors (`conformance/differential-java.mjs`), which
+must reach the same decision, code and position in both.
+
+Not yet in this version, and refused when a chain needs it: PID providers trusted through an X.509 chain (only by
+explicit key), strict mode, cached and mirrored status lists, TS12 e-mandate roots, mandates on behalf of a legal
+person, Delegate SD-JWT links, and receipts signed by the verifier. For those, use the TypeScript library or
+`server/`.
 
 ## Kept aligned with Python
 

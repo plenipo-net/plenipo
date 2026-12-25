@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Java verifier (`net.plenipo.verifier`, experimental): the checks of section 6 of the spec for services written
+  in Java, in the order and with the codes of the TypeScript library. Root, delegations, invocation, scope per
+  mandate, payee accounts, wallet confirmation, PID and mandate status lists, idempotency keys, duplicates, totals,
+  limits per period and counts of payments with one reservation, replay. Storage interfaces like the TypeScript
+  ones, with in-memory versions for tests. It passes the 16 vectors of profile 0.2, the 15 of the 0.3 draft and the
+  32 sequence vectors, and CI runs it through the conformance runner (`implementations/plenipo-java.mjs`) and
+  against the TypeScript library on 1,860 altered vectors (`conformance/differential-java.mjs`). Not yet: X.509
+  trust for PID providers, strict mode, cached status lists, TS12 roots, legal persons, Delegate SD-JWT links,
+  signed receipts.
+
 - Java release workflow: `central-publishing-maven-plugin` 0.12.0. With 0.7.0 the release of 0.2.2 was uploaded and
   published, then the workflow failed while waiting, on a field of the Portal answer it did not know.
 - Contributing: issue forms for implementation reports and independent reviews, `REVIEWS.md` listing outside

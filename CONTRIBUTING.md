@@ -39,7 +39,10 @@ The agent packages have their own suites, which also check them against the Type
 - No new runtime dependency without a reason stated in the pull request.
 - The Python package in `python/` and the Java package in `java/` do the same thing: a change to one comes with the
   same change to the other, its tests in both suites, and a new case in the interop corpus of both when the rule is
-  also in the TypeScript library. They carry the same version number when they do the same thing.
+  also in the TypeScript library. They carry the same version number when they do the same thing. The verifier
+  in `java/` (`net.plenipo.verifier`) has no Python counterpart yet: a change to the checks of section 6 in the
+  TypeScript library comes with the same change there, and the conformance runner and
+  `conformance/differential-java.mjs` must still pass.
 
 ## Reviews and other implementations
 

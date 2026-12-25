@@ -80,7 +80,7 @@ public final class Keys {
     }
 
     /** The P-256 public key of a JWK, or null when the JWK is not one. */
-    static ECPublicKey publicKeyFromJwk(Object jwk) {
+    public static ECPublicKey publicKeyFromJwk(Object jwk) {
         try {
             if (!(jwk instanceof Map)) return null;
             Map<?, ?> m = (Map<?, ?>) jwk;
@@ -123,7 +123,7 @@ public final class Keys {
     }
 
     /** Checks an ES256 signature (raw r || s) with a public key. */
-    static boolean verifyEs256(ECPublicKey key, byte[] data, byte[] raw) {
+    public static boolean verifyEs256(ECPublicKey key, byte[] data, byte[] raw) {
         try {
             Signature s = Signature.getInstance("SHA256withECDSAinP1363Format");
             s.initVerify(key);
