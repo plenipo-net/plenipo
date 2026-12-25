@@ -20,7 +20,9 @@ mismatch.
 
 Write a module that exports `name` and `verify(vector, file)`, returning `{ decision, code?, at? }`, and pass
 it with `--impl`. `implementations/plenipo-npm.mjs` is the reference adapter. A module can call a verifier in
-another language through a child process or HTTP; the runner only compares outcomes.
+another language through a child process or HTTP; the runner only compares outcomes. When your implementation
+runs, tell us with an [implementation report](https://github.com/plenipo-net/plenipo/issues/new?template=implementation_report.yml):
+with your agreement it is listed in [REVIEWS.md](../REVIEWS.md).
 
 `--report <file>` writes the results as JSON, the same shape for every implementation:
 

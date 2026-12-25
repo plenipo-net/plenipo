@@ -1,0 +1,66 @@
+name: Implementation report
+description: You wrote or ran a verifier, a wallet, an agent platform or a service against Plenipo. Tell us what passed and what did not.
+title: "Implementation report: "
+labels: [implementation-report]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. A report from another implementation is worth more to Plenipo than any test of its own:
+        it shows where the specification is clear and where it only works because one codebase reads it.
+        Reports are listed in [REVIEWS.md](https://github.com/plenipo-net/plenipo/blob/main/REVIEWS.md) as written, including critical ones.
+  - type: input
+    id: implementation
+    attributes:
+      label: Implementation
+      description: Name, link and version. Say if it is not public.
+    validations:
+      required: true
+  - type: dropdown
+    id: role
+    attributes:
+      label: What it does
+      multiple: true
+      options:
+        - Verifier (relying party, bank, service)
+        - Wallet
+        - Agent platform
+        - Agent or agent SDK integration
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: language
+    attributes:
+      label: Language and runtime
+      placeholder: "Java 21, .NET 9, Rust, Go, Python 3.12..."
+  - type: input
+    id: written-from
+    attributes:
+      label: Written from
+      description: The specification alone, or with the Plenipo source open? Both are useful; the first is rarer.
+      placeholder: "docs/spec.md at commit ..., without reading src/"
+    validations:
+      required: true
+  - type: textarea
+    id: results
+    attributes:
+      label: Conformance results
+      description: Paste the report of `conformance/run.mjs` (or its summary) for each vector file you ran, and the Plenipo version or commit of the vectors.
+      render: json
+  - type: textarea
+    id: disagreements
+    attributes:
+      label: Where you disagree with a vector or the specification
+      description: Vector id or section, what you expected and why. These are the most useful part of a report.
+  - type: textarea
+    id: unclear
+    attributes:
+      label: What was unclear or missing
+      description: Sections you had to guess, read twice or look up in the source.
+  - type: checkboxes
+    id: listing
+    attributes:
+      label: Listing
+      options:
+        - label: You may list this report in REVIEWS.md with my name or handle.
