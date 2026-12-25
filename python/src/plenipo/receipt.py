@@ -88,7 +88,8 @@ def _verify(token: str, typ: str, trusted_verifiers: list[dict]) -> dict:
 
 
 def _int(x: Any) -> bool:
-    return isinstance(x, int) and not isinstance(x, bool)
+    """As Number.isInteger in the TypeScript checker."""
+    return not isinstance(x, bool) and (isinstance(x, int) or (isinstance(x, float) and x.is_integer()))
 
 
 def _sd_or_value(x: Any) -> bool:

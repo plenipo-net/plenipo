@@ -5,7 +5,6 @@ from __future__ import annotations
 import re
 import unicodedata
 from typing import Any
-from urllib.parse import urlsplit
 
 MANDATE_VERSION = "0.1"
 MAX_DEPTH = 5
@@ -57,6 +56,34 @@ def max_depth(m: dict) -> int:
     return (m.get("delegation") or {}).get("max_depth", 0)
 
 
+_MISSING = object()
+
+
+def _shown(v: Any = _MISSING) -> str:
+    """An untrusted value for an error message, as `shown` in src/scope.ts writes it."""
+    if v is _MISSING:
+        return "undefined"
+    if v is None:
+        return "null"
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, dict):
+        return "an object"
+    if isinstance(v, (list, tuple)):
+        return "an array"
+    if isinstance(v, (int, float)):
+        from .encoding import _number
+        try:
+            return _number(v)
+        except ValueError:
+            return str(v)
+    return str(v)
+
+
+def _member(d: dict, k: str) -> str:
+    return _shown(d[k]) if k in d else _shown()
+
+
 def attenuation_violations(parent: dict, child: dict) -> list[str]:
     v: list[str] = []
     for a in child["actions"]:
@@ -85,14 +112,14 @@ def attenuation_violations(parent: dict, child: dict) -> list[str]:
             v.append("parent has limits but child does not")
         else:
             if cl.get("currency") != pl.get("currency"):
-                v.append(f"currency {cl.get('currency')} differs from parent {pl.get('currency')}")
+                v.append(f"currency {_member(cl, 'currency')} differs from parent {_member(pl, 'currency')}")
             for k in ("per_operation", "total", *PERIOD_LIMITS, "max_operations", "confirm_above"):
                 if k not in pl:
                     continue
                 if k not in cl:
                     v.append(f"parent sets limits.{k} but child does not")
                 elif cl[k] > pl[k]:
-                    v.append(f"limits.{k} {cl[k]} exceeds parent {pl[k]}")
+                    v.append(f"limits.{k} {_shown(cl[k])} exceeds parent {_shown(pl[k])}")
     if child["nbf"] < parent["nbf"]:
         v.append("child starts before parent")
     if child["exp"] > parent["exp"]:
@@ -108,7 +135,10 @@ def _utf16_len(s: str) -> int:
 
 
 def _is_int(x: Any) -> bool:
-    return isinstance(x, int) and not isinstance(x, bool)
+    """As Number.isInteger: a number with an integral value, 5.0 included, as JSON.parse reads it."""
+    if isinstance(x, bool):
+        return False
+    return isinstance(x, int) or (isinstance(x, float) and x.is_integer())
 
 
 def _is_safe_int(x: Any) -> bool:
@@ -128,7 +158,7 @@ def normalize_iban(value: Any) -> str | None:
     if not isinstance(value, str) or len(value) > 64:
         return None
     iban = value.replace(" ", "").upper()
-    if not IBAN_RE.match(iban):
+    if not IBAN_RE.fullmatch(iban):
         return None
     rest = 0
     for ch in iban[4:] + iban[:4]:
@@ -184,7 +214,7 @@ def _validate_limits(lim: Any) -> list[str]:
     if not isinstance(lim, dict):
         return ["limits is not an object"]
     e: list[str] = []
-    if not isinstance(lim.get("currency"), str) or not CURRENCY_RE.match(lim["currency"]):
+    if not isinstance(lim.get("currency"), str) or not CURRENCY_RE.fullmatch(lim["currency"]):
         e.append("limits.currency must be an ISO 4217 code")
     for k in ("per_operation", "total", *PERIOD_LIMITS, "confirm_above"):
         if k in lim and (not _is_safe_int(lim[k]) or lim[k] < 0):
@@ -203,11 +233,7 @@ def _is_status_reference(x: Any) -> bool:
     uri, idx = sl.get("uri"), sl.get("idx")
     if not isinstance(uri, str) or _utf16_len(uri) > 2048 or not _is_safe_int(idx) or idx < 0:
         return False
-    try:
-        u = urlsplit(uri)
-    except ValueError:
-        return False
-    return u.scheme == "https" and bool(u.hostname)
+    return _is_https_url(uri)
 
 
 def validate_mandate(m: Any, max_lifetime_seconds: int = DEFAULT_MAX_LIFETIME) -> list[str]:
@@ -216,7 +242,7 @@ def validate_mandate(m: Any, max_lifetime_seconds: int = DEFAULT_MAX_LIFETIME) -
         return ["mandate is not an object"]
     e: list[str] = []
     if m.get("v") != MANDATE_VERSION:
-        e.append(f"unsupported version {m.get('v')}")
+        e.append(f"unsupported version {_member(m, 'v')}")
     e.extend(_unknown_members(m))
     if not isinstance(m.get("id"), str) or _utf16_len(m["id"]) < 8:
         e.append("id missing or too short")
@@ -229,13 +255,13 @@ def validate_mandate(m: Any, max_lifetime_seconds: int = DEFAULT_MAX_LIFETIME) -
     if not isinstance(actions, list) or not actions:
         e.append("actions missing")
     else:
-        e.extend(f"invalid action {a}" for a in actions if not isinstance(a, str) or not ACTION_RE.match(a))
+        e.extend(f"invalid action {_shown(a)}" for a in actions if not isinstance(a, str) or not ACTION_RE.fullmatch(a))
     if "counterparties" in m:
         cps = m["counterparties"]
         if not isinstance(cps, list) or not cps:
             e.append("counterparties must be a non-empty array when present")
         else:
-            e.extend(f"invalid counterparty {c}" for c in cps if not isinstance(c, str) or not HOST_RE.match(c.lower()))
+            e.extend(f"invalid counterparty {_shown(c)}" for c in cps if not isinstance(c, str) or not HOST_RE.fullmatch(c.lower()))
     if "accounts" in m:
         e.extend(_validate_accounts(m["accounts"]))
     if "limits" in m:
@@ -281,23 +307,65 @@ def catalog_reference_problems(r: Any) -> list[str]:
         return ["catalog must be { uri, hash, profile }"]
     e = [f"unknown member catalog.{k}" for k in r if k not in ("uri", "hash", "profile")]
     uri = r.get("uri")
-    ok = False
-    if isinstance(uri, str) and len(uri) <= 2048:
-        parsed = urlsplit(uri)
-        ok = (
-            parsed.scheme == "https"
-            and bool(parsed.hostname)
-            and "@" not in parsed.netloc
-            and parsed.fragment == ""
-            and "#" not in uri
-            and " " not in uri
-        )
+    ok = isinstance(uri, str) and _is_normal_https_url(uri)
     if not ok:
         e.append("catalog.uri must be an https URI without fragment or credentials")
     h = r.get("hash")
-    if not isinstance(h, str) or not CATALOG_HASH_RE.match(h):
+    if not isinstance(h, str) or not CATALOG_HASH_RE.fullmatch(h):
         e.append("catalog.hash must be the base64url SHA-256 of the signed catalog")
     prof = r.get("profile")
-    if not isinstance(prof, str) or not CATALOG_ID_RE.match(prof):
+    if not isinstance(prof, str) or not CATALOG_ID_RE.fullmatch(prof):
         e.append("catalog.profile must be a profile id")
     return e
+
+
+# The TypeScript library checks URLs with the WHATWG parser: a catalog URI must already be in the form that parser
+# writes back (href), a status list URI must only parse as https. These checks accept the same URIs for the forms a
+# platform writes, and refuse the rest (java/src/main/java/net/plenipo/Urls.java does the same).
+_URL_RE = re.compile(r"([A-Za-z][A-Za-z0-9+.-]*)://([^/?#]*)([^?#]*)(\?[^#]*)?(#.*)?", re.DOTALL)
+_LABEL_RE = re.compile(r"[a-z0-9_]([a-z0-9_-]*[a-z0-9_])?")
+_PORT_RE = re.compile(r"[1-9][0-9]{0,4}")
+_IPV4_RE = re.compile(r"((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])")
+
+
+def _is_https_url(uri: str) -> bool:
+    m = _URL_RE.fullmatch(uri)
+    if not m or m.group(1).lower() != "https" or any(ord(c) <= 0x20 or ord(c) == 0x7F for c in uri):
+        return False
+    host_port = m.group(2).rpartition("@")[2]
+    host = host_port
+    if ":" in host_port and not host_port.endswith("]"):
+        host, _, port = host_port.rpartition(":")
+        if port and (not port.isascii() or not port.isdigit() or len(port) > 5 or int(port) > 65535):
+            return False
+    return bool(host) and "\\" not in host
+
+
+def _is_normal_https_url(uri: str) -> bool:
+    if len(uri) > 2048 or any(ord(c) <= 0x20 or ord(c) >= 0x7F or c in "\\#" for c in uri):
+        return False
+    m = _URL_RE.fullmatch(uri)
+    if not m or m.group(1) != "https":
+        return False
+    authority, path, query = m.group(2), m.group(3), m.group(4)
+    if "@" in authority:
+        return False
+    host = authority
+    if ":" in authority:
+        host, _, port = authority.partition(":")
+        if not _PORT_RE.fullmatch(port) or int(port) > 65535 or port == "443":
+            return False
+    if not host or host.startswith(".") or host.endswith("."):
+        return False
+    if not all(_LABEL_RE.fullmatch(label) for label in host.split(".")):
+        return False
+    last = host.rpartition(".")[2]
+    if (last.isdigit() or re.fullmatch(r"0x[0-9a-f]*", last)) and not _IPV4_RE.fullmatch(host):
+        return False
+    if not path.startswith("/"):
+        return False
+    if any(seg.lower() in (".", "..", "%2e", ".%2e", "%2e.", "%2e%2e") for seg in path[1:].split("/")):
+        return False
+    if any(c in '"<>`{}^|' for c in path):
+        return False
+    return query is None or not any(c in "\"<>'" for c in query)

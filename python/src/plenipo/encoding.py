@@ -29,7 +29,7 @@ def _number(n: int | float) -> str:
         raise ValueError("NaN and Infinity cannot be canonicalized")
     if n == 0:
         return "0"
-    if n.is_integer() and abs(n) < 1e21:
+    if n.is_integer() and abs(n) <= 2**53:  # beyond, the digits come from the shortest form, as in JavaScript
         return str(int(n))
     # ECMAScript Number::toString: shortest round-trip digits (repr gives them), then its layout rules.
     sign = "-" if n < 0 else ""

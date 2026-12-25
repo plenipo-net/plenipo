@@ -3,3 +3,4 @@ dist
 *.log
 .DS_Store
 formal/.alloy
+java/target

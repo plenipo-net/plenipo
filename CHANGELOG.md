@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Java package 0.2.2 (`java/`, `net.plenipo:plenipo`, not yet on Maven Central): the agent side in Java 17 with no
+  dependency outside the JDK, at parity with the Python package. Keys and KMS or HSM adapters, the mandate chain,
+  delegation, signed invocations with the HTTP and MCP bindings, and offline checks of decision and outcome receipts.
+  Its tests are those of the Python package, against the same test vectors and, through the same bridge, against
+  the TypeScript library. Release workflow `java-release.yml` on tags `java-v*` (`java/RELEASING.md`).
+- Python package, for 0.2.2: the patterns of the mandate rules and the idempotency key accepted a line break at
+  the end of a value (`payments.transfer\n`, `EUR\n`, an IBAN or a key ending in `\n`), which the TypeScript library
+  refuses; an IBAN with a line break raised an error. A catalog URI is accepted only in the form the WHATWG parser
+  writes back, as in TypeScript (no `https://host` without a path, no uppercase host, no `:443`, no `.` or `..`
+  segments, no non-ASCII host). A status list URI with a port out of range is refused. An integral number written
+  with a fraction (`5.0`) is an integer, as `Number.isInteger` reads it. Error messages show values as the
+  TypeScript library does (`undefined`, `an array`, `true`). Canonical JSON writes an integral number above 2^53 with
+  the shortest digits, as JavaScript does (`1152921504606847000` for 2^60). The interop corpus has 40 new mandates, one
+  more pair and one more list of arguments for these, checked in both packages.
 - Contributing: issue forms for implementation reports and independent reviews, `REVIEWS.md` listing outside
   reviews, implementations and citations as written, and the rule that a normative change brings at least one
   vector the new rule accepts and one it refuses.

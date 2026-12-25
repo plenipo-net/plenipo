@@ -87,7 +87,7 @@ def invoke(
     if leaf["agent"]["jwk"].get("x") != jwk["x"] or leaf["agent"]["jwk"].get("y") != jwk["y"]:
         raise ValueError("the signer does not hold the key of the leaf mandate")
     if idempotency_key is not None:
-        if not isinstance(idempotency_key, str) or not IDEMPOTENCY_KEY_RE.match(idempotency_key):
+        if not isinstance(idempotency_key, str) or not IDEMPOTENCY_KEY_RE.fullmatch(idempotency_key):
             raise ValueError("idempotency_key must be 16 to 128 base64url characters")
         if args is None:
             raise ValueError("idempotency_key requires args, so that the key covers the operation")

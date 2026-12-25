@@ -8,7 +8,8 @@ Status: 0.2.1, experimental, released with Plenipo 0.18.0 ([#40](https://github.
 Install it with `pip install plenipo`. The library does no network
 I/O: it signs and encodes, and the agent sends the request with the HTTP or MCP client it already uses.
 
-Python 3.11 or later. One dependency, `cryptography`.
+Python 3.11 or later. One dependency, `cryptography`. The same functions exist in Java, in [java/](../java/README.md),
+held to the same tests; a change to one package comes with the same change to the other.
 
 ## Keys
 

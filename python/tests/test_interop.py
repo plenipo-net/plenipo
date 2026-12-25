@@ -69,6 +69,31 @@ MANDATES = [
     {**GOOD, "status": {"status_list": {"uri": "http://platform.example/status", "idx": 1}}},
     {**GOOD, "daily_cap": 5, "limits": {"currency": "EUR", "total": 1, "daily": 2}},
     {**GOOD, "purpose": "Bollette di casa: luce, acqua e telefono, €"},
+    # A line break at the end of a value: a JavaScript pattern without the m flag refuses it, re.match did not.
+    {**GOOD, "actions": ["payments.transfer\n"]},
+    {**GOOD, "counterparties": ["acquaviva.example\n"]},
+    {**GOOD, "limits": {"currency": "EUR\n", "total": 1}},
+    {**GOOD, "accounts": [{"iban": "IT60X0542811101000000123456\n", "name": "x"}]},
+    {**GOOD, "catalog": {"uri": "https://cat.example/", "hash": "A" * 43 + "\n", "profile": "retail\n"}},
+    # Catalog URIs: only the form the WHATWG parser writes back is accepted.
+    *({**GOOD, "catalog": {"uri": u, "hash": "A" * 43, "profile": "retail"}} for u in (
+        "https://cat.example", "https://cat.example/", "https://Cat.example/x", "https://cat.example:443/x",
+        "https://cat.example:8443/x", "https://cat.example/a b", "https://u@cat.example/", "https://cat.example/x#f",
+        "https://cat.example/%7e", "https://cat.example/~", "https://cat.example/x?q=1", "https://cat.example/./x",
+        "https://cat.example/a/../b", "https://xn--caf-dma.example/", "https://café.example/", "HTTPS://cat.example/",
+        "https://cat.example/x?q=a b", "https://cat_1.example/", "https://192.168.0.1/", "https://192.168.000.1/",
+        "https://cat.example/{x}", "http://cat.example/")),
+    *({**GOOD, "status": {"status_list": {"uri": u, "idx": 1}}} for u in (
+        "https://s.example", "https://u@s.example/x", "https://s.example:8443/x", "HTTPS://s.example/x",
+        "https://S.example/x#a", "https://s.example:99999/x", "ftp://s.example/x")),
+    # Values of the wrong type in error messages, as `shown` in src/scope.ts writes them.
+    {k: v for k, v in GOOD.items() if k != "v"},
+    {**GOOD, "v": ["0.1"]},
+    {**GOOD, "v": 0.1},
+    {**GOOD, "actions": [5, None, True, {"a": 1}, ["x"], 1.5]},
+    {**GOOD, "counterparties": [7, False]},
+    # An integral number written with a fraction is an integer for JavaScript.
+    {**GOOD, "nbf": float(NOW), "limits": {"currency": "EUR", "total": 100.0}},
 ]
 PARENT = MANDATES[1]
 MONTHLY = {**GOOD, "limits": {"currency": "EUR", "per_month": 900}}
@@ -85,10 +110,12 @@ PAIRS = [
     (MONTHLY, {**MONTHLY, "limits": {"currency": "EUR", "per_month": 900, "per_day": 10}}),
     (MONTHLY, {**MONTHLY, "limits": {"currency": "EUR", "per_month": 901}}),
     (MONTHLY, {**MONTHLY, "limits": {"currency": "EUR", "per_day": 1}}),
+    (MONTHLY, {**MONTHLY, "limits": {"per_month": 900}}),
 ]
 
 ARGS = [None, {}, [], {"payee": "acquaviva.example", "amount_cents": 1234, "note": "€ \U0001f600 \n"},
-        {"b": [1.5, 1e21, -0.0, True, None], "a": {"z": 1, "é": 2, "\U0001f600": 3}}, "text", 0]
+        {"b": [1.5, 1e21, -0.0, True, None], "a": {"z": 1, "é": 2, "\U0001f600": 3}}, "text", 0,
+        [2.0**60, 1e20, 0.1 + 0.2, 5e-324, 123456789.125, -1e-7]]
 
 
 def test_same_rules_and_hashes_as_typescript():
@@ -100,7 +127,7 @@ def test_same_rules_and_hashes_as_typescript():
     assert [attenuation_violations(p, c) for p, c in PAIRS] == ts["attenuation"]
     assert [Chain.from_json(c).hash() for c in chains] == ts["chainHash"]
     assert [args_hash(a) for a in ARGS] == ts["argsHash"]
-    assert sum(1 for e in ts["validate"] if not e) == 5  # the corpus has good mandates as well as bad ones
+    assert sum(1 for e in ts["validate"] if not e) == 19  # the corpus has good mandates as well as bad ones
 
 
 def test_lone_surrogate_as_typescript():
