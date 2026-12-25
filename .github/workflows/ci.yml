@@ -90,6 +90,15 @@ jobs:
           python -m pip install . pytest
           python -m pytest -ra
         working-directory: python
+      # The Java agent package: the same tests as Python, with the TypeScript library built above as the verifier.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Java agent package against the vectors and this commit
+        run: mvn -B -ntp verify
+        working-directory: java
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

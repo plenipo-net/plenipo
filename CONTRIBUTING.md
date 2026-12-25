@@ -22,6 +22,10 @@ npm test
 Postgres and Redis tests run when `PLENIPO_TEST_PG_URL` and `PLENIPO_TEST_REDIS_URL` point to servers,
 and skip otherwise; CI runs them. The sandbox has its own suite: `cd sandbox && npm ci && npm test`.
 
+The agent packages have their own suites, which also check them against the TypeScript library built with
+`npm run build`: `cd python && pip install . pytest && pytest` (Python 3.11 or later) and `cd java && mvn verify`
+(Java 17 or later).
+
 ## Pull requests
 
 - One topic per pull request, with tests. A change to verification needs a test for the case it
@@ -33,6 +37,9 @@ and skip otherwise; CI runs them. The sandbox has its own suite: `cd sandbox && 
 - Add a line to the `Unreleased` section of [CHANGELOG.md](CHANGELOG.md).
 - Fail closed: when in doubt, deny. New inputs are validated strictly before they are compared.
 - No new runtime dependency without a reason stated in the pull request.
+- The Python package in `python/` and the Java package in `java/` do the same thing: a change to one comes with the
+  same change to the other, its tests in both suites, and a new case in the interop corpus of both when the rule is
+  also in the TypeScript library. They carry the same version number when they do the same thing.
 
 ## Reviews and other implementations
 

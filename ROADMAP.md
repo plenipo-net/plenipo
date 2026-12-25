@@ -40,6 +40,9 @@ with root mandates that name the version and profile they were built under (spec
 posted unencrypted are reported with their code; and where the IT-Wallet proposal
 italia/eid-wallet-it-docs#1278 stands after the maintainers' review.
 
+In progress: the agent package for Java ([java/](java/README.md)), at parity with Python and kept aligned
+with it, to be published on Maven Central as `net.plenipo:plenipo` together with Python 0.2.2.
+
 Shipped in 0.15.0: limits per calendar day, week and month (`limits.per_day`, `per_week`, `per_month`), and
 delegation links that follow the OAuth working group draft of Delegate SD-JWT.
 

@@ -1,0 +1,49 @@
+name: java-release
+
+# Publishes the Java package in java/ to Maven Central through the Central Portal (java/RELEASING.md).
+# The `maven-central` environment holds the portal token (CENTRAL_USERNAME, CENTRAL_PASSWORD) and the key that
+# signs the artifacts (GPG_PRIVATE_KEY, GPG_PASSPHRASE); the namespace net.plenipo is verified on the portal.
+#
+# Runs on tags java-vX.Y.Z or by hand from the Actions tab. The version comes from java/pom.xml; a tag must match it.
+on:
+  push:
+    tags: ['java-v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: maven-central
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      # The interop tests run against the TypeScript library built from the same commit.
+      - run: npm ci && npm run build
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          server-id: central
+          server-username: CENTRAL_USERNAME
+          server-password: CENTRAL_PASSWORD
+          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          gpg-passphrase: MAVEN_GPG_PASSPHRASE
+      - name: The tag matches java/pom.xml
+        if: github.ref_type == 'tag'
+        working-directory: java
+        run: |
+          v="$(mvn -B -q -ntp help:evaluate -Dexpression=project.version -DforceStdout)"
+          test "java-v$v" = "$GITHUB_REF_NAME" \
+            || { echo "tag $GITHUB_REF_NAME does not match java/pom.xml ($v)"; exit 1; }
+      - name: Test, sign and publish
+        working-directory: java
+        run: mvn -B -ntp -P release deploy
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
