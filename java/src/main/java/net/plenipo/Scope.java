@@ -24,6 +24,10 @@ public final class Scope {
     public static final int MAX_ACCOUNT_NAME_LENGTH = 140;
     public static final long DEFAULT_MAX_LIFETIME = 90L * 24 * 3600;
 
+    static final Pattern CONCRETE_ACTION_RE = Pattern.compile("[a-z0-9_-]+(\\.[a-z0-9_-]+)*");
+    static final Pattern CONCRETE_HOST_RE = Pattern.compile("([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)*[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?");
+    static final Pattern IDEMPOTENCY_KEY_RE = Pattern.compile("[A-Za-z0-9_-]{16,128}");
+    private static final Set<String> INVOCATION_MEMBERS = Set.of("mandate", "action", "counterparty", "amount", "aud", "nonce", "iat", "args_hash", "chain_hash", "idem");
     static final Pattern ACTION_RE = Pattern.compile("(\\*|[a-z0-9_-]+(\\.[a-z0-9_-]+)*(\\.\\*)?)");
     static final Pattern HOST_RE = Pattern.compile("(\\*\\.)?([a-z0-9-]+\\.)*[a-z0-9-]+");
     static final Pattern CURRENCY_RE = Pattern.compile("[A-Z]{3}");
@@ -64,6 +68,96 @@ public final class Scope {
             return target.equals(base) || target.endsWith("." + base);
         }
         return false;
+    }
+
+    /** True when one of {@code patterns} covers {@code action}. */
+    public static boolean anyActionCovers(List<?> patterns, String action) {
+        for (Object p : patterns) if (p instanceof String && actionCovers((String) p, action)) return true;
+        return false;
+    }
+
+    /** True when {@code patterns} is null (no restriction) or one of them covers {@code host}. */
+    public static boolean counterpartyAllowed(List<?> patterns, String host) {
+        if (patterns == null) return true;
+        for (Object p : patterns) if (p instanceof String && hostCovers((String) p, host)) return true;
+        return false;
+    }
+
+    /** The largest single payment the amounts of {@code limits} allow; null when none caps it. */
+    public static BigDecimal largestPayment(Map<?, ?> limits) {
+        BigDecimal min = null;
+        for (String k : List.of("per_operation", "total", "per_day", "per_week", "per_month")) {
+            if (limits.get(k) == null) continue;
+            BigDecimal v = decimal(limits.get(k));
+            if (min == null || v.compareTo(min) < 0) min = v;
+        }
+        return min;
+    }
+
+    /**
+     * The calendar period that contains {@code now}, named by its first day in UTC: {@code day:2026-12-20},
+     * {@code week:2026-12-14} (weeks start on Monday), {@code month:2026-12}.
+     */
+    public static String periodOf(String limit, long now) {
+        java.time.LocalDate d = java.time.Instant.ofEpochSecond(now).atZone(java.time.ZoneOffset.UTC).toLocalDate();
+        switch (limit) {
+            case "per_month": return "month:" + d.toString().substring(0, 7);
+            case "per_week": return "week:" + d.minusDays(d.getDayOfWeek().getValue() - 1L);
+            case "per_day": return "day:" + d;
+            default: throw new IllegalArgumentException("not a limit per period: " + limit);
+        }
+    }
+
+    /**
+     * The ledger key of the spending of one mandate in one calendar period. A payment accepted just before
+     * {@code nbf}, within the clock skew, counts in the period in which the mandate starts.
+     */
+    public static String periodLedgerKey(Map<String, Object> m, String limit, long now) {
+        long nbf = decimal(m.get("nbf")).longValue();
+        return Encoding.mandateHash(m) + "#" + periodOf(limit, Math.max(now, nbf));
+    }
+
+    /**
+     * Problems with an untrusted invocation payload, as validateInvocationPayload in TypeScript: every member the
+     * verifier compares has exactly the expected type and shape.
+     */
+    public static List<String> validateInvocationPayload(Object p) {
+        if (!(p instanceof Map)) return List.of("invocation payload is not an object");
+        Map<?, ?> x = (Map<?, ?>) p;
+        List<String> e = new ArrayList<>();
+        if (!(x.get("mandate") instanceof String) || ((String) x.get("mandate")).isEmpty()) e.add("mandate must be a string");
+        if (!(x.get("action") instanceof String) || !CONCRETE_ACTION_RE.matcher((String) x.get("action")).matches()) {
+            e.add("action must be a concrete action name without wildcards");
+        }
+        if (x.containsKey("counterparty")) {
+            Object c = x.get("counterparty");
+            if (!(c instanceof String) || ((String) c).length() > 253 || !CONCRETE_HOST_RE.matcher((String) c).matches()) {
+                e.add("counterparty must be a concrete lowercase host name");
+            }
+        }
+        if (x.containsKey("amount")) {
+            Object a = x.get("amount");
+            if (!(a instanceof Map)) {
+                e.add("amount must be an object");
+            } else {
+                Object v = ((Map<?, ?>) a).get("value"), c = ((Map<?, ?>) a).get("currency");
+                if (!isSafeInt(v) || decimal(v).signum() < 0) e.add("amount.value must be a non-negative integer in minor units");
+                if (!(c instanceof String) || !CURRENCY_RE.matcher((String) c).matches()) e.add("amount.currency must be an ISO 4217 code");
+            }
+        }
+        if (!(x.get("aud") instanceof String) || ((String) x.get("aud")).isEmpty()) e.add("aud must be a string");
+        Object nonce = x.get("nonce");
+        if (!(nonce instanceof String) || ((String) nonce).isEmpty() || ((String) nonce).length() > 256) e.add("nonce must be a string of 1 to 256 characters");
+        if (!(x.get("iat") instanceof Number) || !isInt(x.get("iat"))) e.add("iat must be an integer");
+        if (x.containsKey("args_hash") && !(x.get("args_hash") instanceof String)) e.add("args_hash must be a string");
+        if (x.containsKey("idem")) {
+            if (!(x.get("idem") instanceof String) || !IDEMPOTENCY_KEY_RE.matcher((String) x.get("idem")).matches()) e.add("idem must be 16 to 128 base64url characters");
+            if (!x.containsKey("args_hash")) e.add("idem requires args_hash");
+        }
+        List<String> extra = new ArrayList<>();
+        for (Object k : x.keySet()) if (!INVOCATION_MEMBERS.contains(k)) extra.add(String.valueOf(k));
+        if (!extra.isEmpty()) e.add("unknown member " + String.join(", ", extra));
+        return e;
     }
 
     /** {@code delegation.max_depth}, 0 when absent. */
@@ -235,7 +329,7 @@ public final class Scope {
         return e;
     }
 
-    static boolean isStatusReference(Object x) {
+    public static boolean isStatusReference(Object x) {
         if (!(x instanceof Map)) return false;
         Object sl = ((Map<?, ?>) x).get("status_list");
         if (!(sl instanceof Map)) return false;
@@ -310,7 +404,7 @@ public final class Scope {
     }
 
     /** As {@code /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u}. */
-    static boolean hasControl(String s) {
+    public static boolean hasControl(String s) {
         return s.codePoints().anyMatch(c -> {
             int t = Character.getType(c);
             return t == Character.CONTROL || t == Character.FORMAT || t == Character.LINE_SEPARATOR || t == Character.PARAGRAPH_SEPARATOR;
@@ -318,7 +412,7 @@ public final class Scope {
     }
 
     /** As {@code /^\s|\s$|\s\s/u}, with the white space of ECMAScript. */
-    static boolean straySpaces(String s) {
+    public static boolean straySpaces(String s) {
         if (s.isEmpty()) return false;
         if (jsSpace(s.charAt(0)) || jsSpace(s.charAt(s.length() - 1))) return true;
         for (int i = 1; i < s.length(); i++) if (jsSpace(s.charAt(i - 1)) && jsSpace(s.charAt(i))) return true;
@@ -331,7 +425,7 @@ public final class Scope {
     }
 
     /** As Number.isInteger: a JSON number with an integral value. */
-    static boolean isInt(Object x) {
+    public static boolean isInt(Object x) {
         if (x instanceof Long || x instanceof Integer || x instanceof Short || x instanceof Byte || x instanceof BigInteger) return true;
         if (x instanceof Double || x instanceof Float) {
             double d = ((Number) x).doubleValue();
@@ -342,11 +436,12 @@ public final class Scope {
     }
 
     /** As Number.isSafeInteger. */
-    static boolean isSafeInt(Object x) {
+    public static boolean isSafeInt(Object x) {
         return isInt(x) && decimal(x).abs().compareTo(BigDecimal.valueOf(Encoding.MAX_SAFE_INTEGER)) <= 0;
     }
 
-    static BigDecimal decimal(Object x) {
+    /** A JSON number as a BigDecimal, for comparisons; throws for anything else. */
+    public static BigDecimal decimal(Object x) {
         if (x instanceof BigDecimal) return (BigDecimal) x;
         if (x instanceof BigInteger) return new BigDecimal((BigInteger) x);
         if (x instanceof Long || x instanceof Integer || x instanceof Short || x instanceof Byte) return BigDecimal.valueOf(((Number) x).longValue());
@@ -363,7 +458,7 @@ public final class Scope {
     }
 
     /** An untrusted value for an error message, as {@code shown} in src/scope.ts writes it. */
-    static String shown(Object v) {
+    public static String shown(Object v) {
         if (v instanceof Map) return "an object";
         if (v instanceof List) return "an array";
         if (v instanceof Number) {

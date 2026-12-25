@@ -44,6 +44,21 @@ cases of the profile 0.3 draft (limits per day, week and month, and catalogs of 
 signed catalogs of `verifier.catalogs` against the file's `catalogIssuers` and passes `verifier.requireCatalog`, as
 `implementations/plenipo-npm.mjs` does.
 
+## The Java verifier
+
+`implementations/plenipo-java.mjs` runs the verifier of [java/](../java/README.md) (`net.plenipo.verifier`) in one
+Java process for the whole run, after `mvn -B -ntp verify` in `java/`. `differential-java.mjs` checks it against
+the TypeScript library on altered copies of the single-step vectors (a flipped character in a signature or in the
+transaction data, another clock or audience, a dropped delegation, a forged amount, a different call): every copy
+must reach the same decision, code and `at` in both, or the script exits with 1.
+
+```sh
+npm run build                      # at the root
+(cd ../java && mvn -B -ntp verify)
+node run.mjs --impl implementations/plenipo-java.mjs --vectors ../test-vectors/plenipo-0.3-sequences.json
+node differential-java.mjs
+```
+
 ## Sequence vectors
 
 `../test-vectors/plenipo-0.3-sequences.json` holds vectors of several steps that share their stores: totals and

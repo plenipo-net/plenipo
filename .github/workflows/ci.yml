@@ -96,9 +96,16 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
-      - name: Java agent package against the vectors and this commit
+      - name: Java agent package and verifier against the vectors and this commit
         run: mvn -B -ntp verify
         working-directory: java
+      - name: Java verifier through the conformance runner, and against the TypeScript library on altered vectors
+        run: |
+          node run.mjs --impl implementations/plenipo-java.mjs --report report-java.json
+          node run.mjs --impl implementations/plenipo-java.mjs --vectors ../test-vectors/plenipo-0.3.json --report report-java-0.3.json
+          node run.mjs --impl implementations/plenipo-java.mjs --vectors ../test-vectors/plenipo-0.3-sequences.json --report report-java-0.3-sequences.json
+          node differential-java.mjs
+        working-directory: conformance
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

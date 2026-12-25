@@ -43,6 +43,9 @@ italia/eid-wallet-it-docs#1278 stands after the maintainers' review.
 Shipped on 25 December 2026: the agent package for Java, `net.plenipo:plenipo` 0.2.2 on Maven Central
 ([java/](java/README.md)), at parity with the Python package 0.2.2 and kept aligned with it.
 
+Next, unreleased: a verifier in Java (`net.plenipo.verifier`), passing all 63 test vectors and matched against the
+TypeScript library on altered vectors on every commit.
+
 Shipped in 0.15.0: limits per calendar day, week and month (`limits.per_day`, `per_week`, `per_month`), and
 delegation links that follow the OAuth working group draft of Delegate SD-JWT.
 
@@ -61,10 +64,12 @@ configuration, health checks and metrics) and a conformance runner for the test 
 ## Later
 
 - A stable 1.0 API and profile, with a conformance suite that other implementations can run.
-- Verifiers in Java and in .NET, in that order, for services that cannot put Node in front of their API: the
-  checks of section 6 of the [spec](docs/spec.md), with storage interfaces like the TypeScript ones, each held to
-  the test vectors by the [conformance runner](conformance/README.md). The TypeScript library stays the
+- A verifier in .NET, for services that cannot put Node in front of their API: the checks of section 6 of the
+  [spec](docs/spec.md), with storage interfaces like the TypeScript ones, held to the test vectors by the
+  [conformance runner](conformance/README.md), as the Java verifier already is. The TypeScript library stays the
   reference. Until then, [`server/`](server/README.md) puts the verifier in front of an API in any language.
+- In the Java verifier, what the first version leaves out: PID providers trusted through an X.509 chain, strict
+  mode, cached and mirrored status lists, TS12 roots, legal persons, Delegate SD-JWT links, signed receipts.
 - Following TS12 and a European representation attestation as they settle, and moving those
   extensions out of `plenipo/experimental` when they do.
 - Zero-knowledge predicates on the PID.
