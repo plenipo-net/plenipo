@@ -43,8 +43,8 @@ italia/eid-wallet-it-docs#1278 stands after the maintainers' review.
 Shipped on 25 December 2026: the agent package for Java, `net.plenipo:plenipo` 0.2.2 on Maven Central
 ([java/](java/README.md)), at parity with the Python package 0.2.2 and kept aligned with it.
 
-Next, unreleased: a verifier in Java (`net.plenipo.verifier`), passing all 63 test vectors and matched against the
-TypeScript library on altered vectors on every commit.
+Shipped in Java 0.3.0 on 25 December 2026: a verifier in Java (`net.plenipo.verifier`), passing all 63 test vectors
+and matched against the TypeScript library on altered vectors on every commit.
 
 Shipped in 0.15.0: limits per calendar day, week and month (`limits.per_day`, `per_week`, `per_month`), and
 delegation links that follow the OAuth working group draft of Delegate SD-JWT.

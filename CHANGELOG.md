@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Contributing: issue forms for implementation reports and independent reviews, `REVIEWS.md` listing outside
+  reviews, implementations and citations as written, and the rule that a normative change brings at least one
+  vector the new rule accepts and one it refuses.
+
+## Java 0.3.0 (25 December 2026)
+
+The Java package gains a verifier for banks and services. No change to the agent side, which stays at parity with
+the Python package 0.2.2, to the TypeScript library, to profile 0.3 or to what agents and wallets sign.
+
 - Java verifier (`net.plenipo.verifier`, experimental): the checks of section 6 of the spec for services written
   in Java, in the order and with the codes of the TypeScript library. Root, delegations, invocation, scope per
   mandate, payee accounts, wallet confirmation, PID and mandate status lists, idempotency keys, duplicates, totals,
@@ -11,12 +20,9 @@
   against the TypeScript library on 1,860 altered vectors (`conformance/differential-java.mjs`). Not yet: X.509
   trust for PID providers, strict mode, cached status lists, TS12 roots, legal persons, Delegate SD-JWT links,
   signed receipts.
-
-- Java release workflow: `central-publishing-maven-plugin` 0.12.0. With 0.7.0 the release of 0.2.2 was uploaded and
-  published, then the workflow failed while waiting, on a field of the Portal answer it did not know.
-- Contributing: issue forms for implementation reports and independent reviews, `REVIEWS.md` listing outside
-  reviews, implementations and citations as written, and the rule that a normative change brings at least one
-  vector the new rule accepts and one it refuses.
+- Java release workflow: `central-publishing-maven-plugin` 0.12.0, waiting up to an hour for the Portal. With 0.7.0
+  the release of 0.2.2 was uploaded and published, then the workflow failed while waiting, on a field of the Portal
+  answer it did not know.
 
 ## Agent packages: Python 0.2.2 and Java 0.2.2 (25 December 2026)
 

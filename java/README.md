@@ -3,18 +3,19 @@
 The agent side of [Plenipo](https://github.com/plenipo-net/plenipo/blob/main/docs/spec.md) in Java: hold the agent key and the mandate chain the
 person approved, sign what the agent is about to do, send it over HTTP or MCP, and delegate a narrower mandate to
 another agent. The same functions as the [Python package](../python/README.md), with Java names, held to the same
-tests. On the bank side, the package also carries a verifier (`net.plenipo.verifier`, not yet released) for services
+tests. On the bank side, the package also carries a verifier (`net.plenipo.verifier`, since 0.3.0) for services
 written in Java that cannot put the TypeScript library or its service ([`server/`](../server/README.md)) in front of
 their API.
 
-Status: 0.2.2, experimental, on Maven Central since 25 December 2026. Java 17 or later, no dependency outside the JDK. The library
+Status: 0.3.0, experimental, on Maven Central since 25 December 2026 (the agent side since 0.2.2, the verifier
+since 0.3.0). Java 17 or later, no dependency outside the JDK. The library
 does no network I/O: it signs and encodes, and the agent sends the request with the HTTP or MCP client it already uses.
 
 ```xml
 <dependency>
   <groupId>net.plenipo</groupId>
   <artifactId>plenipo</artifactId>
-  <version>0.2.2</version>
+  <version>0.3.0</version>
 </dependency>
 ```
 
@@ -145,7 +146,7 @@ r.revealed().get("counterparty"); // the payee, when its disclosure was given
 `Receipts.verifyOutcomeReceipt` checks how the action ended. A refusal throws `ReceiptException` with a code:
 `MALFORMED`, `SIGNATURE_INVALID` or `UNTRUSTED`.
 
-## Verifier for banks and services (unreleased, experimental)
+## Verifier for banks and services (experimental, since 0.3.0)
 
 `net.plenipo.verifier.Verifier.verifyAuthorization` is the check of section 6 of the
 [spec](../docs/spec.md) in Java: the PID root presented by the wallet, every delegation, the invocation, the scope of
@@ -185,7 +186,8 @@ person, Delegate SD-JWT links, and receipts signed by the verifier. For those, u
 ## Kept aligned with Python
 
 Java and Python carry the same version number when they do the same thing, and a change to one comes with the same
-change to the other (see [CONTRIBUTING.md](../CONTRIBUTING.md)). Both suites check the same things against the
+change to the other (see [CONTRIBUTING.md](../CONTRIBUTING.md)). Java 0.3.0 adds the verifier, which Python does
+not have; its agent side is the same as Python 0.2.2. Both suites check the same things against the
 TypeScript library through one bridge ([python/tests/interop/ts.mjs](../python/tests/interop/ts.mjs)): mandate
 rules with their messages, attenuation, `mandate_hash`, `chain_hash` and `args_hash` on one corpus, and delegations
 and invocations signed in Java or Python accepted by the TypeScript verifier over HTTP and MCP.
