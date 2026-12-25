@@ -1,0 +1,61 @@
+name: Independent review
+description: You reviewed the specification, the threat model, the formal models or the code. Tell us what you found, good or bad.
+title: "Review: "
+labels: [review]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Plenipo decides whether an AI agent may act with someone's money, so it needs outside scrutiny more than anything else.
+        Write what you found, including what you think is wrong with the design. Reviews are listed in
+        [REVIEWS.md](https://github.com/plenipo-net/plenipo/blob/main/REVIEWS.md) as written, including critical ones.
+
+        **A vulnerability that can be exploited goes to Security > Report a vulnerability, not here.**
+  - type: input
+    id: reviewer
+    attributes:
+      label: Reviewer
+      description: Name or handle, and affiliation if you want it shown.
+    validations:
+      required: true
+  - type: dropdown
+    id: scope
+    attributes:
+      label: What you reviewed
+      multiple: true
+      options:
+        - Specification (docs/spec.md)
+        - Threat model (docs/threat-model.md)
+        - Formal models (formal/)
+        - Test vectors (test-vectors/)
+        - Decision receipts (docs/receipts.md)
+        - Library code (src/)
+        - Sandbox
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: "0.18.0, or commit 8cfdbf8"
+    validations:
+      required: true
+  - type: textarea
+    id: findings
+    attributes:
+      label: Findings
+      description: One per paragraph, with the section, file or vector it is about, and how serious you think it is.
+    validations:
+      required: true
+  - type: textarea
+    id: method
+    attributes:
+      label: How you reviewed it
+      description: Time spent, tools, what you did not look at. This helps readers weigh the review.
+  - type: checkboxes
+    id: listing
+    attributes:
+      label: Listing
+      options:
+        - label: You may list this review in REVIEWS.md with my name or handle.

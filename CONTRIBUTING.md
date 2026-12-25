@@ -27,10 +27,19 @@ and skip otherwise; CI runs them. The sandbox has its own suite: `cd sandbox && 
 - One topic per pull request, with tests. A change to verification needs a test for the case it
   allows and for the case it refuses.
 - When a rule of the profile changes, update [docs/spec.md](docs/spec.md) and regenerate the test
-  vectors with `npm run vectors` in the same pull request.
+  vectors with `npm run vectors` in the same pull request. A normative change starts from an issue that
+  proposes it, and brings at least one vector that the new rule accepts and one that it refuses, so that
+  other implementations can check themselves against it.
 - Add a line to the `Unreleased` section of [CHANGELOG.md](CHANGELOG.md).
 - Fail closed: when in doubt, deny. New inputs are validated strictly before they are compared.
 - No new runtime dependency without a reason stated in the pull request.
+
+## Reviews and other implementations
+
+An outside review or a verifier written from the specification is the contribution Plenipo needs most. Use the
+[independent review](https://github.com/plenipo-net/plenipo/issues/new?template=independent_review.yml) and
+[implementation report](https://github.com/plenipo-net/plenipo/issues/new?template=implementation_report.yml)
+forms; with your agreement they are listed in [REVIEWS.md](REVIEWS.md) as written, including critical ones.
 
 ## Developer Certificate of Origin
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Contributing: issue forms for implementation reports and independent reviews, `REVIEWS.md` listing outside
+  reviews, implementations and citations as written, and the rule that a normative change brings at least one
+  vector the new rule accepts and one it refuses.
+
 ## 0.18.0 (23 December 2026)
 
 Python package 0.2.1: `verify_receipt` and `verify_outcome_receipt` accept receipts of format 0.1 and 0.2.
