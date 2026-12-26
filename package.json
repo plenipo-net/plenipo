@@ -68,7 +68,8 @@
     "vectors": "tsx scripts/generate-vectors.ts",
     "vectors:sequences": "tsx scripts/generate-sequence-vectors.ts",
     "vectors:receipts": "tsx scripts/generate-receipt-vectors.ts",
-    "example:gateway": "tsx examples/bank-gateway.ts"
+    "example:gateway": "tsx examples/bank-gateway.ts",
+    "example:ai-sdk": "tsx examples/ai-sdk-tool.ts"
   },
   "dependencies": {
     "@owf/token-status-list": "^0.9.0",
@@ -90,6 +91,7 @@
     "@types/express": "^5.0.3",
     "@types/node": "^26.6.10",
     "@types/pg": "^8.23.1",
+    "ai": "^7.1.20",
     "express": "^5.1.0",
     "fast-check": "^5.0.1",
     "ioredis": "^6.1.0",
