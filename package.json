@@ -72,7 +72,7 @@
     "example:ai-sdk": "tsx examples/ai-sdk-tool.ts"
   },
   "dependencies": {
-    "@owf/token-status-list": "^0.9.0",
+    "@owf/token-status-list": "^0.12.0",
     "@peculiar/asn1-ocsp": "^3.1.0",
     "@peculiar/asn1-schema": "^3.1.0",
     "@peculiar/asn1-x509": "^3.1.0",
@@ -87,7 +87,7 @@
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.0",
     "@modelcontextprotocol/sdk": "^1.32.1",
-    "@owf/eudi-lote": "^0.8.0",
+    "@owf/eudi-lote": "^0.9.0",
     "@types/express": "^5.0.3",
     "@types/node": "^26.6.10",
     "@types/pg": "^8.23.1",
