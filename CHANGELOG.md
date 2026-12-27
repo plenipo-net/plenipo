@@ -5,6 +5,10 @@
 - Contributing: issue forms for implementation reports and independent reviews, `REVIEWS.md` listing outside
   reviews, implementations and citations as written, and the rule that a normative change brings at least one
   vector the new rule accepts and one it refuses.
+- `examples/ai-sdk-tool.ts` (`npm run example:ai-sdk`, #113): a `pay_invoice` tool of the Vercel AI SDK calls
+  `verifyAuthorization` before it pays, without MCP. The chain and the invocation travel in the tool context,
+  `expected` comes from the tool input, and the reservations are committed after the payment or released if it
+  fails. The SDK (`ai`) is a dev dependency only; CI runs the example.
 
 ## Java 0.3.0 (25 December 2026)
 

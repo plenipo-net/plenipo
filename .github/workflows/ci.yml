@@ -41,6 +41,7 @@ jobs:
       - run: npm run build
       - run: npm run demo
       - run: npm run example:gateway
+      - run: npm run example:ai-sdk
 
   sandbox:
     runs-on: ubuntu-latest
