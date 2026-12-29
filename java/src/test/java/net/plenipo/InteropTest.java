@@ -205,6 +205,23 @@ class InteropTest {
         assertEquals(5 + 14, validate.stream().filter(e -> ((List<?>) e).isEmpty()).count(), "the corpus has good mandates as well as bad ones");
     }
 
+    static final List<Object> AMOUNTS = list(obj("value", 1000, "currency", "EUR"), obj("value", 1000.0, "currency", "EUR"), obj("value", 0, "currency", "JPY"),
+        obj("value", (1L << 53) - 1, "currency", "KWD"), obj("value", (double) (1L << 53), "currency", "EUR"), obj("value", -1, "currency", "EUR"),
+        obj("value", 50.5, "currency", "EUR"), obj("value", "1000", "currency", "EUR"), obj("value", true, "currency", "EUR"),
+        obj("value", null, "currency", "EUR"), obj("value", 1000, "currency", "eur"), obj("value", 1000, "currency", "EURO"),
+        obj("value", 1000), obj("currency", "EUR"), obj(), obj("value", 1000, "currency", "EUR", "unit", "major"),
+        obj("value", 1000, "currency", "EUR", "scale", 2, "unit", "minor"));
+
+    @SuppressWarnings("unchecked")
+    @Test
+    void sameAmountRuleAsTypeScript() throws Exception {
+        Map<String, Object> ts = (Map<String, Object>) bridge("crosscheck", obj("mandates", list(), "pairs", list(), "chains", list(), "amounts", AMOUNTS));
+        List<Object> mine = new ArrayList<>();
+        for (Object a : AMOUNTS) mine.add(Scope.amountProblems((Map<?, ?>) a));
+        assertEquals(ts.get("amounts"), mine);
+        assertEquals(4, mine.stream().filter(e -> ((List<?>) e).isEmpty()).count());
+    }
+
     @SuppressWarnings("unchecked")
     @Test
     void loneSurrogateAsTypeScript() throws Exception {

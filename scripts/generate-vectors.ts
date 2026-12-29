@@ -10,7 +10,7 @@
  * regenerating replaces every token, and the committed file is the reference.
  */
 import { writeFileSync, mkdirSync } from 'node:fs';
-import { decodeJwt, exportJWK, generateKeyPair, SignJWT } from 'jose';
+import { CompactSign, decodeJwt, exportJWK, generateKeyPair, SignJWT } from 'jose';
 import {
   catalogReference,
   loadCatalog,
@@ -157,6 +157,33 @@ async function main() {
     decision: 'DENY',
     code: 'CONFIGURATION',
   });
+
+  // Amounts (section 1): a non-negative safe integer in minor units and an ISO 4217 code, and nothing else. Each
+  // one is signed by the leaf agent, so only the shape of the amount can decide.
+  const amountCases: Array<[string, string, unknown]> = [
+    ['deny-amount-string', 'An amount whose value is a string of digits.', { value: '1000', currency: 'EUR' }],
+    ['deny-amount-negative', 'A negative amount, which would give budget back.', { value: -1000, currency: 'EUR' }],
+    ['deny-amount-fraction', 'An amount with a fraction of the minor unit.', { value: 89.5, currency: 'EUR' }],
+    ['deny-amount-boolean', 'An amount whose value is true.', { value: true, currency: 'EUR' }],
+    ['deny-amount-null', 'An amount whose value is null.', { value: null, currency: 'EUR' }],
+    ['deny-amount-unsafe-integer', 'An amount of 2^53, beyond the safe integer range, where implementations would round differently.', { value: 2 ** 53, currency: 'EUR' }],
+    ['deny-amount-currency-case', 'An amount in "eur": a currency code is three capital letters.', { value: 1000, currency: 'eur' }],
+    ['deny-amount-no-currency', 'An amount without a currency.', { value: 1000 }],
+  ];
+  for (const [id, description, amount] of amountCases) {
+    hand(id, description, await signed({ ...claims, nonce: `vector-${id}`, amount }), { decision: 'DENY', code: 'MALFORMED' });
+  }
+  // The same number written in other forms: JSON gives the value, not the spelling, so they are the integer 1000.
+  const signedRaw = async (json: string) =>
+    new CompactSign(new TextEncoder().encode(json)).setProtectedHeader({ alg: 'ES256', typ: 'plenipo-invocation+jwt' }).sign(agent.privateKey);
+  const rawWith = (nonce: string, value: string) => {
+    const text = JSON.stringify({ ...claims, nonce, amount: { value: 1000, currency: 'EUR' } });
+    const out = text.replace('"value":1000,', `"value":${value},`);
+    if (out === text) throw new Error('amount not found in the invocation text');
+    return out;
+  };
+  hand('allow-amount-decimal-point', 'An amount written 1000.0, the integer 1000.', await signedRaw(rawWith('vector-amount-decimal-point', '1000.0')), { decision: 'ALLOW' });
+  hand('allow-amount-exponent', 'An amount written 1e3, the integer 1000.', await signedRaw(rawWith('vector-amount-exponent', '1e3')), { decision: 'ALLOW' });
 
   const reference = vectors;
   vectors = [];

@@ -80,6 +80,10 @@ public final class Plenipo {
         if (r.counterparty != null && r.counterparty.isEmpty()) {
             throw new IllegalArgumentException("counterparty must be a non-empty string, or null when the action has none");
         }
+        if (r.amount != null) {
+            List<String> problems = Scope.amountProblems(r.amount);
+            if (!problems.isEmpty()) throw new IllegalArgumentException(String.join("; ", problems));
+        }
         Map<String, Object> p = new LinkedHashMap<>();
         p.put("mandate", leaf.get("id"));
         p.put("action", r.action);

@@ -193,10 +193,27 @@ describe('wrong amount', () => {
       { value: 2 ** 53, currency: 'EUR' },
       { value: 100, currency: 'eur' },
       { value: 1e400, currency: 'EUR' },
+      { value: true, currency: 'EUR' },
+      { value: null, currency: 'EUR' },
+      { value: 100 },
+      // A member the profile does not define: another reader could take it for a scale or a unit.
+      { value: 100, currency: 'EUR', unit: 'major' },
+      { value: 100, currency: 'EUR', scale: 2 },
     ];
     for (const amount of bad) {
       const d = await verifyAuthorization(c, await rawInv(c, m, { counterparty: PAYEE, amount }), opts());
       expect(d, JSON.stringify(amount)).toMatchObject({ decision: 'DENY', code: 'MALFORMED' });
+    }
+  });
+
+  it('[OK] A4b createInvocation refuses to sign an amount the verifier would refuse', async () => {
+    const m = mandate();
+    const c = await chainOf(m);
+    for (const amount of [{ value: 50.5, currency: 'EUR' }, { value: 100, currency: 'EUR', unit: 'major' }, { value: 100 }, null]) {
+      await expect(
+        createInvocation(agent.privateKey, { chain: c, mandateId: m.id, aud: AUD, action: 'payments.transfer', counterparty: PAYEE, amount: amount as never }),
+        JSON.stringify(amount),
+      ).rejects.toThrow(/amount/);
     }
   });
 

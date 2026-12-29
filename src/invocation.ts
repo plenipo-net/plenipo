@@ -4,6 +4,7 @@ import { canonicalize, sha256 } from './encoding.js';
 import { INVOCATION_TYP, type Amount, type InvocationPayload, type MandateChain } from './types.js';
 import { nowSeconds } from './mandate.js';
 import { IDEMPOTENCY_KEY_RE } from './idempotency.js';
+import { amountProblems } from './scope.js';
 
 export interface InvocationInput {
   /** Id of the leaf mandate the agent acts under. */
@@ -52,6 +53,10 @@ export async function createInvocation(agentKey: SigningKey, input: InvocationIn
   if (input.counterparty !== undefined && (typeof input.counterparty !== 'string' || input.counterparty === '')) {
     throw new Error('counterparty must be a non-empty string, or absent when the action has none');
   }
+  if (input.amount !== undefined) {
+    const problems = typeof input.amount === 'object' && input.amount !== null ? amountProblems(input.amount as unknown as Record<string, unknown>) : ['amount must be an object'];
+    if (problems.length) throw new Error(problems.join('; '));
+  }
   if (input.idempotencyKey !== undefined) {
     if (typeof input.idempotencyKey !== 'string' || !IDEMPOTENCY_KEY_RE.test(input.idempotencyKey)) {
       throw new Error('idempotencyKey must be 16 to 128 base64url characters');
@@ -62,7 +67,7 @@ export async function createInvocation(agentKey: SigningKey, input: InvocationIn
     mandate: input.mandateId,
     action: input.action,
     ...(input.counterparty !== undefined ? { counterparty: input.counterparty } : {}),
-    ...(input.amount ? { amount: input.amount } : {}),
+    ...(input.amount !== undefined ? { amount: { value: input.amount.value, currency: input.amount.currency } } : {}),
     aud: input.aud,
     nonce: input.nonce ?? randomUUID(),
     iat: nowSeconds(),

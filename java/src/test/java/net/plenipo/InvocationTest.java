@@ -73,6 +73,31 @@ class InvocationTest {
     }
 
     @Test
+    void amountTheVerifierWouldRefuseIsNotSigned() {
+        AgentKey key = AgentKey.generate();
+        Chain chain = chainFor(key.publicJwk(), null);
+        for (Map<String, Object> amount : List.<Map<String, Object>>of(
+                obj("value", 1000, "currency", "EUR", "unit", "major"),
+                obj("value", 50.5, "currency", "EUR"),
+                obj("value", -1, "currency", "EUR"),
+                obj("value", 1000, "currency", "eur"),
+                obj("value", 1000))) {
+            assertThrows(IllegalArgumentException.class,
+                () -> Plenipo.invoke(key, chain, InvocationRequest.of(AUD, "payments.create").counterparty("acquaviva.example").amount(amount)),
+                amount.toString());
+        }
+    }
+
+    @Test
+    void amountWithAnUnknownMemberIsMalformed() {
+        Map<String, Object> p = obj("mandate", "m", "action", "payments.create", "aud", AUD, "nonce", "n", "iat", 1,
+            "amount", obj("value", 1000, "currency", "EUR", "scale", 2));
+        assertTrue(Scope.validateInvocationPayload(p).contains("amount has an unknown member scale"));
+        assertTrue(Scope.validateInvocationPayload(obj("mandate", "m", "action", "payments.create", "aud", AUD, "nonce", "n", "iat", 1,
+            "amount", obj("value", 1000, "currency", "EUR"))).isEmpty());
+    }
+
+    @Test
     void argsHash() {
         assertEquals(Encoding.sha256("{}"), Plenipo.argsHash(null));
         assertEquals(Encoding.sha256("{}"), Plenipo.argsHash(obj()));

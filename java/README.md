@@ -171,11 +171,11 @@ The storage interfaces mirror the TypeScript ones: `NonceStore`, `SpendingLedger
 when it concerns one mandate, its position in the chain (`at`); the verifier does not throw for an authorisation
 failure.
 
-It passes every test vector: 16 of profile 0.2, 15 of the 0.3 draft and 32 sequence vectors (totals and counts of
+It passes every test vector: 26 of profile 0.2, 15 of the 0.3 draft and 34 sequence vectors (totals and counts of
 payments across calls, reservations released or left pending, replay, idempotency keys, duplicates, status lists,
-revocation between two calls, a wallet confirmation spent once), in its own tests and through the
+revocation between two calls and along a chain of delegations, a wallet confirmation spent once), in its own tests and through the
 [conformance runner](../conformance/README.md) (`implementations/plenipo-java.mjs`). On every commit it is also run
-against the TypeScript library on 1,860 altered copies of the vectors (`conformance/differential-java.mjs`), which
+against the TypeScript library on 2,460 altered copies of the vectors (`conformance/differential-java.mjs`), which
 must reach the same decision, code and position in both.
 
 Not yet in this version, and refused when a chain needs it: PID providers trusted through an X.509 chain (only by

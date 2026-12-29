@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from plenipo import (Agent, AgentKey, Chain, args_hash, attenuation_violations, b64url, create_mandate, delegate,
+from plenipo import (Agent, AgentKey, Chain, amount_problems, args_hash, attenuation_violations, b64url, create_mandate, delegate,
                      invoke, mandate_hash, new_idempotency_key, sign_jwt, validate_mandate)
 from es256 import FakeKms, KmsSigner
 
@@ -116,6 +116,20 @@ PAIRS = [
 ARGS = [None, {}, [], {"payee": "acquaviva.example", "amount_cents": 1234, "note": "€ \U0001f600 \n"},
         {"b": [1.5, 1e21, -0.0, True, None], "a": {"z": 1, "é": 2, "\U0001f600": 3}}, "text", 0,
         [2.0**60, 1e20, 0.1 + 0.2, 5e-324, 123456789.125, -1e-7]]
+
+
+AMOUNTS = [{"value": 1000, "currency": "EUR"}, {"value": 1000.0, "currency": "EUR"}, {"value": 0, "currency": "JPY"},
+           {"value": 2**53 - 1, "currency": "KWD"}, {"value": 2**53, "currency": "EUR"}, {"value": -1, "currency": "EUR"},
+           {"value": 50.5, "currency": "EUR"}, {"value": "1000", "currency": "EUR"}, {"value": True, "currency": "EUR"},
+           {"value": None, "currency": "EUR"}, {"value": 1000, "currency": "eur"}, {"value": 1000, "currency": "EURO"},
+           {"value": 1000}, {"currency": "EUR"}, {}, {"value": 1000, "currency": "EUR", "unit": "major"},
+           {"value": 1000, "currency": "EUR", "scale": 2, "unit": "minor"}]
+
+
+def test_same_amount_rule_as_typescript():
+    ts = node("crosscheck", {"mandates": [], "pairs": [], "chains": [], "amounts": AMOUNTS})
+    assert [amount_problems(a) for a in AMOUNTS] == ts["amounts"]
+    assert sum(1 for e in ts["amounts"] if not e) == 4
 
 
 def test_same_rules_and_hashes_as_typescript():
