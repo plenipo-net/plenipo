@@ -369,3 +369,20 @@ def _is_normal_https_url(uri: str) -> bool:
     if any(c in '"<>`{}^|' for c in path):
         return False
     return query is None or not any(c in "\"<>'" for c in query)
+
+
+def amount_problems(a: dict) -> list[str]:
+    """Problems with an amount object, as amountProblems in TypeScript: exactly `value`, a non-negative safe integer
+    in minor units, and `currency`, an ISO 4217 code. Another member is refused, like an unknown member of the
+    invocation: a reader that took it into account (a scale, a unit) would see another amount."""
+    e: list[str] = []
+    v = a.get("value")
+    if not _is_safe_int(v) or v < 0:
+        e.append("amount.value must be a non-negative integer in minor units")
+    c = a.get("currency")
+    if not isinstance(c, str) or not CURRENCY_RE.fullmatch(c):
+        e.append("amount.currency must be an ISO 4217 code")
+    extra = [str(k) for k in a if k not in ("value", "currency")]
+    if extra:
+        e.append(f"amount has an unknown member {', '.join(extra)}")
+    return e

@@ -289,6 +289,62 @@ async function main() {
     ]));
   }
 
+  // Revocation along a chain of delegations: every mandate of the chain is checked, not only the leaf.
+  {
+    const third = await generateAgentKey();
+    const root = household({ currency: 'EUR', per_operation: 15000, total: 30000 }, { maxDepth: 2, status: platformList.allocate() });
+    const rc = await approved(root);
+    const middle = createMandate({
+      agentJwk: sub.publicJwk,
+      actions: ['payments.transfer'],
+      counterparties: ['acquaviva.example'],
+      limits: { currency: 'EUR', per_operation: 15000, total: 30000 },
+      nbf: root.nbf,
+      exp: root.exp,
+      maxDepth: 1,
+      status: platformList.allocate(),
+    });
+    const leaf = createMandate({
+      agentJwk: third.publicJwk,
+      actions: ['payments.transfer'],
+      counterparties: ['acquaviva.example'],
+      limits: { currency: 'EUR', per_operation: 10000, total: 20000 },
+      nbf: root.nbf,
+      exp: root.exp,
+      status: platformList.allocate(),
+    });
+    const toMiddle = await delegateMandate({ parent: root, parentAgentKey: agent.privateKey, child: middle });
+    const toLeaf = await delegateMandate({ parent: middle, parentAgentKey: sub.privateKey, child: leaf });
+    const twoHops: MandateChain = { root: rc.root, delegations: [toMiddle, toLeaf] };
+    const allValid = await platformList.token();
+    platformList.revoke(middle.status!);
+    const middleRevoked = await platformList.token();
+    add('seq-revoked-intermediate-delegation', 'Two hops below the root; the middle delegation is revoked while the leaf entry stays valid, and the leaf can no longer pay.', twoHops, await steps(twoHops, third.privateKey, leaf.id, [
+      { at: 0, call: pay('acquaviva.example', 1000), statusLists: { [MANDATE_STATUS]: allValid }, expect: { decision: 'ALLOW' } },
+      { at: 10, call: pay('acquaviva.example', 1000), statusLists: { [MANDATE_STATUS]: middleRevoked }, expect: { decision: 'DENY', code: 'REVOKED', at: 1 } },
+    ]));
+
+    const parent = household({ currency: 'EUR', per_operation: 15000, total: 30000 }, { maxDepth: 1, status: platformList.allocate() });
+    const pc = await approved(parent);
+    const child = createMandate({
+      agentJwk: sub.publicJwk,
+      actions: ['payments.transfer'],
+      counterparties: ['acquaviva.example'],
+      limits: { currency: 'EUR', per_operation: 15000, total: 30000 },
+      nbf: parent.nbf,
+      exp: parent.exp,
+      status: platformList.allocate(),
+    });
+    const oneHop: MandateChain = { root: pc.root, delegations: [await delegateMandate({ parent, parentAgentKey: agent.privateKey, child })] };
+    const rootValid = await platformList.token();
+    platformList.revoke(parent.status!);
+    const rootRevoked = await platformList.token();
+    add('seq-revoked-root-stops-sub-agent', 'The person revokes the root mandate: the sub-agent, whose own delegation is still valid, can no longer pay.', oneHop, await steps(oneHop, sub.privateKey, child.id, [
+      { at: 0, call: pay('acquaviva.example', 1000), statusLists: { [MANDATE_STATUS]: rootValid }, expect: { decision: 'ALLOW' } },
+      { at: 10, call: pay('acquaviva.example', 1000), statusLists: { [MANDATE_STATUS]: rootRevoked }, expect: { decision: 'DENY', code: 'REVOKED', at: 0 } },
+    ]));
+  }
+
   // Delegations.
   {
     const parent = household({ currency: 'EUR', per_operation: 15000, total: 30000 }, { maxDepth: 1 });

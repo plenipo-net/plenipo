@@ -118,6 +118,22 @@ public final class Scope {
     }
 
     /**
+     * Problems with an amount object, as amountProblems in TypeScript: exactly {@code value}, a non-negative safe
+     * integer in minor units, and {@code currency}, an ISO 4217 code. Another member is refused, like an unknown
+     * member of the invocation: a reader that took it into account would see another amount.
+     */
+    public static List<String> amountProblems(Map<?, ?> a) {
+        List<String> e = new ArrayList<>();
+        Object v = a.get("value"), c = a.get("currency");
+        if (!isSafeInt(v) || decimal(v).signum() < 0) e.add("amount.value must be a non-negative integer in minor units");
+        if (!(c instanceof String) || !CURRENCY_RE.matcher((String) c).matches()) e.add("amount.currency must be an ISO 4217 code");
+        List<String> extra = new ArrayList<>();
+        for (Object k : a.keySet()) if (!"value".equals(k) && !"currency".equals(k)) extra.add(String.valueOf(k));
+        if (!extra.isEmpty()) e.add("amount has an unknown member " + String.join(", ", extra));
+        return e;
+    }
+
+    /**
      * Problems with an untrusted invocation payload, as validateInvocationPayload in TypeScript: every member the
      * verifier compares has exactly the expected type and shape.
      */
@@ -140,9 +156,7 @@ public final class Scope {
             if (!(a instanceof Map)) {
                 e.add("amount must be an object");
             } else {
-                Object v = ((Map<?, ?>) a).get("value"), c = ((Map<?, ?>) a).get("currency");
-                if (!isSafeInt(v) || decimal(v).signum() < 0) e.add("amount.value must be a non-negative integer in minor units");
-                if (!(c instanceof String) || !CURRENCY_RE.matcher((String) c).matches()) e.add("amount.currency must be an ISO 4217 code");
+                e.addAll(amountProblems((Map<?, ?>) a));
             }
         }
         if (!(x.get("aud") instanceof String) || ((String) x.get("aud")).isEmpty()) e.add("aud must be a string");

@@ -211,8 +211,7 @@ export function validateInvocationPayload(p: unknown): string[] {
     const a = x.amount as Record<string, unknown> | null;
     if (typeof a !== 'object' || a === null) e.push('amount must be an object');
     else {
-      if (typeof a.value !== 'number' || !Number.isSafeInteger(a.value) || a.value < 0) e.push('amount.value must be a non-negative integer in minor units');
-      if (typeof a.currency !== 'string' || !CURRENCY_RE.test(a.currency)) e.push('amount.currency must be an ISO 4217 code');
+      e.push(...amountProblems(a));
     }
   }
   if (typeof x.aud !== 'string' || x.aud.length === 0) e.push('aud must be a string');
@@ -227,6 +226,20 @@ export function validateInvocationPayload(p: unknown): string[] {
   // As for mandates and delegations: a member this verifier does not know could be a constraint it would ignore.
   const extra = Object.keys(x).filter((k) => !INVOCATION_MEMBERS.has(k));
   if (extra.length) e.push(`unknown member ${extra.join(', ')}`);
+  return e;
+}
+
+/**
+ * Problems with an amount object: exactly `value`, a non-negative safe integer in minor units, and `currency`, an
+ * ISO 4217 code. Another member is refused like an unknown member of the invocation: a reader that took it into
+ * account (a scale, a unit) would see another amount than the one the limits are checked against.
+ */
+export function amountProblems(a: Record<string, unknown>): string[] {
+  const e: string[] = [];
+  if (typeof a.value !== 'number' || !Number.isSafeInteger(a.value) || a.value < 0) e.push('amount.value must be a non-negative integer in minor units');
+  if (typeof a.currency !== 'string' || !CURRENCY_RE.test(a.currency)) e.push('amount.currency must be an ISO 4217 code');
+  const extra = Object.keys(a).filter((k) => k !== 'value' && k !== 'currency');
+  if (extra.length) e.push(`amount has an unknown member ${extra.join(', ')}`);
   return e;
 }
 

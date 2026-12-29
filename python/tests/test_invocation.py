@@ -54,6 +54,21 @@ def test_empty_or_non_string_counterparty_is_refused(counterparty):
         invoke(key, chain_for(key.public_jwk), aud=AUD, action="payments.create", counterparty=counterparty)
 
 
+@pytest.mark.parametrize("amount", [
+    {"value": 1000, "currency": "EUR", "unit": "major"},
+    {"value": 50.5, "currency": "EUR"},
+    {"value": -1, "currency": "EUR"},
+    {"value": True, "currency": "EUR"},
+    {"value": 1000, "currency": "eur"},
+    {"value": 1000},
+    [1000, "EUR"],
+])
+def test_amount_the_verifier_would_refuse_is_not_signed(amount):
+    key = AgentKey.generate()
+    with pytest.raises(ValueError, match="amount"):
+        invoke(key, chain_for(key.public_jwk), aud=AUD, action="payments.create", counterparty="acquaviva.example", amount=amount)
+
+
 def test_args_hash():
     assert args_hash(None) == args_hash({}) == sha256("{}")
     assert args_hash({"b": 1, "a": [1, "€"]}) == sha256('{"a":[1,"€"],"b":1}')

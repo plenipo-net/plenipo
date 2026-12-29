@@ -200,7 +200,7 @@ When the agent at the end of the chain acts, it signs a compact JWS with protect
 | `mandate` | yes | `id` of the leaf mandate. |
 | `action` | yes | Concrete action name. |
 | `counterparty` | no | Concrete host name. |
-| `amount` | no | `{ value, currency }`. |
+| `amount` | no | `{ value, currency }`, with no other member (section 1). |
 | `aud` | yes | Identifier of the relying party. |
 | `nonce` | yes | Single-use string of 1 to 256 characters, issued by the relying party or random. |
 | `iat` | yes | Signing time. |
@@ -209,7 +209,9 @@ When the agent at the end of the chain acts, it signs a compact JWS with protect
 | `idem` | no | Idempotency key: 16 to 128 characters of the base64url alphabet. Requires `args_hash`. |
 
 A verifier MUST refuse an invocation with a member not listed here (`MALFORMED`): a member it does not
-know could carry a constraint it would ignore. `chain_hash` is hash of the canonical JSON of
+know could carry a constraint it would ignore. The same holds inside `amount`: a member other than `value` and
+`currency` (a scale, a unit) is refused (`MALFORMED`), since another reader could take it into account and see
+another amount than the one checked against the limits. `chain_hash` is hash of the canonical JSON of
 `{ "typ": "plenipo-chain", "root": <root object>, "delegations": [ <delegation>, … ] }`, where the root
 object carries only the members it has. It binds the invocation to the exact chain it is presented with.
 
@@ -449,7 +451,10 @@ decisions a conforming verifier reaches, with the trusted PID provider key and t
 each. `npm run vectors` regenerates them; the committed file is the reference. The runner in
 [`conformance/`](../conformance/README.md) checks an implementation against them, by default the package
 as published on npm. [`test-vectors/plenipo-0.3.json`](../test-vectors/plenipo-0.3.json) holds the cases of the
-profile 0.3 draft on limits per period and on catalogs; a verifier of profile 0.2 refuses those mandates. For the
+profile 0.3 draft on limits per period and on catalogs; a verifier of profile 0.2 refuses those mandates. The file
+of profile 0.2 also holds amounts of the wrong shape (a string, a negative or fractional value, `true`, `null`, 2^53,
+a lowercase currency, no currency), refused as `MALFORMED`, and the integer 1000 written `1000.0` and `1e3`, which JSON
+reads as the same value and a verifier accepts. For the
 catalog cases the file lists `catalogIssuers`, and a vector lists in `verifier.catalogs` the signed catalog versions
 the verifier holds, loaded against those issuers at `verifier.now`, with `verifier.requireCatalog` when the verifier
 accepts only mandates built under a catalog profile.
@@ -457,7 +462,8 @@ accepts only mandates built under a catalog profile.
 [`test-vectors/plenipo-0.3-sequences.json`](../test-vectors/plenipo-0.3-sequences.json) holds sequence vectors, for
 what a single call cannot show: cumulative totals and counts of payments, a reservation released or left pending,
 replay and stale invocations, idempotency keys and duplicates, revocation of a mandate or of the PID between two
-calls, a wallet confirmation spent once, and delegations that break attenuation. A sequence vector lists `steps`,
+calls, revocation of the root or of a middle delegation that stops the agent at the end of the chain, a wallet
+confirmation spent once, and delegations that break attenuation. A sequence vector lists `steps`,
 verified in order against the same stores, each with its own `now` and, after an ALLOW, the `outcome` with which the
 step is settled. The file carries the status lists the steps read, keyed by URI, and the keys that may sign the
 status lists of mandates (`statusIssuers`); a URI that is not in the vector cannot be obtained, so no vector needs

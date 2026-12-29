@@ -126,7 +126,7 @@ async function signedHeaders(m: Mandate, chain: MandateChain, body: Record<strin
     mandateId: m.id,
     action: 'payments.transfer',
     counterparty: body.creditor as string,
-    amount: { value: body.amount as number, currency: body.currency as string },
+    ...(body.amount !== undefined ? { amount: { value: body.amount as number, currency: body.currency as string } } : {}),
     aud: API,
     args: { method: 'POST', path, query: {}, media_type: mediaType, body },
   });

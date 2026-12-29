@@ -9,6 +9,17 @@
   `verifyAuthorization` before it pays, without MCP. The chain and the invocation travel in the tool context,
   `expected` comes from the tool input, and the reservations are committed after the payment or released if it
   fails. The SDK (`ai`) is a dev dependency only; CI runs the example.
+- Amounts: a member of `amount` other than `value` and `currency` is refused (`MALFORMED`), as an unknown member of
+  the invocation already is. A verifier that ignored it would check one amount while another reader, taking a
+  `unit` or a `scale` into account, saw another. Same rule in the Java verifier, and `createInvocation`, the Python
+  `invoke` and the Java `Plenipo.invoke` refuse to sign an amount the verifier would refuse. `amountProblems` (Python
+  `amount_problems`, Java `Scope.amountProblems`) is exported, with a new case in the interop corpus of both packages.
+  The vector for the unknown member comes with the next release: the conformance job runs the vectors against the
+  version on npm, which accepts it.
+- Test vectors: ten more in profile 0.2 for the shape of amounts (eight refused as `MALFORMED`, and 1000 written
+  `1000.0` and `1e3`, accepted), and two more sequence vectors for revocation along a chain: a revoked middle
+  delegation, and a revoked root that stops the sub-agent. The Java verifier passes all of them, and the differential
+  run against the TypeScript library grows to 2,460 altered vectors.
 
 ## Java 0.3.0 (25 December 2026)
 

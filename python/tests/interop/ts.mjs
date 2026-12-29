@@ -40,6 +40,7 @@ switch (process.argv[2]) {
       attenuation: input.pairs.map(([p, c]) => lib.attenuationViolations(p, c)),
       chainHash: input.chains.map((c) => lib.chainHash(c)),
       argsHash: (input.args ?? []).map((a) => lib.argsHash(a)),
+      amounts: (input.amounts ?? []).map((a) => lib.amountProblems(a)),
     });
     break;
   case 'act': {

@@ -11,6 +11,7 @@ from typing import Any
 from .chain import Chain
 from .encoding import b64url, canonicalize, sha256
 from .keys import Signer, sign_jwt
+from .scope import amount_problems
 
 INVOCATION_TYP = "plenipo-invocation+jwt"
 IDEMPOTENCY_KEY_RE = re.compile(r"^[A-Za-z0-9_-]{16,128}$")
@@ -93,6 +94,10 @@ def invoke(
             raise ValueError("idempotency_key requires args, so that the key covers the operation")
     if counterparty is not None and (not isinstance(counterparty, str) or not counterparty):
         raise ValueError("counterparty must be a non-empty string, or None when the action has none")
+    if amount is not None:
+        problems = amount_problems(amount) if isinstance(amount, dict) else ["amount must be an object"]
+        if problems:
+            raise ValueError("; ".join(problems))
     payload: dict = {"mandate": leaf["id"], "action": action}
     if counterparty is not None:
         payload["counterparty"] = counterparty
