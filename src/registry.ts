@@ -37,7 +37,8 @@ export interface SpendingLedger {
  * Storage for `VerifyOptions.statusRecheck`. Keys are opaque strings chosen by the verifier. `add` keeps a running
  * total that never goes down and must be atomic across every verifier that shares the store (Redis `INCRBY`, an
  * `UPDATE ... RETURNING` in Postgres): it returns the total including `value`. `get` and `set` hold the total at
- * the last fresh read of a status list.
+ * the last fresh read of a status list. Both return numbers: a store that keeps strings (Redis) converts them, or
+ * every payment reads the list again.
  */
 export interface SpendCheckpoints {
   add(key: string, value: number): number | Promise<number>;
