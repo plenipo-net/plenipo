@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- README: a section "What happens when something goes wrong", one row per failure (an injected instruction, too
+  much or the wrong payee, concurrent payments, unknown outcomes, replays, retries, duplicates, malformed amounts,
+  delegations that ask for more, revocation along a chain, an unreachable status list, tampered transaction data,
+  reused confirmations, punycode payees), each with its outcome and the test or vector that checks it, and the
+  gaps that remain with the defaults. Documentation only.
 - Contributing: issue forms for implementation reports and independent reviews, `REVIEWS.md` listing outside
   reviews, implementations and citations as written, and the rule that a normative change brings at least one
   vector the new rule accepts and one it refuses.
