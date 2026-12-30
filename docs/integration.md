@@ -382,6 +382,46 @@ custom `statusFetcher` should pass the bound on.
 { method: 'POST', path: '/payments', action: 'payments.transfer', counterparty, amount, maxStatusAgeSeconds: 5 }
 ```
 
+A bound in seconds spends its reads on the wrong agent: one that pays a few
+times a day finds the list expired on almost every payment, while a stolen key
+that pays every few seconds gets many payments through on one read. A bound in
+money fixes that. With `statusRecheck`, the verifier remembers how much had been
+paid under each mandate when it last read the mandate's status list, and reads
+the list again before a payment that would take the amount paid since then
+past `afterSpend` (minor units of the invocation currency). A revoked mandate
+then pays at most about `afterSpend` before the verifier sees the revocation,
+however fast the agent pays, and small payments on a quiet mandate keep using
+the cache. It works together with `maxStatusAgeSeconds`: the list is read again
+when either says so.
+
+```ts
+import { InMemorySpendCheckpoints } from 'plenipo';
+
+const checkpoints = new InMemorySpendCheckpoints();
+await verifyAuthorization(chain, invocation, {
+  ...options,
+  maxStatusAgeSeconds: 30,
+  statusRecheck: { afterSpend: 20_000, checkpoints }, // 200 EUR
+});
+```
+
+The option needs a `ledger`, and with it every payment is recorded on the
+ledger, also under mandates without a total: settle the reservation as usual.
+The bound holds per checkpoint store, so services with several instances and an
+`InMemorySpendCheckpoints` each multiply it by their number. A forgotten
+checkpoint, or released reservations that bring the amount below it, make the
+next payment read the list again. The idea comes from the cumulative offline
+amount of EMV cards, after which a card must go online.
+
+`mandateStatusMaxSignedAgeSeconds` covers the other gap: a cache on the way that
+ignores `Cache-Control` and serves an old copy, whose age would otherwise start
+again at the fetch. A mandate status list fetched now and signed longer ago is
+refused as `STATUS_UNAVAILABLE` and not cached. Use it for lists your service
+signs itself, with a bound no shorter than how long the service reuses a signed
+token: `ManagedStatusList` re-signs at least once per `ttl` (60 s by default),
+`publisherSource` every 5 s. Never use it for lists an issuer signs rarely: it
+does not touch PID or attestation status lists.
+
 ### Status lists from mirrors
 
 A list that cannot be fetched is a denial, so every call that needs a fresh

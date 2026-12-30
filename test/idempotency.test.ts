@@ -17,6 +17,7 @@ import {
   chainHash,
   InMemoryIdempotencyStore,
   InMemoryNonceStore,
+  InMemorySpendCheckpoints,
   InMemorySpendingLedger,
   InMemoryStatusListStore,
   ManagedStatusList,
@@ -738,6 +739,142 @@ describe('maximum age of status lists', () => {
     expect((await send()).status).toBe(401);
     expect(fetcher).toHaveBeenCalledTimes(2);
     expect(() => createGateway({ routes: [{ ...pay, maxStatusAgeSeconds: -5 }], verify: verifyOpts })).toThrow(/maxStatusAgeSeconds/);
+  });
+});
+
+// ---------------------------------------------------------------- revocation checked by money spent
+
+describe('status lists read again after an amount spent', () => {
+  const PLATFORM = 'https://platform-spend.example';
+  let publisher: StatusListPublisher;
+  let platformJwk: Record<string, unknown>;
+
+  beforeAll(async () => {
+    const pair = await generateKeyPair('ES256', { extractable: true });
+    platformJwk = (await exportJWK(pair.publicKey)) as Record<string, unknown>;
+    publisher = new StatusListPublisher({ uri: `${PLATFORM}/status/1`, signingKey: pair.privateKey, iss: PLATFORM, size: 1024 });
+  });
+
+  const setup = async (limits?: Mandate['limits']) => {
+    const ref = publisher.allocate();
+    const m = mandate({ status: ref, ...(limits ? { limits } : {}) });
+    const chain = await chainFor(m);
+    const fetcher = vi.fn<StatusFetcher>(async () => publisher.token());
+    const ledger = new InMemorySpendingLedger();
+    const checkpoints = new InMemorySpendCheckpoints();
+    const cache = new StatusListCache(300);
+    const opts = (extra: Partial<VerifyOptions> = {}) =>
+      options({
+        idempotency: undefined,
+        ledger,
+        statusFetcher: fetcher,
+        statusCache: cache,
+        mandateStatusTrust: { trustedIssuers: [{ iss: PLATFORM, jwk: platformJwk }] },
+        statusRecheck: { afterSpend: 1_000, checkpoints },
+        ...extra,
+      });
+    return { ref, m, chain, fetcher, ledger, opts };
+  };
+
+  it('uses the cached list for small payments and reads it again once the amount since the last read passes the bound', async () => {
+    const { ref, m, chain, fetcher, opts } = await setup();
+    const p = { value: 300 };
+    allow(await verify(chain, await payment(chain, m, p), opts(), p)); // first payment: no checkpoint, read
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher.mock.calls[0][1]).toEqual({ maxAgeSeconds: 0 });
+    allow(await verify(chain, await payment(chain, m, p), opts(), p)); // 300 since the read, then 600
+    allow(await verify(chain, await payment(chain, m, p), opts(), p)); // 900
+    expect(fetcher).toHaveBeenCalledTimes(1);
+
+    publisher.revoke(ref);
+    // Without the option the cached list hides the revocation.
+    allow(await verify(chain, await payment(chain, m, p), opts({ statusRecheck: undefined }), p));
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    // With it, the next payment would take the amount since the read past 1,000: the list is read again.
+    expect(await verify(chain, await payment(chain, m, p), opts(), p)).toMatchObject({ decision: 'DENY', code: 'REVOKED' });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads the list again for a single payment above the bound, and moves the checkpoint only after a fresh valid read', async () => {
+    const { m, chain, fetcher, opts } = await setup();
+    const small = { value: 100 };
+    const big = { value: 1_500 };
+    allow(await verify(chain, await payment(chain, m, small), opts(), small));
+    allow(await verify(chain, await payment(chain, m, big), opts(), big));
+    allow(await verify(chain, await payment(chain, m, big), opts(), big));
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    // The checkpoint is the amount before the last read payment (1,600): that payment of 1,500 counts, so the
+    // next one reads again, however small...
+    allow(await verify(chain, await payment(chain, m, small), opts(), small));
+    expect(fetcher).toHaveBeenCalledTimes(4);
+    // ...and the one after that, 100 above the new checkpoint, uses the cache.
+    allow(await verify(chain, await payment(chain, m, small), opts(), small));
+    expect(fetcher).toHaveBeenCalledTimes(4);
+  });
+
+  it('records payments under a mandate without a total, so the bound still holds', async () => {
+    const { ref, m, chain, fetcher, opts } = await setup({ currency: 'EUR', per_operation: 50_000 });
+    const p = { value: 600 };
+    const first = allow(await verify(chain, await payment(chain, m, p), opts(), p));
+    expect(first.reservation).toBeDefined();
+    publisher.revoke(ref);
+    expect(await verify(chain, await payment(chain, m, p), opts(), p)).toMatchObject({ decision: 'DENY', code: 'REVOKED' });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads the list again when released reservations bring the amount spent below the checkpoint', async () => {
+    const { m, chain, fetcher, ledger, opts } = await setup();
+    const p = { value: 400 };
+    const a = allow(await verify(chain, await payment(chain, m, p), opts(), p)); // read, checkpoint 0
+    const b = allow(await verify(chain, await payment(chain, m, p), opts(), p)); // cache, spent 400 then 800
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    const c = allow(await verify(chain, await payment(chain, m, p), opts(), p)); // 800 + 400 > 1,000: read, checkpoint 800
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    await ledger.release(a.reservation!);
+    await ledger.release(b.reservation!);
+    await ledger.release(c.reservation!);
+    // Spent is 0, below the checkpoint of 800: read again rather than allow 1,800 more on the old read.
+    allow(await verify(chain, await payment(chain, m, p), opts(), p));
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+
+  it('refuses a mandate status list signed longer ago than mandateStatusMaxSignedAgeSeconds', async () => {
+    const { m, chain, opts } = await setup();
+    const p = { value: 100 };
+    const now = Math.floor(Date.now() / 1000);
+    const stale = await publisher.token();
+    const staleFetcher = vi.fn<StatusFetcher>(async () => stale);
+    const late = await verify(chain, await payment(chain, m, p), opts({ statusFetcher: staleFetcher, mandateStatusMaxSignedAgeSeconds: 30, now: now + 90 }), p);
+    expect(late).toMatchObject({ decision: 'DENY', code: 'STATUS_UNAVAILABLE' });
+    allow(await verify(chain, await payment(chain, m, p), opts({ mandateStatusMaxSignedAgeSeconds: 30 }), p));
+  });
+
+  it('refuses a configuration it cannot honour', async () => {
+    const { m, chain, opts } = await setup();
+    const p = { value: 100 };
+    const checkpoints = new InMemorySpendCheckpoints();
+    for (const extra of [
+      { statusRecheck: { afterSpend: -1, checkpoints } },
+      { statusRecheck: { afterSpend: 1.5, checkpoints } },
+      { statusRecheck: { afterSpend: 100 } as unknown as VerifyOptions['statusRecheck'] },
+      { ledger: undefined },
+      { mandateStatusMaxSignedAgeSeconds: -1 },
+    ]) {
+      const inv = await payment(chain, m, p);
+      const d = await verify(chain, inv, opts(extra), p);
+      expect(d, JSON.stringify(extra)).toMatchObject({ decision: 'DENY', code: 'CONFIGURATION' });
+    }
+  });
+
+  it('forgets the oldest checkpoints beyond its bound', () => {
+    const c = new InMemorySpendCheckpoints(2);
+    c.set('a', 1);
+    c.set('b', 2);
+    c.set('a', 3);
+    c.set('c', 4);
+    expect(c.get('b')).toBeUndefined();
+    expect(c.get('a')).toBe(3);
+    expect(c.get('c')).toBe(4);
   });
 });
 

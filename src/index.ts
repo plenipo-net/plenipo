@@ -49,9 +49,11 @@ export {
 export {
   InMemoryNonceStore,
   InMemoryRevocationRegistry,
+  InMemorySpendCheckpoints,
   InMemorySpendingLedger,
   type NonceStore,
   type RevocationRegistry,
+  type SpendCheckpoints,
   type SpendingLedger,
 } from './registry.js';
 export { canonicalize, mandateHash, sha256 } from './encoding.js';

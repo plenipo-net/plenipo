@@ -33,6 +33,36 @@ export interface SpendingLedger {
   release(reservationId: string): void | Promise<void>;
 }
 
+/**
+ * Remembers, for `VerifyOptions.statusRecheck`, how much had been paid under a mandate when its status list was
+ * last read. Keys are opaque strings chosen by the verifier.
+ */
+export interface SpendCheckpoints {
+  get(key: string): number | undefined | Promise<number | undefined>;
+  set(key: string, spent: number): void | Promise<void>;
+}
+
+/**
+ * Checkpoints for one process. Holds at most `maxEntries` keys and forgets the oldest beyond that; a forgotten
+ * key makes the next payment read the list again, which is the safe side.
+ */
+export class InMemorySpendCheckpoints implements SpendCheckpoints {
+  private readonly entries = new Map<string, number>();
+  constructor(private readonly maxEntries = 100_000) {}
+  get(key: string): number | undefined {
+    return this.entries.get(key);
+  }
+  set(key: string, spent: number): void {
+    this.entries.delete(key);
+    this.entries.set(key, spent);
+    while (this.entries.size > this.maxEntries) {
+      const oldest = this.entries.keys().next().value;
+      if (oldest === undefined) break;
+      this.entries.delete(oldest);
+    }
+  }
+}
+
 /** Single-use nonces, to prevent replay of invocations. */
 export interface NonceStore {
   /**

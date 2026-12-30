@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Revocation bounded in money (`statusRecheck`, off by default): the verifier remembers how much had been paid
+  under each mandate when it last read the mandate's status list, and reads it again before a payment that would
+  take the amount paid since then past `afterSpend`. A revoked mandate then pays at most about `afterSpend` before
+  the revocation is seen, however fast the agent pays, while small payments on a quiet mandate keep using the
+  cache. Works with `maxStatusAgeSeconds`; needs a `ledger`, on which every payment is then recorded, also under
+  mandates without a total; checkpoints in `InMemorySpendCheckpoints` (`SpendCheckpoints` for a shared store). The
+  bound holds per checkpoint store. Idea from the cumulative offline amount of EMV cards.
+- `mandateStatusMaxSignedAgeSeconds` (off by default), and `maxSignedAgeSeconds` in `checkStatus`: a mandate status
+  list fetched now and signed longer ago is refused as `STATUS_UNAVAILABLE` and not cached, so an HTTP cache that
+  serves an old copy cannot restart its age. For lists the service signs itself; PID and attestation lists are not
+  affected. The Java verifier has no status list cache and reads the list on every call, so it needs neither.
 - Contributing: issue forms for implementation reports and independent reviews, `REVIEWS.md` listing outside
   reviews, implementations and citations as written, and the rule that a normative change brings at least one
   vector the new rule accepts and one it refuses.

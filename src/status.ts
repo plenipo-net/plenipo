@@ -232,6 +232,14 @@ export interface StatusCheckOptions {
    */
   maxAgeSeconds?: number;
   /**
+   * When set, a list fetched now whose `iat` is more than this many seconds before `now` is refused as
+   * unavailable: an HTTP cache or a CDN that ignored `Cache-Control` served an old copy, and its age would
+   * otherwise start again at the fetch. Meant for lists the service signs itself and re-signs often, with a bound
+   * no shorter than how long it reuses a signed token; not for lists an issuer signs rarely. With `maxAgeSeconds` and no `maxSignedAgeSeconds`, the fetch age alone
+   * counts, as before.
+   */
+  maxSignedAgeSeconds?: number;
+  /**
    * Largest status list accepted once inflated, in bytes. Default `DEFAULT_MAX_STATUS_LIST_BYTES` (1 MiB:
    * 4 194 304 entries at 2 bits, 8 388 608 at 1 bit). A token is at most 1 MB, but DEFLATE compresses a
    * list of zeros about a thousand times, so the inflated size needs its own bound.
@@ -387,6 +395,10 @@ export async function checkStatus(ref: StatusReference, opts: StatusCheckOptions
   if (maxAge !== undefined && (typeof maxAge !== 'number' || !Number.isFinite(maxAge) || maxAge < 0)) {
     throw new Error('maxAgeSeconds must be a non-negative number');
   }
+  const maxSigned = opts.maxSignedAgeSeconds;
+  if (maxSigned !== undefined && (typeof maxSigned !== 'number' || !Number.isFinite(maxSigned) || maxSigned < 0)) {
+    throw new Error('maxSignedAgeSeconds must be a non-negative number');
+  }
   let list = opts.cache?.get(key, opts.now, maxAge);
   if (!list) {
     let token: string;
@@ -407,6 +419,10 @@ export async function checkStatus(ref: StatusReference, opts: StatusCheckOptions
     });
     // sub must equal the uri; sub, iat and exp are required; exp, nbf and iat are checked with 30 s of skew.
     verifyStatusListJwtClaims(payload as any, { uri, now: new Date(opts.now * 1000), requiredClaims: ['sub', 'iat', 'exp'] });
+    if (maxSigned !== undefined && opts.now - Number(payload.iat) > maxSigned) {
+      // Not cached: the next call fetches again and may get a fresh list.
+      throw new StatusUnavailableError(`status list signed ${opts.now - Number(payload.iat)} s ago, more than the ${maxSigned} s accepted`);
+    }
     list = decodeStatusList((payload as Record<string, unknown>).status_list, maxBytes);
     if (opts.cache) {
       const ttl = typeof payload.ttl === 'number' && payload.ttl >= 0 ? payload.ttl : opts.cache.maxAge;
