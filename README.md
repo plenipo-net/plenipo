@@ -220,6 +220,36 @@ See [ROADMAP.md](ROADMAP.md). Changes by version are in [CHANGELOG.md](CHANGELOG
 - An idempotency key whose first attempt has an unknown outcome blocks retries until the service
   reconciles it; the library lists such keys but does not reconcile them with a core banking system.
 
+## What happens when something goes wrong
+
+Each row is checked by a test or a test vector that runs in CI. `strict` is the verifier policy for services
+that move money (see [docs/integration.md](docs/integration.md)).
+
+| What goes wrong | What happens | Checked by |
+| --- | --- | --- |
+| A bill tells the agent to pay someone else, and the agent obeys | The bank refuses the payee with `COUNTERPARTY_NOT_PERMITTED`; the real payment still goes through | sandbox scenario `prompt-injection` ([sandbox/src/scenarios.ts](sandbox/src/scenarios.ts)) |
+| The agent pays more than one payment may, or a payee the mandate does not list | `LIMIT_PER_OPERATION`, `COUNTERPARTY_NOT_PERMITTED` | vectors `deny-per-operation`, `deny-counterparty` |
+| Many payments arrive at once on one total | Only those that fit in the total pass, also across two connections to a shared store | [test/payment-redteam.test.ts](test/payment-redteam.test.ts) A8, [test/stores.test.ts](test/stores.test.ts) |
+| A payment whose outcome is unknown | It stays reserved and counts against the total until the service reconciles it | vector `seq-unknown-outcome-counts` |
+| The same signed call is sent again | `REPLAY`, and its amount is not counted | vector `seq-replay` |
+| The agent retries after a timeout | With the same idempotency key: `ALREADY_EXECUTED` if the first attempt ran, `IDEMPOTENCY_UNRESOLVED` while its outcome is unknown | vectors `seq-idem-retry-after-execution`, `seq-idem-unknown` |
+| The same payment is signed twice without a key | Under `strict`, the second is refused as `DUPLICATE_SUSPECTED` | vector `seq-duplicate-payment` |
+| An amount is written as a string, negative, with a fraction of a cent or with an extra member | `MALFORMED`, and the agent libraries refuse to sign it | vectors `deny-amount-*`, [test/payment-redteam.test.ts](test/payment-redteam.test.ts) A4 |
+| A sub-agent asks for more than its parent | `ATTENUATION_VIOLATION` | vectors `seq-delegation-*` |
+| The person revokes the root mandate or a middle delegation | Every agent below it stops (`REVOKED`) | vectors `seq-revoked-root-stops-sub-agent`, `seq-revoked-intermediate-delegation` |
+| The status list cannot be fetched | Refused with `STATUS_UNAVAILABLE`, never allowed; a retry passes once the list is back | vector `seq-status-unavailable` |
+| The transaction data are changed after the person approved them | `TX_DATA_MISMATCH` | vector `seq-tampered-transaction-data` |
+| A wallet confirmation above the threshold is used twice, or for another amount | `CONFIRMATION_INVALID` | vectors `seq-confirmation-once`, `seq-confirmation-other-amount` |
+| A payee name uses punycode that a person may read as another name | Under `strict`, `COUNTERPARTY_NOT_PERMITTED` unless the service opts in | [test/payment-safeguards.test.ts](test/payment-safeguards.test.ts) |
+
+The vectors are in [test-vectors/](test-vectors/). What goes through with the defaults is listed too: the rows
+marked `[GAP]` in [test/payment-redteam.test.ts](test/payment-redteam.test.ts), with the options that stop them
+(`strict`, `requireIdempotency`, `duplicates`, `productionConfigProblems`) tested in
+[test/payment-safeguards.test.ts](test/payment-safeguards.test.ts). A retry under a new idempotency key is a new
+intention and can pay again (D4): the agent must reuse the key of the first attempt. Revocation takes effect within
+the status list age the verifier accepts (see Limits above). A Redis store without `appendfsync always` can lose
+recent reservations after a crash ([docs/stores.md](docs/stores.md)).
+
 ## Contributing and security
 
 Contributions are welcome: read [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities privately as

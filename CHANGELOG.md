@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- README: a section "What happens when something goes wrong", one row per failure (an injected instruction, too
+  much or the wrong payee, concurrent payments, unknown outcomes, replays, retries, duplicates, malformed amounts,
+  delegations that ask for more, revocation along a chain, an unreachable status list, tampered transaction data,
+  reused confirmations, punycode payees), each with its outcome and the test or vector that checks it, and the
+  gaps that remain with the defaults. Documentation only.
+- `toMinorUnits` (in `plenipo/experimental`) takes `{ decimalStrings: true }` to convert amounts written as decimal
+  strings, such as `"12.50"` in the AP2 samples, with the same exactness as numbers: no sign, exponent, leading zeros
+  or spaces, at most 32 characters, no more decimals than the currency has. Off by default, and the TS12 functions
+  leave it off, since TS12 amounts are numbers. Needed for the AP2 spike (#156).
 - Revocation bounded in money (`statusRecheck`, off by default): for each mandate and currency the verifier keeps
   a running total of every amount it is asked to verify, and the total at the last fresh read of the mandate's
   status list. Before a payment that would take the total past that read by more than `afterSpend`, it reads the

@@ -142,10 +142,21 @@ function formatMajor(minor: number, currency: string): string {
  * A TS12 amount in major units to minor units, exactly. Returns undefined for negative or non-finite numbers,
  * exponent notation, more decimals than the currency has, or results beyond the safe integer range: a value
  * that cannot be converted exactly must not be compared approximately.
+ *
+ * With `decimalStrings`, a string such as `"12.50"` is accepted too, for formats that carry amounts as decimal
+ * strings (AP2 samples do). The same rules hold: digits, at most one point with digits on both sides, no sign, no
+ * exponent, no leading zeros, no spaces, at most 32 characters, and no more decimals than the currency has. TS12
+ * amounts are numbers, so the TS12 functions leave it off.
  */
-export function toMinorUnits(major: unknown, currency: string): number | undefined {
-  if (typeof major !== 'number' || !Number.isFinite(major) || major < 0) return undefined;
-  const text = String(major);
+export function toMinorUnits(major: unknown, currency: string, opts?: { decimalStrings?: boolean }): number | undefined {
+  let text: string;
+  if (typeof major === 'string' && opts?.decimalStrings === true) {
+    if (major.length > 32 || !/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(major)) return undefined;
+    text = major;
+  } else {
+    if (typeof major !== 'number' || !Number.isFinite(major) || major < 0) return undefined;
+    text = String(major);
+  }
   const m = /^(\d+)(?:\.(\d+))?$/.exec(text);
   if (!m) return undefined;
   const d = minorDigits(currency);
