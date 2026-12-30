@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `toMinorUnits` (in `plenipo/experimental`) takes `{ decimalStrings: true }` to convert amounts written as decimal
+  strings, such as `"12.50"` in the AP2 samples, with the same exactness as numbers: no sign, exponent, leading zeros
+  or spaces, at most 32 characters, no more decimals than the currency has. Off by default, and the TS12 functions
+  leave it off, since TS12 amounts are numbers. Needed for the AP2 spike (#156).
 - Contributing: issue forms for implementation reports and independent reviews, `REVIEWS.md` listing outside
   reviews, implementations and citations as written, and the rule that a normative change brings at least one
   vector the new rule accepts and one it refuses.

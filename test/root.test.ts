@@ -244,6 +244,19 @@ describe('TS12 mapping', () => {
     expect(toMinorUnits(1e21, 'EUR')).toBeUndefined();
     expect(toMinorUnits(Number.NaN, 'EUR')).toBeUndefined();
     expect(toMinorUnits('150' as unknown, 'EUR')).toBeUndefined();
+    // Decimal strings only when asked for, with the same exactness.
+    const s = { decimalStrings: true };
+    expect(toMinorUnits('12.50', 'EUR', s)).toBe(1250);
+    expect(toMinorUnits('150', 'EUR', s)).toBe(15000);
+    expect(toMinorUnits('0.29', 'EUR', s)).toBe(29);
+    expect(toMinorUnits('0', 'EUR', s)).toBe(0);
+    expect(toMinorUnits('1.234', 'BHD', s)).toBe(1234);
+    expect(toMinorUnits('1500', 'JPY', s)).toBe(1500);
+    for (const bad of ['1.005', '1.5e1', '1e3', '-1', '+1', '012.50', '.5', '5.', ' 5', '5 ', '1,50', '', 'NaN', 'Infinity', '0x10', '1'.repeat(33), '9007199254740993']) {
+      expect(toMinorUnits(bad, 'EUR', s), bad).toBeUndefined();
+    }
+    expect(toMinorUnits('1.5', 'JPY', s)).toBeUndefined();
+    expect(toMinorUnits(12.5, 'EUR', s)).toBe(1250);
     expect(toMinorUnits(1500, 'JPY')).toBe(1500);
     expect(toMinorUnits(1.5, 'JPY')).toBeUndefined();
     expect(toMinorUnits(1.234, 'BHD')).toBe(1234);
