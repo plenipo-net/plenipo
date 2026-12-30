@@ -216,7 +216,7 @@ See [ROADMAP.md](ROADMAP.md). Changes by version are in [CHANGELOG.md](CHANGELOG
   (October 2026), which can still change; it is experimental and off by default.
 - Status lists are cached up to a bounded age, which is the revocation latency verifiers accept
   (60 s by default; calls that move money can require a fresher list with `maxStatusAgeSeconds`, or read the
-  list again once a set amount has been paid since the last read with `statusRecheck`).
+  list again once a set amount has been asked for since the last read with `statusRecheck`).
 - An idempotency key whose first attempt has an unknown outcome blocks retries until the service
   reconciles it; the library lists such keys but does not reconcile them with a core banking system.
 

@@ -7,7 +7,7 @@
  * incident.
  */
 import { InMemoryIdempotencyStore } from './idempotency.js';
-import { InMemoryNonceStore, InMemoryRevocationRegistry, InMemorySpendingLedger } from './registry.js';
+import { InMemoryNonceStore, InMemoryRevocationRegistry, InMemorySpendCheckpoints, InMemorySpendingLedger } from './registry.js';
 import type { VerifyOptions } from './verify.js';
 
 export interface ProductionCheckOptions {
@@ -55,6 +55,9 @@ export function productionConfigProblems(opts: Omit<VerifyOptions, 'expected'>, 
     }
     if (opts.revocation instanceof InMemoryRevocationRegistry) {
       add('revocation', 'an in-memory revocation registry: a revocation reaches only one instance and is lost on restart');
+    }
+    if (opts.statusRecheck?.checkpoints instanceof InMemorySpendCheckpoints) {
+      add('statusRecheck', 'in-memory spend checkpoints: each instance lets a revoked mandate pay up to afterSpend before reading its status list');
     }
   }
   if (money) {

@@ -34,27 +34,41 @@ export interface SpendingLedger {
 }
 
 /**
- * Remembers, for `VerifyOptions.statusRecheck`, how much had been paid under a mandate when its status list was
- * last read. Keys are opaque strings chosen by the verifier.
+ * Storage for `VerifyOptions.statusRecheck`. Keys are opaque strings chosen by the verifier. `add` keeps a running
+ * total that never goes down and must be atomic across every verifier that shares the store (Redis `INCRBY`, an
+ * `UPDATE ... RETURNING` in Postgres): it returns the total including `value`. `get` and `set` hold the total at
+ * the last fresh read of a status list.
  */
 export interface SpendCheckpoints {
-  get(key: string): number | undefined | Promise<number | undefined>;
-  set(key: string, spent: number): void | Promise<void>;
+  add(key: string, value: number): number | Promise<number>;
+  get(key: string): number | undefined | null | Promise<number | undefined | null>;
+  set(key: string, total: number): void | Promise<void>;
 }
 
 /**
- * Checkpoints for one process. Holds at most `maxEntries` keys and forgets the oldest beyond that; a forgotten
- * key makes the next payment read the list again, which is the safe side.
+ * Checkpoints for one process. Holds at most `maxEntries` keys and forgets the least recently written beyond
+ * that. A forgotten read, or a running total that starts again below its read, makes the next payment read
+ * the list again.
  */
 export class InMemorySpendCheckpoints implements SpendCheckpoints {
   private readonly entries = new Map<string, number>();
-  constructor(private readonly maxEntries = 100_000) {}
+  constructor(private readonly maxEntries = 100_000) {
+    if (!Number.isSafeInteger(maxEntries) || maxEntries < 1) throw new RangeError('maxEntries must be a positive integer');
+  }
+  add(key: string, value: number): number {
+    const total = (this.entries.get(key) ?? 0) + value;
+    this.write(key, total);
+    return total;
+  }
   get(key: string): number | undefined {
     return this.entries.get(key);
   }
-  set(key: string, spent: number): void {
+  set(key: string, total: number): void {
+    this.write(key, total);
+  }
+  private write(key: string, value: number): void {
     this.entries.delete(key);
-    this.entries.set(key, spent);
+    this.entries.set(key, value);
     while (this.entries.size > this.maxEntries) {
       const oldest = this.entries.keys().next().value;
       if (oldest === undefined) break;

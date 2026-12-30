@@ -3,7 +3,7 @@ import { mandateHash } from './encoding.js';
 import { DelegationError, isSdJwtDelegation, verifyDelegateSdJwt, type DelegationFormat } from './delegate-sdjwt.js';
 import { argsHash, chainHash } from './invocation.js';
 import { MAX_CONFIRMATION_SECONDS, nowSeconds } from './mandate.js';
-import { InMemoryNonceStore, InMemoryRevocationRegistry, InMemorySpendingLedger, type NonceStore, type RevocationRegistry, type SpendCheckpoints, type SpendingLedger } from './registry.js';
+import { InMemoryNonceStore, InMemoryRevocationRegistry, InMemorySpendCheckpoints, InMemorySpendingLedger, type NonceStore, type RevocationRegistry, type SpendCheckpoints, type SpendingLedger } from './registry.js';
 import { duplicateScope, idempotencyScope, InMemoryIdempotencyStore, requestFingerprint, type IdempotencyRecord, type IdempotencyStore } from './idempotency.js';
 import type { RepresentationVerifyOptions } from './legal.js';
 import { findProfile, profileViolations, type LoadedCatalog } from './catalog.js';
@@ -87,14 +87,17 @@ export interface VerifyOptions {
    */
   maxStatusAgeSeconds?: number;
   /**
-   * Reads a mandate's status list again once enough money has been paid since the last read, whatever its age:
-   * `afterSpend` in minor units of the invocation currency. A revoked mandate then pays at most about
-   * `afterSpend` before the verifier sees the revocation, however fast the agent pays, while small payments on
-   * a quiet mandate still use the cached list. Works with `maxStatusAgeSeconds`: the list is read again when
-   * either says so. Needs `ledger`, which says how much has been paid under each mandate, and `checkpoints`,
-   * which remembers that amount at the last read (`InMemorySpendCheckpoints` for one process). The bound holds per
-   * checkpoint store: services with several instances and one store each multiply it by their number. Calls
-   * without an amount are not affected. Off by default.
+   * Reads a mandate's status list again once enough money has been asked for since the last read, whatever its
+   * age: `afterSpend` in minor units of the invocation currency. `checkpoints` keeps, per mandate and currency, a
+   * running total of every amount verified under the mandate that never goes down (refusals, releases and
+   * failures included), and the total at the last fresh read of the list; `InMemorySpendCheckpoints` for one
+   * process, or a shared store whose `add` is atomic. A revoked mandate then pays at most about `afterSpend` per
+   * currency before the verifier sees the revocation, also when the agent sends payments in parallel or has
+   * payments fail on purpose, while small payments on a quiet mandate keep using the cached list. Works with
+   * `maxStatusAgeSeconds`: the list is read again when either says so. A forced read asks HTTP caches for a fresh
+   * copy but cannot make them honour it: pair this with `mandateStatusMaxSignedAgeSeconds`. The bound holds per
+   * checkpoint store, so instances that each keep their own multiply it. Calls without an amount are not
+   * affected. Off by default.
    */
   statusRecheck?: { afterSpend: number; checkpoints: SpendCheckpoints };
   /**
@@ -462,6 +465,7 @@ export async function verifyAuthorization(
           opts.idempotency instanceof InMemoryIdempotencyStore && 'idempotency',
           opts.duplicates instanceof InMemoryIdempotencyStore && 'duplicates',
           opts.revocation instanceof InMemoryRevocationRegistry && 'revocation',
+          opts.statusRecheck?.checkpoints instanceof InMemorySpendCheckpoints && 'statusRecheck.checkpoints',
         ].filter((x): x is string => typeof x === 'string');
         if (inMemory.length) {
           throw new Deny('CONFIGURATION', `strict mode refuses in-memory stores (${inMemory.join(', ')}) unless singleInstance is set`);
@@ -490,10 +494,10 @@ export async function verifyAuthorization(
       if (typeof recheck !== 'object' || recheck === null || !Number.isSafeInteger(recheck.afterSpend) || recheck.afterSpend < 0) {
         throw new Deny('CONFIGURATION', 'statusRecheck.afterSpend must be a non-negative integer in minor units');
       }
-      if (!recheck.checkpoints || typeof recheck.checkpoints.get !== 'function' || typeof recheck.checkpoints.set !== 'function') {
-        throw new Deny('CONFIGURATION', 'statusRecheck needs checkpoints with get and set');
+      const c = recheck.checkpoints;
+      if (!c || typeof c.get !== 'function' || typeof c.set !== 'function' || typeof c.add !== 'function') {
+        throw new Deny('CONFIGURATION', 'statusRecheck needs checkpoints with get, set and add');
       }
-      if (!opts.ledger) throw new Deny('CONFIGURATION', 'statusRecheck needs a ledger');
     }
     const maxSignedAge = opts.mandateStatusMaxSignedAgeSeconds;
     if (maxSignedAge !== undefined && (typeof maxSignedAge !== 'number' || !Number.isFinite(maxSignedAge) || maxSignedAge < 0)) {
@@ -835,17 +839,19 @@ export async function verifyAuthorization(
       const m = mandates[i];
       if (!m.status) continue;
       const trust = opts.mandateStatusTrust!;
-      // Spending since the last read: past the bound, the list is read again whatever its age. A spent amount
-      // below the checkpoint (a reservation released) also reads again, so releases never widen the window.
-      let checkpoint: { key: string; spent: number } | undefined;
+      // Amount asked for since the last fresh read, from a running total that only grows: it counts this payment
+      // atomically before the decision, so parallel payments see each other, and releases never give room back.
+      let checkpoint: { key: string; total: number } | undefined;
       let fresh = false;
-      if (recheck && opts.ledger && inv.amount) {
-        const mKey = mandateHash(m);
-        const key = JSON.stringify([mKey, inv.amount.currency, m.status.status_list.uri, m.status.status_list.idx]);
-        const spent = await opts.ledger.spent(mKey, inv.amount.currency);
+      if (recheck && inv.amount) {
+        const base = [mandateHash(m), inv.amount.currency];
+        const total = await recheck.checkpoints.add(JSON.stringify(base), inv.amount.value);
+        const key = JSON.stringify([...base, m.status.status_list.uri, m.status.status_list.idx]);
         const at = await recheck.checkpoints.get(key);
-        fresh = at === undefined || spent < at || spent - at + inv.amount.value > recheck.afterSpend;
-        if (fresh) checkpoint = { key, spent };
+        if (typeof total !== 'number' || !Number.isFinite(total)) throw new Error('statusRecheck checkpoints returned no running total');
+        // A running total below its read means the store forgot it: read again.
+        fresh = typeof at !== 'number' || !Number.isFinite(at) || total < at || total - at > recheck.afterSpend;
+        if (fresh) checkpoint = { key, total };
       }
       const age = fresh ? 0 : maxStatusAge;
       let status: number;
@@ -865,7 +871,7 @@ export async function verifyAuthorization(
       }
       if (status !== 0) throw new Deny('REVOKED', `mandate ${i} is ${status === 2 ? 'suspended' : 'revoked'} in its status list`, i);
       // Only a list read just now, and valid, moves the checkpoint.
-      if (checkpoint) await recheck!.checkpoints.set(checkpoint.key, checkpoint.spent);
+      if (checkpoint) await recheck!.checkpoints.set(checkpoint.key, checkpoint.total);
     }
 
     // 7. Idempotency. After every check that can refuse the call, so a refused attempt never claims or blocks
@@ -904,9 +910,7 @@ export async function verifyAuthorization(
       }
       // 8. Atomic reservation against every total and every limit per period in the chain: one reservation, so
       //    the caller settles one id and a payment that did not run leaves its period too.
-      // With statusRecheck every payment is recorded, also under mandates without a total, so the spending since
-      // the last read of a status list is known.
-      if ((needsLedger || (recheck && movesMoney)) && inv.amount && opts.ledger) {
+      if (needsLedger && inv.amount && opts.ledger) {
         const totals = mandates.map((m) => ({ key: mandateHash(m), total: m.limits?.total }));
         const periods = mandates.flatMap((m) =>
           PERIOD_LIMITS.filter((k) => m.limits?.[k] !== undefined).map((k) => ({ key: periodLedgerKey(m, k, now), total: m.limits![k] })),
