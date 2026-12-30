@@ -201,7 +201,7 @@ mandateToEmandate(mandate, { payee?, describe? }): EmandatePayload      // throw
 encodeEmandateTransactionData(payload, { credentialId?, type? }): string
 emandateViolations(payload, mandate, { purposeCheck?, describe? }): EmandateViolation[]  // kind: shape | binding | display
 describeMandate(mandate): string
-toMajorUnits(minor, currency): number;  toMinorUnits(major, currency): number | undefined
+toMajorUnits(minor, currency): number;  toMinorUnits(major, currency, { decimalStrings? }): number | undefined
 parseDateTime(value): number | undefined
 createMandateRequest({ ..., transactionDataType: 'emandate', emandate: { credential?, scaVcts?, scaIdentityClaims?, type?, payee?, describe? } })
 VerifyOptions.emandate / RootOptions.emandate: EmandateVerifyOptions
