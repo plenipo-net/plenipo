@@ -125,7 +125,8 @@ describe('decision receipts', () => {
     const { d, invocation } = await decide(1000);
     const r = await receiptOf(d, invocation);
     const text = JSON.stringify(r.payload);
-    for (const s of ['Maria', 'Rossi', '1984', 'RSSMRA', 'given_name', 'birthdate']) expect(text).not.toContain(s);
+    // Whole PID values: a bare '1984' also turns up by chance in the random hashes of the receipt.
+    for (const s of ['Maria', 'Rossi', '1984-03-12', 'IT-RSSMRA84C52H501X', 'given_name', 'birthdate']) expect(text).not.toContain(s);
     expect(r.payload.principal).toMatch(/^[A-Za-z0-9_-]{43}$/);
     const again = await receiptOf((await decide(1000)).d, invocation);
     expect(again.payload.principal).toBe(r.payload.principal);
