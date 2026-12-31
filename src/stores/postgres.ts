@@ -8,7 +8,7 @@
  */
 import { createHash, randomUUID } from 'node:crypto';
 import type { MandateRequestSession } from '../openid4vp.js';
-import type { LedgerEntry, NonceStore, SpendingLedger } from '../registry.js';
+import { cleanMeta, type LedgerEntry, type NonceStore, type OpenReservation, type ReservationMeta, type SpendingLedger } from '../registry.js';
 import type { Amount } from '../types.js';
 import {
   idempotencyDuration,
@@ -59,7 +59,7 @@ export interface PostgresNamingOptions {
 
 const IDENT_RE = /^[a-z_][a-z0-9_]{0,39}$/;
 /** Bumped when the schema changes; recorded so a future migration knows where it starts from. */
-export const POSTGRES_SCHEMA_VERSION = 4;
+export const POSTGRES_SCHEMA_VERSION = 5;
 
 interface Names {
   ledger: string;
@@ -133,7 +133,9 @@ function statements(n: Names): string[] {
   expires_at TIMESTAMPTZ NOT NULL,
   settled_at TIMESTAMPTZ,
   released_by TEXT CHECK (released_by IN ('release', 'reconcile')),
-  corrected_at TIMESTAMPTZ
+  corrected_at TIMESTAMPTZ,
+  action TEXT CHECK (action IS NULL OR length(action) BETWEEN 1 AND 256),
+  payee TEXT CHECK (payee IS NULL OR length(payee) BETWEEN 1 AND 256)
 )`,
     `CREATE INDEX IF NOT EXISTS ${n.prefix}reservations_pending_idx ON ${n.reservations} (expires_at) WHERE state = 'pending'`,
     `CREATE INDEX IF NOT EXISTS ${n.prefix}reservations_settled_idx ON ${n.reservations} (settled_at) WHERE state <> 'pending'`,
@@ -158,9 +160,17 @@ BEGIN
   IF (SELECT version FROM ${n.meta} WHERE id = 1) < 4 THEN
     UPDATE ${n.meta} SET version = 4 WHERE id = 1;
   END IF;
+  -- Version 4 to 5: what a reservation is for, for revocationReport.
+  IF (SELECT version FROM ${n.meta} WHERE id = 1) < 5 THEN
+    ALTER TABLE ${n.reservations} ADD COLUMN IF NOT EXISTS action TEXT CHECK (action IS NULL OR length(action) BETWEEN 1 AND 256);
+    ALTER TABLE ${n.reservations} ADD COLUMN IF NOT EXISTS payee TEXT CHECK (payee IS NULL OR length(payee) BETWEEN 1 AND 256);
+    UPDATE ${n.meta} SET version = 5 WHERE id = 1;
+  END IF;
 END
 $plenipo$`,
     `SELECT ${n.upgrade}()`,
+    // Open reservations by mandate key, for revocationReport.
+    `CREATE INDEX IF NOT EXISTS ${n.prefix}reservations_open_keys_idx ON ${n.reservations} USING GIN (mandate_keys) WHERE state IN ('pending', 'expired_spent')`,
     `CREATE TABLE IF NOT EXISTS ${n.nonces} (
   namespace TEXT NOT NULL,
   nonce_hash TEXT NOT NULL,
@@ -398,7 +408,7 @@ export class PostgresSpendingLedger implements SpendingLedger {
     return rows.length ? toSafeInteger(rows[0].spent, 'spent') : 0;
   }
 
-  async reserve(entries: LedgerEntry[], amount: Amount): Promise<string | null> {
+  async reserve(entries: LedgerEntry[], amount: Amount, meta?: ReservationMeta): Promise<string | null> {
     validateAmount(amount);
     const { keys, totals } = normalizeEntries(entries);
     const id = randomUUID();
@@ -408,7 +418,40 @@ export class PostgresSpendingLedger implements SpendingLedger {
         [id, keys, totals.map((t) => (t === null ? null : String(t))), amount.currency, String(amount.value), this.ttl],
       ),
     );
-    return rows[0]?.ok === true ? id : null;
+    if (rows[0]?.ok !== true) return null;
+    // What the reservation is for: informational, written after the atomic reservation, never blocking it.
+    const m = cleanMeta(meta);
+    if (m.action !== undefined || m.payee !== undefined) {
+      await this.db
+        .query(`UPDATE ${this.n.reservations} SET action = $2, payee = $3 WHERE id = $1::uuid`, [id, m.action ?? null, m.payee ?? null])
+        .catch(() => undefined);
+    }
+    return id;
+  }
+
+  /** Reservations still pending or counted as spent under `key` in `currency`, oldest first (`revocationReport`). */
+  async openReservations(key: string, currency: string, opts: { limit?: number } = {}): Promise<OpenReservation[]> {
+    validateKey(key);
+    validateCurrency(currency);
+    const limit = positiveInt('limit', opts.limit, 1000);
+    const rows = rowsOf(
+      await this.db.query(
+        `SELECT id::text AS id, state, mandate_keys, currency, amount, created_at, action, payee
+           FROM ${this.n.reservations}
+          WHERE state IN ('pending', 'expired_spent') AND mandate_keys @> ARRAY[$1::text] AND currency = $2
+          ORDER BY created_at, id LIMIT $3::integer`,
+        [key, currency, limit],
+      ),
+    );
+    return rows.map((r) => ({
+      id: String(r.id),
+      state: r.state as OpenReservation['state'],
+      amount: { value: toSafeInteger(r.amount, 'amount'), currency: String(r.currency) },
+      keys: (r.mandate_keys as string[]).map(String),
+      createdAt: new Date(r.created_at as string | number | Date),
+      ...(r.action ? { action: String(r.action) } : {}),
+      ...(r.payee ? { payee: String(r.payee) } : {}),
+    }));
   }
 
   async commit(reservationId: string): Promise<void> {

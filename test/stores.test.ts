@@ -67,7 +67,7 @@ const uniq = (label: string) => `${label}-${randomUUID()}`;
 
 type SharedLedger = SpendingLedger & {
   spent(key: string, currency: string): Promise<number>;
-  reserve(entries: LedgerEntry[], amount: { value: number; currency: string }): Promise<string | null>;
+  reserve(entries: LedgerEntry[], amount: { value: number; currency: string }, meta?: { action?: string; payee?: string }): Promise<string | null>;
   settle(id: string, action: 'commit' | 'release'): Promise<string>;
   sweepExpired(opts?: { limit?: number }): Promise<number>;
   reconcile(id: string, outcome: 'executed' | 'not_executed'): Promise<string>;
@@ -422,6 +422,40 @@ function contract(name: string, enabled: boolean, backend: () => Backend) {
       expect(await a.reconcile(randomUUID(), 'not_executed')).toBe('unknown');
       expect(await a.reconcile('nope', 'not_executed')).toBe('unknown');
       await expect(a.reconcile(done, 'maybe' as 'executed')).rejects.toThrow();
+    });
+
+    it('lists the reservations still open under a key, with what they are for, and drops them once settled', async () => {
+      const [a, b] = await backend().ledgers();
+      const k = uniq('open');
+      const other = uniq('other');
+      const first = await a.reserve([{ key: k }, { key: other }], EUR(1200), { action: 'payments.transfer', payee: 'shop.example' });
+      const second = await b.reserve([{ key: k }], EUR(300));
+      const elsewhere = await b.reserve([{ key: other }], EUR(5));
+      const dollars = await a.reserve([{ key: k }], { value: 7, currency: 'USD' });
+      expect([first, second, elsewhere, dollars].every(Boolean)).toBe(true);
+      const open = await b.openReservations!(k, 'EUR');
+      // Oldest first; two reservations made in the same millisecond may come in either order.
+      expect(open.map((r) => r.id).sort()).toEqual([first, second].sort());
+      const one = open.find((r) => r.id === first)!;
+      expect(one).toMatchObject({ state: 'pending', amount: EUR(1200), action: 'payments.transfer', payee: 'shop.example' });
+      expect(one.keys.sort()).toEqual([k, other].sort());
+      expect(one.createdAt).toBeInstanceOf(Date);
+      expect(open.find((r) => r.id === second)!.action).toBeUndefined();
+      await a.commit(first!);
+      await b.release(second!);
+      expect(await a.openReservations!(k, 'EUR')).toEqual([]);
+      expect((await a.openReservations!(k, 'USD')).map((r) => r.id)).toEqual([dollars]);
+    });
+
+    it('keeps a reservation counted as spent by the sweep open until it is reconciled', async () => {
+      const [a] = await backend().ledgers({ pendingTtlSeconds: 0.05 });
+      const k = uniq('stale');
+      const stale = await a.reserve([{ key: k }], EUR(40), { payee: 'shop.example' });
+      await sleep(120);
+      expect(await a.sweepExpired()).toBeGreaterThanOrEqual(1);
+      expect(await a.openReservations!(k, 'EUR')).toMatchObject([{ id: stale, state: 'expired_spent', payee: 'shop.example' }]);
+      await a.reconcile(stale!, 'not_executed');
+      expect(await a.openReservations!(k, 'EUR')).toEqual([]);
     });
 
     it('settles each reservation once when sweeps race commits', async () => {

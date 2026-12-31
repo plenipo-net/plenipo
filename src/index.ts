@@ -58,7 +58,15 @@ export {
   type RevocationRegistry,
   type SpendCheckpoints,
   type SpendingLedger,
+  type ReservationMeta,
+  type OpenReservation,
 } from './registry.js';
+export {
+  revocationReport,
+  type MandateRevocationReport,
+  type MandateRevocationEntry,
+  type MandateRevocationReportOptions,
+} from './revocation-report.js';
 export { canonicalize, mandateHash, sha256 } from './encoding.js';
 export { resolveSigningKey, verifyX5c, TrustError, type TrustConfig, type ResolvedKey } from './trust.js';
 export {

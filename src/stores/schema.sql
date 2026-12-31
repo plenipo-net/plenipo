@@ -1,10 +1,10 @@
--- Plenipo shared stores, schema version 4.
+-- Plenipo shared stores, schema version 5.
 CREATE TABLE IF NOT EXISTS plenipo_schema_meta (
   id INTEGER PRIMARY KEY CHECK (id = 1),
   version INTEGER NOT NULL
 );
 
-INSERT INTO plenipo_schema_meta (id, version) VALUES (1, 4) ON CONFLICT (id) DO NOTHING;
+INSERT INTO plenipo_schema_meta (id, version) VALUES (1, 5) ON CONFLICT (id) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS plenipo_ledger (
   mandate_key TEXT COLLATE "C" NOT NULL CHECK (length(mandate_key) BETWEEN 1 AND 256),
@@ -26,7 +26,9 @@ CREATE TABLE IF NOT EXISTS plenipo_reservations (
   expires_at TIMESTAMPTZ NOT NULL,
   settled_at TIMESTAMPTZ,
   released_by TEXT CHECK (released_by IN ('release', 'reconcile')),
-  corrected_at TIMESTAMPTZ
+  corrected_at TIMESTAMPTZ,
+  action TEXT CHECK (action IS NULL OR length(action) BETWEEN 1 AND 256),
+  payee TEXT CHECK (payee IS NULL OR length(payee) BETWEEN 1 AND 256)
 );
 
 CREATE INDEX IF NOT EXISTS plenipo_reservations_pending_idx ON plenipo_reservations (expires_at) WHERE state = 'pending';
@@ -53,10 +55,18 @@ BEGIN
   IF (SELECT version FROM plenipo_schema_meta WHERE id = 1) < 4 THEN
     UPDATE plenipo_schema_meta SET version = 4 WHERE id = 1;
   END IF;
+  -- Version 4 to 5: what a reservation is for, for revocationReport.
+  IF (SELECT version FROM plenipo_schema_meta WHERE id = 1) < 5 THEN
+    ALTER TABLE plenipo_reservations ADD COLUMN IF NOT EXISTS action TEXT CHECK (action IS NULL OR length(action) BETWEEN 1 AND 256);
+    ALTER TABLE plenipo_reservations ADD COLUMN IF NOT EXISTS payee TEXT CHECK (payee IS NULL OR length(payee) BETWEEN 1 AND 256);
+    UPDATE plenipo_schema_meta SET version = 5 WHERE id = 1;
+  END IF;
 END
 $plenipo$;
 
 SELECT plenipo_schema_upgrade();
+
+CREATE INDEX IF NOT EXISTS plenipo_reservations_open_keys_idx ON plenipo_reservations USING GIN (mandate_keys) WHERE state IN ('pending', 'expired_spent');
 
 CREATE TABLE IF NOT EXISTS plenipo_nonces (
   namespace TEXT NOT NULL,
