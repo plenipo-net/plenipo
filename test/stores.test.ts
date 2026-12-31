@@ -434,11 +434,13 @@ function contract(name: string, enabled: boolean, backend: () => Backend) {
       const dollars = await a.reserve([{ key: k }], { value: 7, currency: 'USD' });
       expect([first, second, elsewhere, dollars].every(Boolean)).toBe(true);
       const open = await b.openReservations!(k, 'EUR');
-      expect(open.map((r) => r.id)).toEqual([first, second]);
-      expect(open[0]).toMatchObject({ state: 'pending', amount: EUR(1200), action: 'payments.transfer', payee: 'shop.example' });
-      expect(open[0].keys.sort()).toEqual([k, other].sort());
-      expect(open[0].createdAt).toBeInstanceOf(Date);
-      expect(open[1].action).toBeUndefined();
+      // Oldest first; two reservations made in the same millisecond may come in either order.
+      expect(open.map((r) => r.id).sort()).toEqual([first, second].sort());
+      const one = open.find((r) => r.id === first)!;
+      expect(one).toMatchObject({ state: 'pending', amount: EUR(1200), action: 'payments.transfer', payee: 'shop.example' });
+      expect(one.keys.sort()).toEqual([k, other].sort());
+      expect(one.createdAt).toBeInstanceOf(Date);
+      expect(open.find((r) => r.id === second)!.action).toBeUndefined();
       await a.commit(first!);
       await b.release(second!);
       expect(await a.openReservations!(k, 'EUR')).toEqual([]);
