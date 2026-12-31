@@ -1001,7 +1001,10 @@ export async function verifyAuthorization(
         const periods = mandates.flatMap((m) =>
           PERIOD_LIMITS.filter((k) => m.limits?.[k] !== undefined).map((k) => ({ key: periodLedgerKey(m, k, now), total: m.limits![k] })),
         );
-        const r = await opts.ledger.reserve([...totals, ...periods], inv.amount);
+        const r = await opts.ledger.reserve([...totals, ...periods], inv.amount, {
+          action: inv.action,
+          ...(inv.counterparty !== undefined ? { payee: inv.counterparty } : {}),
+        });
         if (r === null) {
           // The ledger does not say which limit refused, so the totals are read again: a payment they refuse too
           // has no later period to wait for. Read only: the answer is DENY either way, and only its code can

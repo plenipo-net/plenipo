@@ -13,7 +13,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { sha256 } from '../encoding.js';
 import type { MandateRequestSession } from '../openid4vp.js';
-import type { LedgerEntry, NonceStore, SpendingLedger } from '../registry.js';
+import { cleanMeta, type LedgerEntry, type NonceStore, type OpenReservation, type ReservationMeta, type SpendingLedger } from '../registry.js';
 import type { Amount } from '../types.js';
 import {
   idempotencyDuration,
@@ -135,7 +135,14 @@ for i = 1, n do redis.call('HINCRBY', KEYS[2], fields[i], amount) end
 local expires = now + tonumber(ARGV[3])
 redis.call('HSET', KEYS[3], 'state', 'pending', 'currency', currency, 'amount', ARGV[2],
   'keys', cjson.encode(fields), 'created', now, 'expires', expires)
+local action, payee = ARGV[6 + 2 * n], ARGV[7 + 2 * n]
+if action and action ~= '' then redis.call('HSET', KEYS[3], 'action', action) end
+if payee and payee ~= '' then redis.call('HSET', KEYS[3], 'payee', payee) end
 redis.call('ZADD', KEYS[4], expires, ARGV[4])
+-- Open index (KEYS[6]): one member per ledger field, "<field>\0<id>", for openReservations.
+if KEYS[6] then
+  for i = 1, n do redis.call('ZADD', KEYS[6], 0, fields[i] .. '\\0' .. ARGV[4]) end
+end
 return 1
 `);
 
@@ -156,6 +163,9 @@ local function apply(d_pending, d_committed, to_state, retention, id, keep)
   end
   redis.call('HSET', KEYS[3], 'state', to_state, 'settled', now)
   redis.call('ZREM', KEYS[4], id)
+  if KEYS[6] and to_state ~= 'expired_spent' then
+    for _, f in ipairs(fields) do redis.call('ZREM', KEYS[6], f .. '\\0' .. id) end
+  end
   if keep then
     redis.call('ZADD', KEYS[5], now, id)
   else
@@ -246,6 +256,10 @@ return c + p
 `);
 
 const HGETALL = new Script(`return redis.call('HGETALL', KEYS[1])`);
+// KEYS: open index. ARGV: min, max (exclusive lexicographic bounds).
+const OPEN_LIST = new Script(`return redis.call('ZRANGEBYLEX', KEYS[1], ARGV[1], ARGV[2])`);
+const ZREM = new Script(`return redis.call('ZREM', KEYS[1], ARGV[1])`);
+const HMGET_META = new Script(`return redis.call('HMGET', KEYS[1], 'action', 'payee')`);
 const GET = new Script(`return redis.call('GET', KEYS[1])`);
 const DEL = new Script(`return redis.call('DEL', KEYS[1])`);
 const HSETNX = new Script(`return redis.call('HSETNX', KEYS[1], ARGV[1], ARGV[2])`);
@@ -288,7 +302,7 @@ export class RedisSpendingLedger implements SpendingLedger {
   }
 
   private keys(id: string): string[] {
-    return [`${this.tag}:committed`, `${this.tag}:pending`, `${this.tag}:res:${id}`, `${this.tag}:expiry`, `${this.tag}:unresolved`];
+    return [`${this.tag}:committed`, `${this.tag}:pending`, `${this.tag}:res:${id}`, `${this.tag}:expiry`, `${this.tag}:unresolved`, `${this.tag}:open`];
   }
 
   async spent(key: string, currency: string): Promise<number> {
@@ -298,14 +312,53 @@ export class RedisSpendingLedger implements SpendingLedger {
     return toSafeInteger(r, 'spent');
   }
 
-  async reserve(entries: LedgerEntry[], amount: Amount): Promise<string | null> {
+  async reserve(entries: LedgerEntry[], amount: Amount, meta?: ReservationMeta): Promise<string | null> {
     validateAmount(amount);
     const { keys, totals } = normalizeEntries(entries);
     const id = randomUUID();
     const args = [amount.currency, String(amount.value), String(this.ttlMs), id, String(keys.length)];
     keys.forEach((k, i) => args.push(k, totals[i] === null ? '' : String(totals[i])));
+    const m = cleanMeta(meta);
+    args.push(m.action ?? '', m.payee ?? '');
     const r = await RESERVE.run(this.redis, this.keys(id), args);
     return Number(r) === 1 ? id : null;
+  }
+
+  /**
+   * Reservations still pending or counted as spent under `key` in `currency`, oldest first (`revocationReport`).
+   * Reservations made before 0.19 are not in the index and are not listed.
+   */
+  async openReservations(key: string, currency: string, opts: { limit?: number } = {}): Promise<OpenReservation[]> {
+    validateKey(key);
+    validateCurrency(currency);
+    const limit = positiveInt('limit', opts.limit, 1000);
+    const field = `${currency}:${key}`;
+    const members = await OPEN_LIST.run(this.redis, [`${this.tag}:open`], [`(${field}\0`, `(${field}\u0001`]);
+    if (!Array.isArray(members)) return [];
+    const out: OpenReservation[] = [];
+    for (const member of members) {
+      const id = String(member).slice(field.length + 1);
+      if (!isReservationId(id)) continue;
+      const info = await this.reservation(id);
+      if (info?.state !== 'pending' && info?.state !== 'expired_spent') {
+        // Settled or gone: a stale index member, dropped on the way.
+        await ZREM.run(this.redis, [`${this.tag}:open`], [String(member)]);
+        continue;
+      }
+      const h = await HMGET_META.run(this.redis, [`${this.tag}:res:${id}`], []);
+      const [action, payee] = Array.isArray(h) ? h.map((x) => (x === null || x === undefined || x === false ? undefined : String(x))) : [];
+      out.push({
+        id,
+        state: info.state,
+        amount: { value: info.amount, currency: info.currency },
+        keys: info.keys,
+        createdAt: info.createdAt,
+        ...(action ? { action } : {}),
+        ...(payee ? { payee } : {}),
+      });
+    }
+    out.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1));
+    return out.slice(0, limit);
   }
 
   async commit(reservationId: string): Promise<void> {

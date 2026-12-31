@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- `revocationReport(mandate, { ledger, idempotency })`: after a revocation, the reservations still open under
+  the mandate (and so under its sub-agents), oldest first, with amount, payee, action and time, the total, and
+  `outcome_unknown` for those counted as spent by a sweep or held by an idempotency attempt of unknown outcome.
+  Read only. Ledgers record what a reservation is for (`reserve(entries, amount, meta?)`, `ReservationMeta`,
+  passed by the verifier) and list open reservations with the optional `openReservations(key, currency)`: the
+  in-memory, Postgres and Redis ledgers have it; a ledger without it makes the report `unavailable`. Postgres
+  schema version 5: two nullable columns (`action`, `payee`) and an index, added in place on upgrade. Reservations
+  made before this version carry no payee, and the Redis ledger does not list them. The Java verifier does not
+  record the metadata yet.
 - Similar payments (`similarPayments`, off by default, #202): a second record of each payment without the
   arguments (root mandate, action, payee, account, amount), and a wallet confirmation asked for a payment that
   matches one held within its window (`CONFIRMATION_REQUIRED`, then the confirmation of `limits.confirm_above`).

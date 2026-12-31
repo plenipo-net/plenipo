@@ -430,6 +430,30 @@ bound no shorter than how long your service reuses a signed token
 skew, or honest lists get refused. It applies only to mandate lists the service
 signs itself, never to PID or attestation status lists.
 
+### What may still happen after a revocation
+
+A revocation stops new payments. Payments allowed just before it may still be running, or may have run without
+the service learning the outcome. `revocationReport(mandate, { ledger, idempotency })` lists them: the
+reservations still open under the mandate, oldest first, with amount, payee, action and time, and
+`outcome_unknown` for those a sweep counted as spent or whose idempotency attempt has an unknown outcome. Every
+mandate of a chain is a key of the reservations made under it, so a report on a root covers its sub-agents. It
+reads only; nothing is released.
+
+```ts
+import { revocationReport } from 'plenipo';
+
+const report = await revocationReport(mandate, { ledger, idempotency });
+// { open: [{ reservation, state: 'pending', amount: { value: 4120, currency: 'EUR' }, payee: 'acquaviva.example',
+//            action: 'payments.transfer', reserved_at: '2027-01-04T09:12:03.000Z', outcome_unknown: false }, …],
+//   total_open: { value: 29120, currency: 'EUR' }, … }
+```
+
+The ledger keeps what each reservation is for (`ReservationMeta`, passed by the verifier) and lists them with
+`openReservations(key, currency)`: the in-memory, Postgres (schema version 5, which adds two columns and an index
+on the next `migratePostgres`) and Redis ledgers have it. A ledger without it makes the report answer
+`open: 'unavailable'`, as does a mandate without limits, under which nothing is reserved. Reservations made
+before 0.19 carry no payee, and the Redis ledger does not list them at all.
+
 ### Status lists from mirrors
 
 A list that cannot be fetched is a denial, so every call that needs a fresh
