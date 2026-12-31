@@ -349,6 +349,14 @@ party declared that it moves none.
   relying party's duplicate window when executed, freed when the payment certainly did not run, and settled
   by the reconciliation of the spending reservation. The retry of one intention with the same `idem` is
   answered by step 9 and never reaches this check. A new root approved by the person starts a new scope.
+- **Similar payments.** The relying party MAY keep a second record without the arguments, under the hash of the
+  canonical JSON of `{ "typ": "plenipo-similar", "root": <as above>, "action", "counterparty"?, "account"?,
+  "amount": { "value", "currency" } }`, where `account` is the IBAN the relying party pays when it names one.
+  A payment whose record is held by an attempt that executed, is running or has an unknown outcome needs the
+  wallet confirmation of section 6.2, and is refused without it with `CONFIRMATION_REQUIRED`: the same invoice
+  entered twice under two references, which the duplicate record lets through. The record has the same life
+  as a duplicate record, in its own window; a payment allowed with a confirmation leaves the earlier record
+  in place. An exact duplicate is still refused with `DUPLICATE_SUSPECTED`.
 - **Narrow mandates.** A relying party MAY refuse, with `MANDATE_TOO_BROAD`, a payment under a chain in which
   no mandate restricts counterparties, no mandate sets a total limit, or a mandate names counterparties by
   wildcard; and, with `COUNTERPARTY_NOT_PERMITTED`, a counterparty with a punycode (`xn--`) label, which a

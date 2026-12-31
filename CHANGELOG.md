@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Similar payments (`similarPayments`, off by default, #202): a second record of each payment without the
+  arguments (root mandate, action, payee, account, amount), and a wallet confirmation asked for a payment that
+  matches one held within its window (`CONFIRMATION_REQUIRED`, then the confirmation of `limits.confirm_above`).
+  It catches the same invoice entered twice in accounting under two numbers, which `duplicates` lets through,
+  while wanted repeats pass with the person's confirmation. `decision.similar` is ended like `decision.duplicate`,
+  by the gateway and the MCP guard too; `similarPaymentScope` gives the key; `strict` and
+  `productionConfigProblems` report an in-memory store. In the TypeScript library and the Java verifier, where
+  `Decision` gains a last component `similar`. The `server/` configuration does not expose it yet.
 - Catalog entries take `confirm: "always"` (#199): every call of an action such an entry covers needs a wallet
   confirmation, whatever its amount, for actions that cannot be undone (adding a payee, changing an IBAN, closing
   an account). It applies under every root, including roots that name no catalog, and every held catalog version

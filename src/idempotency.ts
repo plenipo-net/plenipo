@@ -114,6 +114,27 @@ export function duplicateScope(rootMandateHash: string, fingerprint: string): st
 }
 
 /**
+ * The key under which a similar-payment store (`VerifyOptions.similarPayments`) remembers a payment: bound to
+ * the root mandate and to the action, payee, account and amount, without the arguments, so the same bill paid
+ * under two references meets the same record.
+ */
+export function similarPaymentScope(
+  rootMandateHash: string,
+  p: { action: string; counterparty?: string; account?: string; amount: { value: number; currency: string } },
+): string {
+  return sha256(
+    canonicalize({
+      typ: 'plenipo-similar',
+      root: rootMandateHash,
+      action: p.action,
+      ...(p.counterparty !== undefined ? { counterparty: p.counterparty } : {}),
+      ...(p.account !== undefined ? { account: p.account } : {}),
+      amount: { value: p.amount.value, currency: p.amount.currency },
+    }),
+  );
+}
+
+/**
  * What an attempt does, for comparing attempts that share a key: action, counterparty, amount and the
  * argument hash. Nonce and `iat` are left out, since every attempt has its own.
  */

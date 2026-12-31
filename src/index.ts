@@ -16,6 +16,7 @@ export {
   InMemoryIdempotencyStore,
   idempotencyScope,
   duplicateScope,
+  similarPaymentScope,
   requestFingerprint,
   newIdempotencyKey,
   IDEMPOTENCY_KEY_RE,

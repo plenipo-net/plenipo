@@ -23,7 +23,9 @@ public record Decision(
     String operationReservation,
     Attempt idempotency,
     Attempt duplicate,
-    Map<String, Object> payeeAccount) {
+    Map<String, Object> payeeAccount,
+    /** The attempt holding the similar-payment record, when the service keeps that store; ended like {@code duplicate}. */
+    Attempt similar) {
 
     /** An attempt holding an idempotency key or a duplicate record. */
     public record Attempt(String key, String attempt) {}
@@ -33,6 +35,6 @@ public record Decision(
     }
 
     static Decision deny(Deny d, Map<String, Object> invocation) {
-        return new Decision("DENY", d.code, d.getMessage(), d.at, d.detail, invocation, null, null, null, null, null, null, null, null);
+        return new Decision("DENY", d.code, d.getMessage(), d.at, d.detail, invocation, null, null, null, null, null, null, null, null, null);
     }
 }
