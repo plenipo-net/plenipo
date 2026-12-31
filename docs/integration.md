@@ -512,6 +512,7 @@ const gateway = createGateway({ routes, verify, downstream });
 | --- | --- | --- |
 | `requireIdempotency` | a call that moves money without `idem` | `IDEMPOTENCY_REQUIRED` (400) |
 | `duplicates` | the same payment (root mandate, action, payee, amount, arguments) while a record is held | `DUPLICATE_SUSPECTED` (409) |
+| `similarPayments` | without a wallet confirmation, a payment to the same payee and account for the same amount as one held, whatever the arguments | `CONFIRMATION_REQUIRED` (403) |
 | `strict` | an incomplete `expected`; on payments: no `idem`, missing stores, no payee list or total in the chain, wildcard payees | `CONFIGURATION`, `IDEMPOTENCY_REQUIRED`, `MANDATE_TOO_BROAD` (403) |
 | `strict` | punycode payees, unless `allowPunycodeCounterparties` | `COUNTERPARTY_NOT_PERMITTED` |
 
@@ -529,6 +530,26 @@ scope. The MCP guard and the gateway end the
 duplicate record with the outcome of the call, as they do the idempotency key;
 a service that calls `verifyAuthorization` itself ends `decision.duplicate`
 on the `duplicates` store.
+
+`duplicates` cannot catch the same invoice entered twice in accounting under two
+numbers: the arguments differ, so the two payments differ. `similarPayments`
+keeps a second record without the arguments (root mandate, action, payee,
+account, amount) and answers a payment that matches one held with
+`CONFIRMATION_REQUIRED`; the agent then presents a confirmation built with
+`createPaymentConfirmation`, the one of `limits.confirm_above`. Wanted repeats
+(rent, fees, subscriptions) pass with one tap; an exact duplicate stays
+`DUPLICATE_SUSPECTED`. The window is the retention of its own store, for example
+30 days:
+
+```ts
+similarPayments: new RedisIdempotencyStore(redis, { prefix: 'plenipo-similar', retentionSeconds: 30 * 86400 }),
+```
+
+The gateway and the MCP guard end `decision.similar` like `decision.duplicate`.
+When the invoice has an identifier that does not change (in Italy, the SdI
+identifier of an electronic invoice), put it in the arguments: `duplicates` then
+catches the same invoice exactly. Each verifier sees only its own records, so a
+payment repeated through another bank is not seen.
 
 ### Payee accounts
 

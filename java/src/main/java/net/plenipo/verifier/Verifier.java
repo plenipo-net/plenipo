@@ -41,7 +41,7 @@ public final class Verifier {
         } catch (Deny d) {
             return Decision.deny(d, d instanceof DenyAfterInvocation ? ((DenyAfterInvocation) d).invocation : null);
         } catch (RuntimeException e) {
-            return new Decision("DENY", "INTERNAL", "the request could not be processed", null, String.valueOf(e), null, null, null, null, null, null, null, null, null);
+            return new Decision("DENY", "INTERNAL", "the request could not be processed", null, String.valueOf(e), null, null, null, null, null, null, null, null, null, null);
         }
     }
 
@@ -347,11 +347,25 @@ public final class Verifier {
         }
 
         String reservation = null, operationReservation = null;
-        Decision.Attempt dup = null;
+        Decision.Attempt dup = null, sim = null;
         try {
             if (o.duplicates != null && movesMoney) {
                 String fp = requestFingerprint(inv);
                 dup = claimDuplicate(o.duplicates, duplicateScope(Encoding.mandateHash(mandates.get(0)), fp), fp, o.ledger, consumeNonce);
+            }
+            // 9c. Similar payments: same payee, account and amount within the window, any arguments, ask the person.
+            if (o.similarPayments != null && movesMoney && invAmount != null) {
+                String account = payeeAccount != null ? (String) payeeAccount.get("iban") : ex != null && ex.account instanceof String ? Scope.normalizeIban(ex.account) : null;
+                String key = similarPaymentScope(Encoding.mandateHash(mandates.get(0)), (String) inv.get("action"), (String) inv.get("counterparty"), account, invAmount);
+                sim = claimSimilar(o.similarPayments, key, o.ledger);
+                if (sim == null && confirmationKey == null) {
+                    Long r = o.nonces.retentionSeconds();
+                    if (r != null && r < MAX_CONFIRMATION_SECONDS + skew) throw new Deny("CONFIGURATION", "the nonce store forgets used confirmations before they expire");
+                    if (o.confirmation == null) {
+                        throw new Deny("CONFIRMATION_REQUIRED", "a payment to the same payee and account for the same amount ran under this mandate within the window: it needs a confirmation from the wallet");
+                    }
+                    confirmationKey = verifyConfirmation(o.confirmation, o, now, root, leaf, inv, true, payeeAccount);
+                }
             }
             // 10. One atomic reservation against every total and every limit per period of the chain.
             if (needsLedger && invAmount != null) {
@@ -379,6 +393,7 @@ public final class Verifier {
                 reservation = r;
                 if (idem != null) o.idempotency.attach(idem.key(), idem.attempt(), r);
                 if (dup != null) o.duplicates.attach(dup.key(), dup.attempt(), r);
+                if (sim != null) o.similarPayments.attach(sim.key(), sim.attempt(), r);
             }
             // 10b. One operation against every count of payments, in a unit of its own.
             if (countsOperations) {
@@ -393,6 +408,7 @@ public final class Verifier {
                 if (reservation == null) {
                     if (idem != null) o.idempotency.attach(idem.key(), idem.attempt(), r);
                     if (dup != null) o.duplicates.attach(dup.key(), dup.attempt(), r);
+                    if (sim != null) o.similarPayments.attach(sim.key(), sim.attempt(), r);
                 }
             }
             // 11. Replay, last; then the confirmation is spent.
@@ -409,9 +425,13 @@ public final class Verifier {
                 Decision.Attempt a = dup;
                 safely(x -> o.duplicates.finish(a.key(), a.attempt(), "not_executed", null), "");
             }
+            if (sim != null) {
+                Decision.Attempt a = sim;
+                safely(x -> o.similarPayments.finish(a.key(), a.attempt(), "not_executed", null), "");
+            }
             throw e;
         }
-        return new Decision("ALLOW", null, null, null, null, inv, mandates, root.principal(), root.pidIssuer(), reservation, operationReservation, idem, dup, payeeAccount);
+        return new Decision("ALLOW", null, null, null, null, inv, mandates, root.principal(), root.pidIssuer(), reservation, operationReservation, idem, dup, payeeAccount, sim);
     }
 
     private interface Runnable0 {
@@ -484,6 +504,43 @@ public final class Verifier {
         }
         consumeNonce.run();
         throw new Deny("DUPLICATE_SUSPECTED", "an identical payment under this mandate is running now");
+    }
+
+    /**
+     * Claims the similar-payment record for this attempt, or returns null when a payment like it ran, is running
+     * or may have run. An attempt of unknown outcome whose reservation was released did not run, and is freed.
+     */
+    private static Decision.Attempt claimSimilar(IdempotencyStore store, String key, SpendingLedger ledger) {
+        for (int round = 0; round < 3; round++) {
+            IdempotencyStore.Claim c = store.claim(key, key);
+            if (c.claimed()) return new Decision.Attempt(key, c.attempt());
+            IdempotencyStore.Held r = c.held();
+            if (r.state().equals("unknown") && r.reservation() != null && ledger != null) {
+                String state = ledger.reservationState(r.reservation());
+                if ("released".equals(state)) {
+                    store.resolve(key, "not_executed", r.attempt());
+                    continue;
+                }
+                if ("committed".equals(state)) store.resolve(key, "executed", r.attempt());
+            }
+            return null;
+        }
+        return null;
+    }
+
+    /** The record of a payment for similar-payment detection: payee, account and amount, without the arguments. */
+    public static String similarPaymentScope(String rootMandateHash, String action, String counterparty, String account, Map<?, ?> amount) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("typ", "plenipo-similar");
+        m.put("root", rootMandateHash);
+        m.put("action", action);
+        if (counterparty != null) m.put("counterparty", counterparty);
+        if (account != null) m.put("account", account);
+        Map<String, Object> a = new LinkedHashMap<>();
+        a.put("value", amount.get("value"));
+        a.put("currency", amount.get("currency"));
+        m.put("amount", a);
+        return Encoding.sha256(Encoding.canonicalize(m));
     }
 
     /** The scope of an idempotency key (section 5.1). */

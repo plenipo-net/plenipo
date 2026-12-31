@@ -303,6 +303,12 @@ export type Decision =
        */
       duplicate?: { key: string; attempt: string };
       /**
+       * Present when the service keeps a similar-payment store (`VerifyOptions.similarPayments`), the call
+       * moves money and no earlier payment like it held the record: the attempt that now holds it. The caller
+       * ends it on that store exactly as `duplicate`.
+       */
+      similar?: { key: string; attempt: string };
+      /**
        * RFC 7638 SHA-256 thumbprint of the PID holder key (`cnf.jwk`). Distinguishes people with the same
        * name; a wallet that uses a fresh key per PID copy yields a different value per copy.
        */

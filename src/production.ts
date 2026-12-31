@@ -53,6 +53,9 @@ export function productionConfigProblems(opts: Omit<VerifyOptions, 'expected'>, 
     if (opts.duplicates instanceof InMemoryIdempotencyStore) {
       add('duplicates', 'an in-memory duplicate store: the same payment through another instance is not recognised');
     }
+    if (opts.similarPayments instanceof InMemoryIdempotencyStore) {
+      add('similarPayments', 'an in-memory similar-payment store: a payment like one through another instance is not asked about');
+    }
     if (opts.revocation instanceof InMemoryRevocationRegistry) {
       add('revocation', 'an in-memory revocation registry: a revocation reaches only one instance and is lost on restart');
     }

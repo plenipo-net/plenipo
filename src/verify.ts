@@ -4,7 +4,7 @@ import { DelegationError, isSdJwtDelegation, verifyDelegateSdJwt, type Delegatio
 import { argsHash, chainHash } from './invocation.js';
 import { MAX_CONFIRMATION_SECONDS, nowSeconds } from './mandate.js';
 import { InMemoryNonceStore, InMemoryRevocationRegistry, InMemorySpendCheckpoints, InMemorySpendingLedger, type NonceStore, type RevocationRegistry, type SpendCheckpoints, type SpendingLedger } from './registry.js';
-import { duplicateScope, idempotencyScope, InMemoryIdempotencyStore, requestFingerprint, type IdempotencyRecord, type IdempotencyStore } from './idempotency.js';
+import { duplicateScope, idempotencyScope, similarPaymentScope, InMemoryIdempotencyStore, requestFingerprint, type IdempotencyRecord, type IdempotencyStore } from './idempotency.js';
 import type { RepresentationVerifyOptions } from './legal.js';
 import { findProfile, profileViolations, type LoadedCatalog } from './catalog.js';
 import { checkAttestationCertificates, checkAttestationStatus, checkPidStatus, RootError, verifyRoot, type EmandateVerifyOptions } from './root.js';
@@ -130,6 +130,17 @@ export interface VerifyOptions {
    * On ALLOW the decision carries `duplicate`, the attempt the caller must end like `idempotency`.
    */
   duplicates?: IdempotencyStore;
+  /**
+   * Remembers the payments this service ran by root mandate, action, counterparty, account and amount, without
+   * the arguments (`similarPaymentScope`), and asks for a wallet confirmation of a payment that matches one held
+   * (CONFIRMATION_REQUIRED, then the confirmation of `limits.confirm_above`): the same invoice entered twice in
+   * accounting under two numbers reaches the service as two payments with different remittance information,
+   * which `duplicates` lets through. Repeats that are wanted (rent, fees, subscriptions) pass with the person's
+   * confirmation. The store's `retentionSeconds` is the window; give this option its own store. Off by default,
+   * and optional under `strict`, since the right window depends on the service.
+   * On ALLOW the decision carries `similar`, the attempt the caller must end like `duplicate`.
+   */
+  similarPayments?: IdempotencyStore;
   /**
    * Policy for services that move money (default off). On every call it requires a complete `expected`
    * (action, counterparty, amount and args, `null` where the call has none). On calls that move money it
@@ -361,6 +372,24 @@ function actionAlwaysConfirmed(catalogs: LoadedCatalog[] | undefined, action: st
   return (catalogs ?? []).some((c) => c.payload.entries.some((e) => e.confirm === 'always' && anyActionCovers([e.action], action)));
 }
 
+/**
+ * True when the similar-payment store holds a payment that ran, is running or may have run for `key`. An
+ * attempt of unknown outcome whose ledger reservation was released did not run, and is freed on the way.
+ */
+async function similarHeld(store: IdempotencyStore, key: string, ledger: SpendingLedger | undefined): Promise<boolean> {
+  const record = await store.get(key);
+  if (!record) return false;
+  if (record.state === 'unknown' && record.reservation !== undefined && canLookUp(ledger)) {
+    const info = await ledger.reservation(record.reservation);
+    if (info?.state === 'released') {
+      await store.resolve(key, 'not_executed', record.attempt);
+      return false;
+    }
+    if (info?.state === 'committed') await store.resolve(key, 'executed', record.attempt);
+  }
+  return true;
+}
+
 /** True when a host name has a punycode label (`xn--`). */
 function hasPunycodeLabel(host: string): boolean {
   return host.split('.').some((label) => label.startsWith('xn--'));
@@ -486,6 +515,7 @@ export async function verifyAuthorization(
           opts.ledger instanceof InMemorySpendingLedger && 'ledger',
           opts.idempotency instanceof InMemoryIdempotencyStore && 'idempotency',
           opts.duplicates instanceof InMemoryIdempotencyStore && 'duplicates',
+          opts.similarPayments instanceof InMemoryIdempotencyStore && 'similarPayments',
           opts.revocation instanceof InMemoryRevocationRegistry && 'revocation',
           opts.statusRecheck?.checkpoints instanceof InMemorySpendCheckpoints && 'statusRecheck.checkpoints',
         ].filter((x): x is string => typeof x === 'string');
@@ -777,7 +807,19 @@ export async function verifyAuthorization(
     // An action that a catalog this service holds marks `confirm: "always"` needs a confirmation on every call,
     // whatever its amount and whatever catalog the root names, or none: irreversibility belongs to the action.
     const alwaysConfirm = actionAlwaysConfirmed(opts.catalogs, inv.action);
-    if (aboveThreshold || alwaysConfirm) {
+    // A payment like one that ran within the window (same payee, account and amount, any arguments) asks the
+    // person. Read here, claimed atomically at step 7c, where a payment that raced past this read is refused.
+    const similarKey =
+      opts.similarPayments && !noMoney && inv.amount !== undefined
+        ? similarPaymentScope(mandateHash(mandates[0]), {
+            action: inv.action,
+            counterparty: inv.counterparty,
+            account: payeeAccount?.iban ?? (typeof ex?.account === 'string' ? normalizeIban(ex.account) : undefined),
+            amount: inv.amount,
+          })
+        : undefined;
+    const similarSeen = similarKey !== undefined && (await similarHeld(opts.similarPayments!, similarKey, opts.ledger));
+    if (aboveThreshold || alwaysConfirm || similarSeen) {
       const retention = opts.nonces.retentionSeconds;
       if (typeof retention === 'number' && retention < MAX_CONFIRMATION_SECONDS + skew) {
         throw new Deny('CONFIGURATION', 'the nonce store forgets used confirmations before they expire');
@@ -787,7 +829,9 @@ export async function verifyAuthorization(
           'CONFIRMATION_REQUIRED',
           aboveThreshold
             ? `amount ${inv.amount!.value} is above the confirmation threshold ${confirmAbove} (minor units of ${inv.amount!.currency}): it needs a confirmation from the wallet`
-            : `action ${inv.action} always needs a confirmation from the wallet at this service`,
+            : alwaysConfirm
+              ? `action ${inv.action} always needs a confirmation from the wallet at this service`
+              : 'a payment to the same payee and account for the same amount ran under this mandate within the window: it needs a confirmation from the wallet',
         );
       }
       const payment = !noMoney && inv.amount !== undefined;
@@ -933,12 +977,22 @@ export async function verifyAuthorization(
     let reservation: string | undefined;
     let operationReservation: string | undefined;
     let dup: { key: string; attempt: string } | undefined;
+    let sim: { key: string; attempt: string } | undefined;
     try {
       // 7b. Duplicates: the same payment under the same approval, whatever the agent, nonce or idempotency key.
       //     After idempotency, so the retry of an executed call is answered ALREADY_EXECUTED.
       if (opts.duplicates && movesMoney) {
         const fp = requestFingerprint(inv);
         dup = await claimDuplicate(opts.duplicates, duplicateScope(mandateHash(mandates[0]), fp), fp, opts.ledger, consumeNonce);
+      }
+      // 7c. Similar payments: the record of this payment, for the next one like it. A payment that started after
+      //     the read of step 6c and holds the record now is answered as that read would have been.
+      if (similarKey !== undefined && movesMoney) {
+        const claimed = await opts.similarPayments!.claim(similarKey, similarKey);
+        if (claimed.claimed) sim = { key: similarKey, attempt: claimed.attempt };
+        else if (!confirmation) {
+          throw new Deny('CONFIRMATION_REQUIRED', 'a payment to the same payee and account for the same amount is running under this mandate: it needs a confirmation from the wallet');
+        }
       }
       // 8. Atomic reservation against every total and every limit per period in the chain: one reservation, so
       //    the caller settles one id and a payment that did not run leaves its period too.
@@ -964,6 +1018,7 @@ export async function verifyAuthorization(
         reservation = r;
         if (idem) await opts.idempotency!.attach(idem.key, idem.attempt, r);
         if (dup) await opts.duplicates!.attach(dup.key, dup.attempt, r);
+        if (sim) await opts.similarPayments!.attach(sim.key, sim.attempt, r);
       }
       // 8b. One operation reserved against every count limit in the chain, in a unit of its own.
       if (countsOperations && opts.ledger) {
@@ -975,6 +1030,7 @@ export async function verifyAuthorization(
         if (!reservation) {
           if (idem) await opts.idempotency!.attach(idem.key, idem.attempt, r);
           if (dup) await opts.duplicates!.attach(dup.key, dup.attempt, r);
+          if (sim) await opts.similarPayments!.attach(sim.key, sim.attempt, r);
         }
       }
       // 9. Replay. Checked last, so a denied invocation does not burn its nonce.
@@ -992,6 +1048,7 @@ export async function verifyAuthorization(
       if (operationReservation && ledger) await Promise.resolve().then(() => ledger.release(operationReservation!)).catch(() => undefined);
       if (idem && store) await store.finish(idem.key, idem.attempt, 'not_executed').catch(() => undefined);
       if (dup && opts.duplicates) await opts.duplicates.finish(dup.key, dup.attempt, 'not_executed').catch(() => undefined);
+      if (sim && opts.similarPayments) await opts.similarPayments.finish(sim.key, sim.attempt, 'not_executed').catch(() => undefined);
       throw e;
     }
 
@@ -1012,6 +1069,7 @@ export async function verifyAuthorization(
       ...(confirmation ? { confirmation: { mandate_id: confirmation.mandate.id, approved_at: confirmation.approvedAt } } : {}),
       ...(idem ? { idempotency: idem } : {}),
       ...(dup ? { duplicate: dup } : {}),
+      ...(sim ? { similar: sim } : {}),
       // Never throws: the reservation above must not be left behind by an identifier for policy engines.
       ...(root.holderJwk ? await calculateJwkThumbprint(root.holderJwk, 'sha256').then((t) => ({ pid_holder_jkt: t }), () => ({})) : {}),
     };

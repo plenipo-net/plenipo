@@ -769,6 +769,7 @@ export function createGateway(opts: GatewayOptions): Gateway {
   }
 
   const duplicates: IdempotencyStore | undefined = opts.verify.duplicates;
+  const similar: IdempotencyStore | undefined = opts.verify.similarPayments;
 
   /**
    * Ends the attempts holding the idempotency key and the duplicate record. A store that fails leaves them
@@ -777,6 +778,9 @@ export function createGateway(opts: GatewayOptions): Gateway {
   async function finishAttempt(decision: AllowDecision, outcome: AttemptOutcome, result?: string): Promise<void> {
     if (decision.duplicate && duplicates) {
       await duplicates.finish(decision.duplicate.key, decision.duplicate.attempt, outcome).catch((e) => reportError(e, 'duplicates'));
+    }
+    if (decision.similar && similar) {
+      await similar.finish(decision.similar.key, decision.similar.attempt, outcome).catch((e) => reportError(e, 'similarPayments'));
     }
     if (!decision.idempotency || !idempotency) return;
     const { key, attempt } = decision.idempotency;

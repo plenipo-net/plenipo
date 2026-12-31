@@ -192,6 +192,7 @@ export function guardTool<Args>(handler: Handler<Args>, opts: GuardOptions<Args>
   const ledger = verifyOpts.ledger;
   const store = verifyOpts.idempotency;
   const duplicates = verifyOpts.duplicates;
+  const similar = verifyOpts.similarPayments;
   /**
    * Ends the attempts holding the idempotency key and the duplicate record. A store that fails leaves them in
    * progress, then unresolved: safe side.
@@ -200,6 +201,9 @@ export function guardTool<Args>(handler: Handler<Args>, opts: GuardOptions<Args>
     if (decision.decision !== 'ALLOW') return;
     if (decision.duplicate && duplicates) {
       await duplicates.finish(decision.duplicate.key, decision.duplicate.attempt, outcome).catch(() => undefined);
+    }
+    if (decision.similar && similar) {
+      await similar.finish(decision.similar.key, decision.similar.attempt, outcome).catch(() => undefined);
     }
     if (!decision.idempotency || !store) return;
     const { key, attempt } = decision.idempotency;

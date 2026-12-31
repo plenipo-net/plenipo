@@ -26,6 +26,7 @@ public final class VerifyOptions {
     Map<String, Object> confirmation;
     IdempotencyStore idempotency;
     IdempotencyStore duplicates;
+    IdempotencyStore similarPayments;
     boolean requireIdempotency;
     boolean checkPidStatus = true;
     boolean requirePidStatus = true;
@@ -64,6 +65,11 @@ public final class VerifyOptions {
     public VerifyOptions confirmation(Map<String, Object> v) { confirmation = v; return this; }
     public VerifyOptions idempotency(IdempotencyStore v) { idempotency = v; return this; }
     public VerifyOptions duplicates(IdempotencyStore v) { duplicates = v; return this; }
+    /**
+     * Records payments by root mandate, action, counterparty, account and amount, without the arguments, and asks
+     * for a wallet confirmation of a payment like one held within the store's retention (CONFIRMATION_REQUIRED).
+     */
+    public VerifyOptions similarPayments(IdempotencyStore v) { similarPayments = v; return this; }
     public VerifyOptions requireIdempotency(boolean v) { requireIdempotency = v; return this; }
     /** Check the PID status list when the PID has one. Default true; false only for offline tests. */
     public VerifyOptions checkPidStatus(boolean v) { checkPidStatus = v; return this; }
