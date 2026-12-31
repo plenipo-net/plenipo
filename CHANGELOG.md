@@ -13,6 +13,18 @@
   strings, such as `"12.50"` in the AP2 samples, with the same exactness as numbers: no sign, exponent, leading zeros
   or spaces, at most 32 characters, no more decimals than the currency has. Off by default, and the TS12 functions
   leave it off, since TS12 amounts are numbers. Needed for the AP2 spike (#156).
+- Revocation bounded in money (`statusRecheck`, off by default): for each mandate and currency the verifier keeps
+  a running total of every amount it is asked to verify, and the total at the last fresh read of the mandate's
+  status list. Before a payment that would take the total past that read by more than `afterSpend`, it reads the
+  list again. A revoked mandate then pays at most about `afterSpend` per currency before the revocation is seen,
+  also with payments in parallel or made to fail on purpose, while small payments on a quiet mandate keep using
+  the cache. Works with `maxStatusAgeSeconds`. Storage in `SpendCheckpoints` (atomic `add`, `get`, `set`), with
+  `InMemorySpendCheckpoints` for one process; `strict` and `productionConfigProblems` report the in-memory store
+  on a shared service. Idea from the cumulative offline amount of EMV cards.
+- `mandateStatusMaxSignedAgeSeconds` (off by default), and `maxSignedAgeSeconds` in `checkStatus`: a mandate status
+  list fetched now and signed longer ago is refused as `STATUS_UNAVAILABLE` and not cached, so an HTTP cache that
+  serves an old copy cannot restart its age. For lists the service signs itself; PID and attestation lists are not
+  affected. The Java verifier has no status list cache and reads the list on every call, so it needs neither.
 - Contributing: issue forms for implementation reports and independent reviews, `REVIEWS.md` listing outside
   reviews, implementations and citations as written, and the rule that a normative change brings at least one
   vector the new rule accepts and one it refuses.

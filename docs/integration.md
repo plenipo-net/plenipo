@@ -382,6 +382,54 @@ custom `statusFetcher` should pass the bound on.
 { method: 'POST', path: '/payments', action: 'payments.transfer', counterparty, amount, maxStatusAgeSeconds: 5 }
 ```
 
+A bound in seconds spends its reads on the wrong agent: one that pays a few
+times a day finds the list expired on almost every payment, while a stolen key
+that pays every few seconds gets many payments through on one read. A bound in
+money fixes that. With `statusRecheck`, the verifier keeps, for each mandate and
+currency, a running total of every amount it has been asked to verify, and the
+total at the last fresh read of the mandate's status list. Before a payment
+that would take the total past the last read by more than `afterSpend` (minor
+units of the invocation currency), it reads the list again. A revoked mandate
+then pays at most about `afterSpend` per currency before the verifier sees the
+revocation, however fast the agent pays, and small payments on a quiet mandate
+keep using the cache. It works together with `maxStatusAgeSeconds`: the list is
+read again when either says so.
+
+```ts
+import { InMemorySpendCheckpoints } from 'plenipo';
+
+const checkpoints = new InMemorySpendCheckpoints();
+await verifyAuthorization(chain, invocation, {
+  ...options,
+  maxStatusAgeSeconds: 30,
+  statusRecheck: { afterSpend: 20_000, checkpoints }, // 200 EUR
+  mandateStatusMaxSignedAgeSeconds: 120,
+});
+```
+
+The running total only grows. It counts the payment before the decision, so
+payments sent in parallel see each other, and it keeps counting payments that
+are refused later, released or not executed, so an agent cannot win room back
+by making payments fail. A shared store must make `add` atomic (Redis `INCRBY`,
+an `UPDATE ... RETURNING` in Postgres). The bound holds per store: instances
+that each keep an `InMemorySpendCheckpoints` multiply it by their number, and
+`strict` and `productionConfigProblems` report such a store unless the service
+runs as one process. A store that forgets a total or a read makes the next
+payment read the list again. A replayed invocation with a large amount, or a
+retry of a payment that already ran, can also cause a read before it is
+answered. The idea comes from the cumulative offline amount of EMV cards, after
+which a card must go online.
+
+A forced read asks HTTP caches for a fresh copy, but a cache that ignores
+`Cache-Control` can still serve an old one. `mandateStatusMaxSignedAgeSeconds`
+closes that gap: a mandate status list fetched now and signed longer ago is
+refused as `STATUS_UNAVAILABLE` and not cached. Use the two together. Choose the
+bound no shorter than how long your service reuses a signed token
+(`ManagedStatusList` re-signs at least once per `ttl`, 60 s by default;
+`publisherSource` every 5 s), plus the age HTTP caches may add and some clock
+skew, or honest lists get refused. It applies only to mandate lists the service
+signs itself, never to PID or attestation status lists.
+
 ### Status lists from mirrors
 
 A list that cannot be fetched is a denial, so every call that needs a fresh

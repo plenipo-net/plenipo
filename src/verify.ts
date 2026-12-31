@@ -3,7 +3,7 @@ import { mandateHash } from './encoding.js';
 import { DelegationError, isSdJwtDelegation, verifyDelegateSdJwt, type DelegationFormat } from './delegate-sdjwt.js';
 import { argsHash, chainHash } from './invocation.js';
 import { MAX_CONFIRMATION_SECONDS, nowSeconds } from './mandate.js';
-import { InMemoryNonceStore, InMemoryRevocationRegistry, InMemorySpendingLedger, type NonceStore, type RevocationRegistry, type SpendingLedger } from './registry.js';
+import { InMemoryNonceStore, InMemoryRevocationRegistry, InMemorySpendCheckpoints, InMemorySpendingLedger, type NonceStore, type RevocationRegistry, type SpendCheckpoints, type SpendingLedger } from './registry.js';
 import { duplicateScope, idempotencyScope, InMemoryIdempotencyStore, requestFingerprint, type IdempotencyRecord, type IdempotencyStore } from './idempotency.js';
 import type { RepresentationVerifyOptions } from './legal.js';
 import { findProfile, profileViolations, type LoadedCatalog } from './catalog.js';
@@ -86,6 +86,27 @@ export interface VerifyOptions {
    * the cache lifetime; `0` checks the origin on every call. Default: the cache decides.
    */
   maxStatusAgeSeconds?: number;
+  /**
+   * Reads a mandate's status list again once enough money has been asked for since the last read, whatever its
+   * age: `afterSpend` in minor units of the invocation currency. `checkpoints` keeps, per mandate and currency, a
+   * running total of every amount verified under the mandate that never goes down (refusals, releases and
+   * failures included), and the total at the last fresh read of the list; `InMemorySpendCheckpoints` for one
+   * process, or a shared store whose `add` is atomic. A revoked mandate then pays at most about `afterSpend` per
+   * currency before the verifier sees the revocation, also when the agent sends payments in parallel or has
+   * payments fail on purpose, while small payments on a quiet mandate keep using the cached list. Works with
+   * `maxStatusAgeSeconds`: the list is read again when either says so. A forced read asks HTTP caches for a fresh
+   * copy but cannot make them honour it: pair this with `mandateStatusMaxSignedAgeSeconds`. The bound holds per
+   * checkpoint store, so instances that each keep their own multiply it. Calls without an amount are not
+   * affected. Off by default.
+   */
+  statusRecheck?: { afterSpend: number; checkpoints: SpendCheckpoints };
+  /**
+   * Refuses, as STATUS_UNAVAILABLE, a mandate status list fetched now whose `iat` is older than this many
+   * seconds: a cache on the way served an old copy. For lists the service signs itself, with a bound no shorter
+   * than how long it reuses a signed token (`ManagedStatusList` re-signs at least once per `ttl`, 60 s by
+   * default). Never for lists signed rarely; PID and attestation lists are not affected. Off by default.
+   */
+  mandateStatusMaxSignedAgeSeconds?: number;
   /**
    * Keeps idempotency keys (see `src/idempotency.ts`). Needed to accept an invocation that carries `idem`:
    * without a store the key would have no effect and a retry would run again, so such an invocation is
@@ -444,6 +465,7 @@ export async function verifyAuthorization(
           opts.idempotency instanceof InMemoryIdempotencyStore && 'idempotency',
           opts.duplicates instanceof InMemoryIdempotencyStore && 'duplicates',
           opts.revocation instanceof InMemoryRevocationRegistry && 'revocation',
+          opts.statusRecheck?.checkpoints instanceof InMemorySpendCheckpoints && 'statusRecheck.checkpoints',
         ].filter((x): x is string => typeof x === 'string');
         if (inMemory.length) {
           throw new Deny('CONFIGURATION', `strict mode refuses in-memory stores (${inMemory.join(', ')}) unless singleInstance is set`);
@@ -467,6 +489,20 @@ export async function verifyAuthorization(
       throw new Deny('CONFIGURATION', 'maxStatusAgeSeconds must be a non-negative number of seconds');
     }
     const statusAge = maxStatusAge !== undefined ? { maxStatusAgeSeconds: maxStatusAge } : {};
+    const recheck = opts.statusRecheck;
+    if (recheck !== undefined) {
+      if (typeof recheck !== 'object' || recheck === null || !Number.isSafeInteger(recheck.afterSpend) || recheck.afterSpend < 0) {
+        throw new Deny('CONFIGURATION', 'statusRecheck.afterSpend must be a non-negative integer in minor units');
+      }
+      const c = recheck.checkpoints;
+      if (!c || typeof c.get !== 'function' || typeof c.set !== 'function' || typeof c.add !== 'function') {
+        throw new Deny('CONFIGURATION', 'statusRecheck needs checkpoints with get, set and add');
+      }
+    }
+    const maxSignedAge = opts.mandateStatusMaxSignedAgeSeconds;
+    if (maxSignedAge !== undefined && (typeof maxSignedAge !== 'number' || !Number.isFinite(maxSignedAge) || maxSignedAge < 0)) {
+      throw new Deny('CONFIGURATION', 'mandateStatusMaxSignedAgeSeconds must be a non-negative number of seconds');
+    }
     const now = opts.now ?? nowSeconds();
     const skew = opts.skewSeconds ?? 60;
     // A nonce must be remembered for as long as an invocation carrying it can still be accepted.
@@ -803,6 +839,21 @@ export async function verifyAuthorization(
       const m = mandates[i];
       if (!m.status) continue;
       const trust = opts.mandateStatusTrust!;
+      // Amount asked for since the last fresh read, from a running total that only grows: it counts this payment
+      // atomically before the decision, so parallel payments see each other, and releases never give room back.
+      let checkpoint: { key: string; total: number } | undefined;
+      let fresh = false;
+      if (recheck && inv.amount) {
+        const base = [mandateHash(m), inv.amount.currency];
+        const total = await recheck.checkpoints.add(JSON.stringify(base), inv.amount.value);
+        const key = JSON.stringify([...base, m.status.status_list.uri, m.status.status_list.idx]);
+        const at = await recheck.checkpoints.get(key);
+        if (typeof total !== 'number' || !Number.isFinite(total)) throw new Error('statusRecheck checkpoints returned no running total');
+        // A running total below its read means the store forgot it: read again.
+        fresh = typeof at !== 'number' || !Number.isFinite(at) || total < at || total - at > recheck.afterSpend;
+        if (fresh) checkpoint = { key, total };
+      }
+      const age = fresh ? 0 : maxStatusAge;
       let status: number;
       try {
         status = await checkStatus(m.status, {
@@ -812,12 +863,15 @@ export async function verifyAuthorization(
           fetcher: opts.statusFetcher,
           now,
           cache: opts.statusCache,
-          ...(maxStatusAge !== undefined ? { maxAgeSeconds: maxStatusAge } : {}),
+          ...(age !== undefined ? { maxAgeSeconds: age } : {}),
+          ...(maxSignedAge !== undefined ? { maxSignedAgeSeconds: maxSignedAge } : {}),
         });
       } catch (e) {
         throw new Deny(e instanceof StatusUnavailableError ? 'STATUS_UNAVAILABLE' : 'STATUS_UNTRUSTED', `status of mandate ${i} could not be verified`, i, (e as Error).message);
       }
       if (status !== 0) throw new Deny('REVOKED', `mandate ${i} is ${status === 2 ? 'suspended' : 'revoked'} in its status list`, i);
+      // Only a list read just now, and valid, moves the checkpoint.
+      if (checkpoint) await recheck!.checkpoints.set(checkpoint.key, checkpoint.total);
     }
 
     // 7. Idempotency. After every check that can refuse the call, so a refused attempt never claims or blocks
