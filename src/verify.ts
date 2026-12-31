@@ -352,6 +352,15 @@ async function claimDuplicate(
   return refuse('an identical payment under this mandate is running now');
 }
 
+/**
+ * True when a catalog this service holds marks an entry covering `action` with `confirm: "always"`. Every held
+ * version counts, expired ones included: a mandate built under no catalog, or under another, gets no way around
+ * a confirmation the service asks for that action.
+ */
+function actionAlwaysConfirmed(catalogs: LoadedCatalog[] | undefined, action: string): boolean {
+  return (catalogs ?? []).some((c) => c.payload.entries.some((e) => e.confirm === 'always' && anyActionCovers([e.action], action)));
+}
+
 /** True when a host name has a punycode label (`xn--`). */
 function hasPunycodeLabel(host: string): boolean {
   return host.split('.').some((label) => label.startsWith('xn--'));
@@ -360,7 +369,9 @@ function hasPunycodeLabel(host: string): boolean {
 /**
  * Verifies a wallet confirmation (spec section 6.2): a root authorization, from a trusted PID provider, of a
  * one-time mandate for exactly the invocation's action, payee, amount and account, given to the leaf agent's
- * key, valid now for at most MAX_CONFIRMATION_SECONDS, approved by the person who approved the chain.
+ * key, valid now for at most MAX_CONFIRMATION_SECONDS, approved by the person who approved the chain. For a
+ * call that moves no money (an action a catalog marks `confirm: "always"`), the mandate names the action, the
+ * payee when the call has one, the account when the service names one, and no limits.
  */
 async function verifyConfirmation(
   c: RootAuthorization,
@@ -370,7 +381,9 @@ async function verifyConfirmation(
     skew: number;
     root: Awaited<ReturnType<typeof verifyRoot>>;
     leaf: Mandate;
-    inv: InvocationPayload & { amount: Amount };
+    inv: InvocationPayload;
+    /** The confirmed call moves money: the confirmation names its amount. Otherwise it names no amount. */
+    payment: boolean;
     account: PayeeAccount | undefined;
   },
 ): Promise<{ mandate: Mandate; approvedAt: number; spendKey: string }> {
@@ -405,24 +418,33 @@ async function verifyConfirmation(
   const [a, b] = await Promise.all([calculateJwkThumbprint(m.agent.jwk, 'sha256'), calculateJwkThumbprint(leaf.agent.jwk, 'sha256')]);
   if (a !== b) bad('is for another agent');
   const l = m.limits;
+  const sameCounterparty =
+    inv.counterparty === undefined ? m.counterparties === undefined : m.counterparties?.length === 1 && m.counterparties[0] === inv.counterparty;
+  const sameAmount = ctx.payment
+    ? !!l &&
+      !!inv.amount &&
+      l.currency === inv.amount.currency &&
+      l.per_operation === inv.amount.value &&
+      l.total === inv.amount.value &&
+      l.max_operations === 1 &&
+      !PERIOD_LIMITS.some((k) => l[k] !== undefined)
+    : l === undefined;
   if (
     m.actions.length !== 1 ||
     m.actions[0] !== inv.action ||
-    m.counterparties?.length !== 1 ||
-    m.counterparties[0] !== inv.counterparty ||
-    !l ||
-    l.currency !== inv.amount.currency ||
-    l.per_operation !== inv.amount.value ||
-    l.total !== inv.amount.value ||
-    l.max_operations !== 1 ||
-    PERIOD_LIMITS.some((k) => l[k] !== undefined) ||
+    (ctx.payment ? inv.counterparty === undefined || !sameCounterparty : !sameCounterparty) ||
+    !sameAmount ||
     (m.delegation?.max_depth ?? 0) !== 0 ||
     m.principal !== undefined
   ) {
-    bad('is for another payment');
+    bad(ctx.payment ? 'is for another payment' : 'is for another call');
   }
   if (ctx.account) {
-    if (m.accounts?.length !== 1 || m.accounts[0].iban !== ctx.account.iban || m.accounts[0].name !== ctx.account.name) bad('is for another account');
+    // A payment names the approved account with its holder; a call that moves no money names only the IBAN.
+    const sameName = !ctx.payment || m.accounts?.[0]?.name === ctx.account.name;
+    if (m.accounts?.length !== 1 || m.accounts[0].iban !== ctx.account.iban || !sameName) bad('is for another account');
+  } else if (!ctx.payment && m.accounts !== undefined) {
+    bad('names an account the service does not name');
   }
   if (m.exp - m.nbf > MAX_CONFIRMATION_SECONDS) bad(`lasts more than ${MAX_CONFIRMATION_SECONDS} seconds`);
   if (now + skew < m.nbf || now >= m.exp) bad('is not valid now');
@@ -751,21 +773,31 @@ export async function verifyAuthorization(
       (min, m) => (m.limits?.confirm_above !== undefined && (min === undefined || m.limits.confirm_above < min) ? m.limits.confirm_above : min),
       undefined,
     );
-    if (!noMoney && confirmAbove !== undefined && inv.amount && inv.amount.value > confirmAbove) {
+    const aboveThreshold = !noMoney && confirmAbove !== undefined && inv.amount !== undefined && inv.amount.value > confirmAbove;
+    // An action that a catalog this service holds marks `confirm: "always"` needs a confirmation on every call,
+    // whatever its amount and whatever catalog the root names, or none: irreversibility belongs to the action.
+    const alwaysConfirm = actionAlwaysConfirmed(opts.catalogs, inv.action);
+    if (aboveThreshold || alwaysConfirm) {
       const retention = opts.nonces.retentionSeconds;
       if (typeof retention === 'number' && retention < MAX_CONFIRMATION_SECONDS + skew) {
         throw new Deny('CONFIGURATION', 'the nonce store forgets used confirmations before they expire');
       }
-      if (!opts.confirmation) throw new Deny('CONFIRMATION_REQUIRED', `amount ${inv.amount.value} is above the confirmation threshold ${confirmAbove} (minor units of ${inv.amount.currency}): it needs a confirmation from the wallet`);
-      confirmation = await verifyConfirmation(opts.confirmation, {
-        opts,
-        now,
-        skew,
-        root,
-        leaf,
-        inv: inv as InvocationPayload & { amount: Amount },
-        account: payeeAccount,
-      });
+      if (!opts.confirmation) {
+        throw new Deny(
+          'CONFIRMATION_REQUIRED',
+          aboveThreshold
+            ? `amount ${inv.amount!.value} is above the confirmation threshold ${confirmAbove} (minor units of ${inv.amount!.currency}): it needs a confirmation from the wallet`
+            : `action ${inv.action} always needs a confirmation from the wallet at this service`,
+        );
+      }
+      const payment = !noMoney && inv.amount !== undefined;
+      let account = payeeAccount;
+      if (!payment && typeof ex?.account === 'string') {
+        const iban = normalizeIban(ex.account);
+        if (!iban) throw new Deny('CONFIGURATION', 'the service named an account that is not a valid IBAN');
+        account = { iban, name: '' };
+      }
+      confirmation = await verifyConfirmation(opts.confirmation, { opts, now, skew, root, leaf, inv, payment, account });
     }
 
     // 6a. Payment safeguards. A call moves money unless the relying party declared it does not; without a

@@ -265,14 +265,26 @@ public final class Verifier {
             if (l != null && l.get("confirm_above") != null && (confirmAbove == null || num(l.get("confirm_above")) < confirmAbove)) confirmAbove = num(l.get("confirm_above"));
         }
         String confirmationKey = null;
-        if (!noMoney && confirmAbove != null && invAmount != null && num(invAmount.get("value")) > confirmAbove) {
+        boolean aboveThreshold = !noMoney && confirmAbove != null && invAmount != null && num(invAmount.get("value")) > confirmAbove;
+        // An action a held catalog marks confirm: "always" needs a confirmation on every call, under any root.
+        boolean alwaysConfirm = Catalogs.alwaysConfirmed(o.catalogs, inv.get("action"));
+        if (aboveThreshold || alwaysConfirm) {
             Long r = o.nonces.retentionSeconds();
             if (r != null && r < MAX_CONFIRMATION_SECONDS + skew) throw new Deny("CONFIGURATION", "the nonce store forgets used confirmations before they expire");
             if (o.confirmation == null) {
-                throw new Deny("CONFIRMATION_REQUIRED", "amount " + invAmount.get("value") + " is above the confirmation threshold " + confirmAbove
-                    + " (minor units of " + invAmount.get("currency") + "): it needs a confirmation from the wallet");
+                throw new Deny("CONFIRMATION_REQUIRED", aboveThreshold
+                    ? "amount " + invAmount.get("value") + " is above the confirmation threshold " + confirmAbove
+                        + " (minor units of " + invAmount.get("currency") + "): it needs a confirmation from the wallet"
+                    : "action " + inv.get("action") + " always needs a confirmation from the wallet at this service");
             }
-            confirmationKey = verifyConfirmation(o.confirmation, o, now, root, leaf, inv, payeeAccount);
+            boolean payment = !noMoney && invAmount != null;
+            Map<String, Object> account = payeeAccount;
+            if (!payment && ex != null && ex.account instanceof String) {
+                String iban = Scope.normalizeIban(ex.account);
+                if (iban == null) throw new Deny("CONFIGURATION", "the service named an account that is not a valid IBAN");
+                account = Map.of("iban", iban);
+            }
+            confirmationKey = verifyConfirmation(o.confirmation, o, now, root, leaf, inv, payment, account);
         }
 
         boolean movesMoney = !noMoney && ((ex != null && ex.amount != Expected.UNSET) || invAmount != null);
@@ -512,7 +524,7 @@ public final class Verifier {
     /** Verifies a wallet confirmation (section 6.2) and returns the nonce-store key that spends it. */
     @SuppressWarnings("unchecked")
     private static String verifyConfirmation(Map<String, Object> c, VerifyOptions o, long now, Root.Result root, Map<String, Object> leaf,
-                                             Map<String, Object> inv, Map<String, Object> account) throws Deny {
+                                             Map<String, Object> inv, boolean payment, Map<String, Object> account) throws Deny {
         if (c.containsKey("presentations") || c.containsKey("mandate")) throw new Deny("CONFIRMATION_INVALID", "the confirmation is not a plain wallet approval");
         Root.Result r;
         try {
@@ -537,20 +549,28 @@ public final class Verifier {
         Map<?, ?> l = (Map<?, ?>) m.get("limits");
         List<?> actions = (List<?>) m.get("actions"), cps = (List<?>) m.get("counterparties");
         Map<?, ?> amount = (Map<?, ?>) inv.get("amount");
+        Object cp = inv.get("counterparty");
+        boolean sameCounterparty = cp == null ? cps == null : cps != null && cps.size() == 1 && cps.get(0).equals(cp);
+        boolean sameAmount = payment
+            ? l != null && amount != null && Objects.equals(l.get("currency"), amount.get("currency"))
+                && sameNumber(l.get("per_operation"), amount.get("value")) && sameNumber(l.get("total"), amount.get("value"))
+                && sameNumber(l.get("max_operations"), 1L)
+                && Scope.PERIOD_LIMITS.stream().noneMatch(l::containsKey)
+            : l == null;
         boolean same = actions.size() == 1 && actions.get(0).equals(inv.get("action"))
-            && cps != null && cps.size() == 1 && cps.get(0).equals(inv.get("counterparty"))
-            && l != null && Objects.equals(l.get("currency"), amount.get("currency"))
-            && sameNumber(l.get("per_operation"), amount.get("value")) && sameNumber(l.get("total"), amount.get("value"))
-            && sameNumber(l.get("max_operations"), 1L)
-            && Scope.PERIOD_LIMITS.stream().noneMatch(l::containsKey)
+            && (payment ? cp != null && sameCounterparty : sameCounterparty)
+            && sameAmount
             && Scope.maxDepth(m) == 0 && !m.containsKey("principal");
-        if (!same) throw new Deny("CONFIRMATION_INVALID", "the confirmation is for another payment");
+        if (!same) throw new Deny("CONFIRMATION_INVALID", payment ? "the confirmation is for another payment" : "the confirmation is for another call");
+        List<?> accs = (List<?>) m.get("accounts");
         if (account != null) {
-            List<?> accs = (List<?>) m.get("accounts");
+            // A payment names the approved account with its holder; a call that moves no money names only the IBAN.
             if (accs == null || accs.size() != 1 || !Objects.equals(((Map<?, ?>) accs.get(0)).get("iban"), account.get("iban"))
-                    || !Objects.equals(((Map<?, ?>) accs.get(0)).get("name"), account.get("name"))) {
+                    || (payment && !Objects.equals(((Map<?, ?>) accs.get(0)).get("name"), account.get("name")))) {
                 throw new Deny("CONFIRMATION_INVALID", "the confirmation is for another account");
             }
+        } else if (!payment && accs != null) {
+            throw new Deny("CONFIRMATION_INVALID", "the confirmation names an account the service does not name");
         }
         if (num(m.get("exp")) - num(m.get("nbf")) > MAX_CONFIRMATION_SECONDS) throw new Deny("CONFIRMATION_INVALID", "the confirmation lasts more than " + MAX_CONFIRMATION_SECONDS + " seconds");
         if (now + o.skewSeconds < num(m.get("nbf")) || now >= num(m.get("exp"))) throw new Deny("CONFIRMATION_INVALID", "the confirmation is not valid now");

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Catalog entries take `confirm: "always"` (#199): every call of an action such an entry covers needs a wallet
+  confirmation, whatever its amount, for actions that cannot be undone (adding a payee, changing an IBAN, closing
+  an account). It applies under every root, including roots that name no catalog, and every held catalog version
+  counts. Calls that move no money are confirmed with a one-time mandate that names the action, the counterparty
+  and the account the service names, with no limits: `createCallConfirmation` builds it (spec section 6.2). In
+  the TypeScript library and the Java verifier. Verifiers from 0.16 to 0.18 refuse a catalog that uses the new
+  member, which fails safe: a bank updates its verifiers before it publishes such a catalog. The test vectors come
+  with the release, since the conformance job runs them against the package on npm.
 - Tests: the receipt privacy test looks for whole PID values (`1984-03-12`, the personal administrative number)
   instead of a bare `1984`, which turned up by chance in the random hashes of a receipt and failed CI on main once.
 - README: a section "What happens when something goes wrong", one row per failure (an injected instruction, too

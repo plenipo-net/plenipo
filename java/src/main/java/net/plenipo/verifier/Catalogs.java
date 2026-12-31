@@ -67,6 +67,21 @@ public final class Catalogs {
             Encoding.sha256(token), claimed, token);
     }
 
+    /**
+     * True when a held catalog marks an entry covering {@code action} with {@code confirm: "always"}. Every held
+     * version counts, expired ones included, so a root under no catalog or another one gets no way around it.
+     */
+    public static boolean alwaysConfirmed(List<Loaded> catalogs, Object action) {
+        if (catalogs == null || !(action instanceof String)) return false;
+        for (Loaded c : catalogs) {
+            for (Object x : (List<?>) c.payload().get("entries")) {
+                Map<?, ?> en = (Map<?, ?>) x;
+                if ("always".equals(en.get("confirm")) && net.plenipo.Scope.anyActionCovers(List.of(en.get("action")), (String) action)) return true;
+            }
+        }
+        return false;
+    }
+
     /** The profile {@code id} of the catalog, or null. */
     @SuppressWarnings("unchecked")
     public static Map<String, Object> findProfile(Loaded c, String id) {
@@ -180,7 +195,7 @@ public final class Catalogs {
             List<?> l = (List<?>) entries;
             for (int i = 0; i < l.size(); i++) {
                 String path = "catalog.entries[" + i + "]";
-                if (!closed(l.get(i), Set.of("id", "action", "label", "moves_money", "endpoints", "rar"), path, e)) continue;
+                if (!closed(l.get(i), Set.of("id", "action", "label", "moves_money", "endpoints", "rar", "confirm"), path, e)) continue;
                 Map<?, ?> x = (Map<?, ?>) l.get(i);
                 if (!(x.get("id") instanceof String) || !ID_RE.matcher((String) x.get("id")).matches()) e.add(path + ".id must be 1 to 64 lowercase letters, digits, _ or -");
                 else if (!ids.add((String) x.get("id"))) e.add(path + ".id " + x.get("id") + " is used twice");
@@ -190,6 +205,7 @@ public final class Catalogs {
                 if (x.containsKey("endpoints") && (!(x.get("endpoints") instanceof List) || ((List<?>) x.get("endpoints")).stream().anyMatch(s -> !shownText(s)))) {
                     e.add(path + ".endpoints must be an array of short texts");
                 }
+                if (x.containsKey("confirm") && !"always".equals(x.get("confirm"))) e.add(path + ".confirm must be \"always\" when present");
                 if (x.containsKey("rar")) {
                     Object r = x.get("rar");
                     if (!(r instanceof Map) || !(((Map<?, ?>) r).get("type") instanceof String) || ((String) ((Map<?, ?>) r).get("type")).isEmpty()) {
