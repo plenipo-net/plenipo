@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Tests: the receipt privacy test looks for whole PID values (`1984-03-12`, the personal administrative number)
+  instead of a bare `1984`, which turned up by chance in the random hashes of a receipt and failed CI on main once.
 - README: a section "What happens when something goes wrong", one row per failure (an injected instruction, too
   much or the wrong payee, concurrent payments, unknown outcomes, replays, retries, duplicates, malformed amounts,
   delegations that ask for more, revocation along a chain, an unreachable status list, tampered transaction data,
