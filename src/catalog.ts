@@ -49,6 +49,14 @@ export interface CatalogEntry {
    * `type`. A bridge to the relying party's authorization server starts from it.
    */
   rar?: Record<string, unknown> & { type: string };
+  /**
+   * `"always"`: every call of an action this entry covers needs a wallet confirmation of that call, whatever its
+   * amount, for actions that cannot be undone (adding a payee, changing an IBAN, closing an account). Belongs to
+   * the entry, not to a profile: irreversibility is a property of the action. A verifier that holds a catalog
+   * with such an entry asks for it under every root, including roots that name no catalog. Verifiers before 0.19
+   * refuse a catalog that uses this member.
+   */
+  confirm?: 'always';
 }
 
 /** Caps of a profile, in minor units of `currency`. Each one present binds every mandate under the profile. */
@@ -174,7 +182,7 @@ export function catalogProblems(p: unknown): string[] {
   } else {
     p.entries.forEach((x, i) => {
       const path = `catalog.entries[${i}]`;
-      if (!closed(x, ['id', 'action', 'label', 'moves_money', 'endpoints', 'rar'], path, e)) return;
+      if (!closed(x, ['id', 'action', 'label', 'moves_money', 'endpoints', 'rar', 'confirm'], path, e)) return;
       if (typeof x.id !== 'string' || !ID_RE.test(x.id)) e.push(`${path}.id must be 1 to 64 lowercase letters, digits, _ or -`);
       else if (ids.has(x.id)) e.push(`${path}.id ${x.id} is used twice`);
       else ids.add(x.id);
@@ -184,6 +192,7 @@ export function catalogProblems(p: unknown): string[] {
       if (x.endpoints !== undefined && (!Array.isArray(x.endpoints) || x.endpoints.some((s) => !shownText(s)))) {
         e.push(`${path}.endpoints must be an array of short texts`);
       }
+      if (x.confirm !== undefined && x.confirm !== 'always') e.push(`${path}.confirm must be "always" when present`);
       if (x.rar !== undefined) {
         const r = x.rar as Record<string, unknown> | null;
         if (typeof r !== 'object' || r === null || Array.isArray(r) || typeof r.type !== 'string' || r.type.length === 0) {

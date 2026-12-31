@@ -646,6 +646,40 @@ The nonce store must remember used confirmations for their whole life: build its
 `nonceRetentionSeconds({ …, confirmations: true })`, or the verifier refuses with `CONFIGURATION` when a
 confirmation is needed.
 
+### Actions confirmed on every call
+
+Some actions cannot be undone at any amount: adding a payee, changing an IBAN, closing an account, raising a credit
+line. Mark their catalog entry with `confirm: "always"` and every call of those actions needs a confirmation,
+below every threshold and also when it moves no money. The flag belongs to the action at your service, so it
+applies under every root, including roots that name no catalog. For a call that moves no money the platform
+builds the confirmation with `createCallConfirmation`, and the service names the account the call concerns in
+`expected.account`:
+
+```ts
+const entry = { id: 'payee-add', action: 'payees.add', label: { it: 'Aggiungi un beneficiario' }, moves_money: false, confirm: 'always' };
+
+// The platform, after CONFIRMATION_REQUIRED:
+const confirm = createCallConfirmation({
+  agentJwk: leaf.agent.jwk,
+  action: 'payees.add',
+  counterparty: 'lumen-energia.example',
+  account: { iban: 'IT60X0542811101000000123456', name: 'Lumen Energia S.p.A.' },
+  purpose: 'Aggiungere Lumen Energia S.p.A. ai beneficiari: non si annulla',
+});
+
+// The service:
+await verifyAuthorization(chain, invocation, {
+  ...opts,
+  catalogs: [catalog],
+  confirmation,
+  expected: { action: 'payees.add', counterparty: 'lumen-energia.example', amount: null, account: 'IT60X0542811101000000123456' },
+});
+```
+
+The confirmation names the action, the counterparty and the IBAN, and nothing else of the call: say in `purpose`
+what the person is approving. Verifiers before 0.19 refuse a catalog with `confirm`, so update the verifiers
+before you publish one.
+
 ### Express
 
 `expressMiddleware(gateway)` does the same for `(req, res, next)` stacks. On

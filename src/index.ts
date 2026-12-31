@@ -2,12 +2,14 @@ export * from './types.js';
 export {
   createMandate,
   createPaymentConfirmation,
+  createCallConfirmation,
   delegateMandate,
   encodeMandateTransactionData,
   nowSeconds,
   MAX_CONFIRMATION_SECONDS,
   type MandateInput,
   type PaymentConfirmationInput,
+  type CallConfirmationInput,
 } from './mandate.js';
 export { createInvocation, argsHash, type InvocationInput } from './invocation.js';
 export {

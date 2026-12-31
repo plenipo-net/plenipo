@@ -88,9 +88,11 @@ customer profile, which of them and within which caps. A catalog is a compact JW
 
 - `sub` is the catalog URI (https), the same for every version; `version` is a positive integer that grows with
   every version; after `exp`, when present, the version is not accepted;
-- each entry is `{ id, action, label, moves_money, endpoints?, rar? }`: a stable id, the action it grants (a
-  pattern covers the actions below it), the words shown to people by language tag, whether it moves money, and
-  optionally the API endpoints and the RFC 9396 `authorization_details` object it corresponds to;
+- each entry is `{ id, action, label, moves_money, endpoints?, rar?, confirm? }`: a stable id, the action it
+  grants (a pattern covers the actions below it), the words shown to people by language tag, whether it moves
+  money, optionally the API endpoints and the RFC 9396 `authorization_details` object it corresponds to, and
+  `confirm: "always"` for actions that cannot be undone, whose every call needs a wallet confirmation (section
+  6.2); `"always"` is the only value;
 - each profile is `{ id, label, entries, counterparties?, limits?, max_lifetime_seconds?, max_delegation_depth? }`.
 
 Every object is closed: a verifier MUST refuse a catalog with members it does not know. Labels follow the rules of
@@ -381,6 +383,24 @@ and only when the call is otherwise allowed; its nonce store keeps used keys for
 the clock skew it tolerates, and a verifier with a shorter retention refuses with `CONFIGURATION`. Under
 delegation the lowest threshold of the chain applies, and attenuation (section 4) keeps a sub-agent from
 dropping or raising it.
+
+**Actions confirmed on every call.** When a catalog the relying party holds (section 2.5) has an entry with
+`confirm: "always"` whose `action` covers the call's action, the call needs a confirmation whatever its amount,
+including calls that move no money. Every catalog version the relying party holds counts, expired ones
+included, and the rule applies under every root, including a root that names no catalog or another one:
+irreversibility is a property of the action at that relying party, and a confirmation used as a root gets no
+second call. For a call that moves money the confirmation is the one above. For a call that moves no money
+(`expected.amount` is `null`, or the invocation states no amount) the one-time mandate has:
+
+- `actions` holding the call's action, and `counterparties` holding its counterparty, or absent when the call
+  has none;
+- `accounts` holding one account whose IBAN is the one the relying party names for the call (`expected.account`,
+  a payee to add or an IBAN to change to), or absent when it names none; the holder name is what the wallet shows
+  and is not compared;
+- no `limits`, no `delegation`, no `principal`, and `exp - nbf` at most 600 seconds.
+
+It is spent like a payment confirmation. The arguments of the call other than the account are not bound by the
+confirmation: what the person reads is its `purpose`, and a platform states there what cannot be undone.
 
 `CONFIRMATION_REQUIRED` is answered with 403 and `CONFIRMATION_INVALID` with 401.
 

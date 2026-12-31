@@ -83,6 +83,46 @@ export function createPaymentConfirmation(input: PaymentConfirmationInput): Mand
   });
 }
 
+/** A call to confirm that moves no money: an action a catalog marks `confirm: "always"`. */
+export interface CallConfirmationInput {
+  agentJwk: JWK;
+  action: string;
+  /** The payee of the call, when it has one. */
+  counterparty?: string;
+  /**
+   * The account the call concerns, when the service names one in `expected.account` (a payee to add, an IBAN to
+   * change to). The verifier matches the IBAN; the holder name is what the wallet shows.
+   */
+  account?: PayeeAccount;
+  /** Seconds the person has to let the agent act after approving. Default 300, at most 600. */
+  ttlSeconds?: number;
+  /** Shown in the wallet. Default: the call in words. Say what cannot be undone. */
+  purpose?: string;
+  nbf?: number;
+}
+
+/**
+ * The mandate a person approves in the wallet to confirm one call that moves no money, of an action that a
+ * catalog marks `confirm: "always"`: exactly this action, payee and account, once, by this agent, for a few
+ * minutes, with no limits (spec section 6.2). For a call that moves money use `createPaymentConfirmation`.
+ */
+export function createCallConfirmation(input: CallConfirmationInput): Mandate {
+  const ttl = input.ttlSeconds ?? 300;
+  if (!Number.isInteger(ttl) || ttl < 1 || ttl > MAX_CONFIRMATION_SECONDS) {
+    throw new Error(`ttlSeconds must be an integer from 1 to ${MAX_CONFIRMATION_SECONDS}`);
+  }
+  const words = `Confirm one ${input.action}${input.counterparty ? ` with ${input.counterparty}` : ''}${input.account ? `, account ${input.account.iban} (${input.account.name})` : ''}`;
+  return createMandate({
+    agentJwk: input.agentJwk,
+    actions: [input.action],
+    ...(input.counterparty ? { counterparties: [input.counterparty] } : {}),
+    ...(input.account ? { accounts: [input.account] } : {}),
+    ...(input.nbf !== undefined ? { nbf: input.nbf } : {}),
+    ttlSeconds: ttl,
+    purpose: input.purpose ?? words,
+  });
+}
+
 /** Builds and validates a mandate. Throws on invalid input. */
 export function createMandate(input: MandateInput, policy: PolicyOptions = {}): Mandate {
   const nbf = input.nbf ?? nowSeconds();
